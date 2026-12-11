@@ -1,0 +1,16 @@
+<script setup lang="ts">
+import LoginForm from '../../components/domain/auth/LoginForm.vue';
+
+definePageMeta({ layout: 'blank' });
+</script>
+
+<template>
+  <div class="w-full">
+    <h1 class="mb-1 text-lg font-semibold text-ink-1">Вход для платформы</h1>
+    <p class="mb-4 text-sm text-ink-3">SaaS-панель: тенанты, биллинг, аудит.</p>
+    <LoginForm redirect-on-success="/platform/tenants" />
+    <p class="mt-3 text-xs text-ink-3">
+      Mock-режим: email с префиксом <code>admin@</code> даёт роль платформенного админа.
+    </p>
+  </div>
+</template>

@@ -1,0 +1,80 @@
+import type { ID, ISODateTime, MoneyCents } from '../common';
+
+export type OrderChannel = 'pickup' | 'delivery';
+
+export type OrderStatus =
+  | 'created'
+  | 'accepted'
+  | 'cooking'
+  | 'ready'
+  | 'delivering'
+  | 'completed'
+  | 'cancelled';
+
+export type PaymentStatus = 'pending' | 'paid' | 'refunded' | 'failed';
+
+/** Модификатор, зафиксированный в момент заказа. */
+export interface CartModifier {
+  optionId: ID;
+  name: string;
+  priceDelta: MoneyCents;
+}
+
+/** Позиция корзины (клиентская поверхность). */
+export interface CartItem {
+  lineId: ID;
+  productId: ID;
+  name: string;
+  slug: string;
+  quantity: number;
+  /** Цена одной единицы с учётом модификаторов, копейки. */
+  unitPrice: MoneyCents;
+  imageUrl: string | null;
+  modifiers: CartModifier[];
+  note: string | null;
+}
+
+export interface OrderItem {
+  productId: ID;
+  name: string;
+  quantity: number;
+  unitPrice: MoneyCents;
+  modifiers: CartModifier[];
+  note: string | null;
+}
+
+export interface Order {
+  id: ID;
+  tenantSlug: ID;
+  /** Человекочитаемый номер внутри тенанта. */
+  number: number;
+  channel: OrderChannel;
+  status: OrderStatus;
+  paymentStatus: PaymentStatus;
+  items: OrderItem[];
+  subtotal: MoneyCents;
+  deliveryFee: MoneyCents;
+  discount: MoneyCents;
+  total: MoneyCents;
+  currency: string;
+  customerName: string | null;
+  customerPhone: string | null;
+  deliveryAddress: string | null;
+  promoCode: string | null;
+  note: string | null;
+  courierId: ID | null;
+  estimatedReadyAt: ISODateTime | null;
+  createdAt: ISODateTime;
+  updatedAt: ISODateTime;
+}
+
+/** Тело запроса оформления заказа. */
+export interface CheckoutRequest {
+  channel: OrderChannel;
+  customerName?: string;
+  customerPhone?: string;
+  deliveryAddress?: string;
+  promoCode?: string;
+  paymentMethodId?: ID;
+  note?: string;
+}

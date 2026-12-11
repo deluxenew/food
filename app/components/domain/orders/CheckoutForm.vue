@@ -1,0 +1,93 @@
+<template>
+  <form class="flex flex-col gap-3" data-testid="checkout-form" @submit.prevent="onSubmit">
+    <div class="flex gap-2">
+      <button
+        type="button"
+        class="btn btn-sm flex-1"
+        :class="channel === 'pickup' ? 'btn-primary' : 'btn-secondary'"
+        data-testid="channel-pickup"
+        @click="setChannel('pickup')"
+      >
+        Самовывоз
+      </button>
+      <button
+        type="button"
+        class="btn btn-sm flex-1"
+        :class="channel === 'delivery' ? 'btn-primary' : 'btn-secondary'"
+        data-testid="channel-delivery"
+        @click="setChannel('delivery')"
+      >
+        Доставка
+      </button>
+    </div>
+
+    <AppInput v-model="values.customerName" label="Имя" data-testid="checkout-name" :error="errors.customerName" />
+    <AppInput v-model="values.customerPhone" label="Телефон" placeholder="+7..." data-testid="checkout-phone" :error="errors.customerPhone" />
+    <AppInput
+      v-if="channel === 'delivery'"
+      v-model="values.deliveryAddress"
+      label="Адрес доставки"
+      data-testid="checkout-address"
+      :error="errors.deliveryAddress"
+    />
+    <AppInput v-model="values.promoCode" label="Промокод" placeholder="SHAWARMA10" />
+    <AppInput v-model="values.note" label="Комментарий к заказу" />
+
+    <PaymentMethodSelector v-model="values.paymentMethodId" :methods="paymentMethods" />
+
+    <AppButton type="submit" :loading="loading" data-testid="checkout-submit">
+      Оформить заказ
+    </AppButton>
+  </form>
+</template>
+
+<script setup lang="ts">
+import { useCart } from '../../../composables/useCart';
+import { useCheckout, type CheckoutFormValues } from '../../../composables/domain/orders/useCheckout';
+import { usePayments } from '../../../composables/domain/payments/usePayments';
+import type { Order } from '../../../types/domains/orders';
+
+const props = defineProps<{
+  tenantSlug: string;
+}>();
+
+const emit = defineEmits<{
+  submitted: [order: Order];
+}>();
+
+const cart = useCart();
+const checkout = useCheckout(props.tenantSlug);
+const payments = usePayments(props.tenantSlug);
+
+const channel = computed(() => cart.channel.value);
+const setChannel = cart.setChannel;
+const paymentMethods = computed(() => payments.methods.value);
+
+const values = reactive<CheckoutFormValues>({
+  customerName: '',
+  customerPhone: '',
+  deliveryAddress: '',
+  promoCode: '',
+  paymentMethodId: '',
+  note: '',
+});
+const errors = ref<Partial<Record<keyof CheckoutFormValues, string>>>({});
+const loading = ref(false);
+
+onMounted(() => {
+  void payments.load();
+});
+
+async function onSubmit(): Promise<void> {
+  loading.value = true;
+  try {
+    const result = await checkout.submit(values);
+    errors.value = result.errors;
+    if (result.order) {
+      emit('submitted', result.order);
+    }
+  } finally {
+    loading.value = false;
+  }
+}
+</script>

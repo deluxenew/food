@@ -1,0 +1,43 @@
+/** Метаданные статусов заказов + переходы. */
+
+import { useOrdersStore } from '../../../stores/domain/orders';
+import type { OrderStatus } from '../../../types/domains/orders';
+import type { BadgeTone } from '../../../types/common';
+
+export const ORDER_STATUS_META: Record<OrderStatus, { label: string; tone: BadgeTone }> = {
+  created: { label: 'Создан', tone: 'neutral' },
+  accepted: { label: 'Принят', tone: 'info' },
+  cooking: { label: 'Готовится', tone: 'warning' },
+  ready: { label: 'Готов', tone: 'success' },
+  delivering: { label: 'В доставке', tone: 'info' },
+  completed: { label: 'Завершён', tone: 'success' },
+  cancelled: { label: 'Отменён', tone: 'danger' },
+};
+
+export const ORDER_STATUS_FLOW: readonly OrderStatus[] = [
+  'created',
+  'accepted',
+  'cooking',
+  'ready',
+  'delivering',
+  'completed',
+];
+
+export function useOrderStatus(tenantSlug: string) {
+  const store = useOrdersStore();
+
+  async function advance(id: string): Promise<void> {
+    const order = store.current ?? store.orders.find((entry) => entry.id === id);
+    if (!order) return;
+    const currentIndex = ORDER_STATUS_FLOW.indexOf(order.status);
+    if (currentIndex < 0 || currentIndex >= ORDER_STATUS_FLOW.length - 1) return;
+    const next = ORDER_STATUS_FLOW[currentIndex + 1]!;
+    await store.updateStatus(tenantSlug, id, next);
+  }
+
+  async function cancel(id: string): Promise<void> {
+    await store.updateStatus(tenantSlug, id, 'cancelled');
+  }
+
+  return { meta: ORDER_STATUS_META, advance, cancel };
+}

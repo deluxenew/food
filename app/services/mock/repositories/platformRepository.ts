@@ -1,0 +1,49 @@
+/** Mock-репозиторий платформенной зоны: тенанты, подписки, аудит. */
+
+import type { AuditLogEntry } from '../../../types/domains/platform';
+import type { Tenant, TenantSummary } from '../../../types/domains/tenant';
+import type { SubscriptionPlanId, TenantSubscription } from '../../../types/domains/payments';
+import { tenants } from '../data/tenants';
+import { paymentRepository } from './paymentRepository';
+import { tenantRepository } from './tenantRepository';
+import { MockNotFoundError, simulateLatency } from '../mockMode';
+
+const auditLogs: AuditLogEntry[] = [
+  { id: 'al-1', actorEmail: 'admin@platform.local', action: 'tenant.created', targetType: 'tenant', targetId: 'tn-2', tenantSlug: 'costroma-grill', meta: null, createdAt: '2026-10-15T09:05:00.000Z' },
+  { id: 'al-2', actorEmail: 'admin@platform.local', action: 'plan.changed', targetType: 'subscription', targetId: 'tn-1', tenantSlug: 'demo-shaurma', meta: { from: 'starter', to: 'growth' }, createdAt: '2026-11-02T12:30:00.000Z' },
+  { id: 'al-3', actorEmail: 'help@demo-shaurma.local', action: 'settings.updated', targetType: 'tenant_settings', targetId: 'tn-1', tenantSlug: 'demo-shaurma', meta: { field: 'hours' }, createdAt: '2026-11-20T18:00:00.000Z' },
+  { id: 'al-4', actorEmail: 'admin@platform.local', action: 'campaign.created', targetType: 'campaign', targetId: 'camp-3', tenantSlug: 'demo-shaurma', meta: { slot: 'promo_teaser' }, createdAt: '2026-12-08T10:15:00.000Z' },
+  { id: 'al-5', actorEmail: 'admin@platform.local', action: 'tenant.suspended', targetType: 'tenant', targetId: 'tn-1', tenantSlug: 'demo-shaurma', meta: null, createdAt: '2026-12-09T08:00:00.000Z' },
+];
+
+export const platformRepository = {
+  async listTenants(): Promise<TenantSummary[]> {
+    return tenantRepository.listSummaries();
+  },
+
+  async getTenant(id: string): Promise<Tenant> {
+    await simulateLatency(60);
+    const tenant = tenants.find((item) => item.id === id);
+    if (!tenant) {
+      throw new MockNotFoundError(`tenant:${id}`);
+    }
+    return tenant;
+  },
+
+  async setTenantStatus(id: string, status: Tenant['status']): Promise<Tenant> {
+    return tenantRepository.updateStatus(id, status);
+  },
+
+  async listSubscriptions(): Promise<TenantSubscription[]> {
+    return paymentRepository.listSubscriptions();
+  },
+
+  async changePlan(tenantSlug: string, planId: SubscriptionPlanId): Promise<TenantSubscription> {
+    return paymentRepository.changePlan(tenantSlug, planId);
+  },
+
+  async listAuditLogs(): Promise<AuditLogEntry[]> {
+    await simulateLatency(70);
+    return [...auditLogs].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  },
+};

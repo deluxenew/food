@@ -1,0 +1,35 @@
+# RBAC
+
+## Роли
+
+| Роль | Зона | Назначение |
+|---|---|---|
+| `client` | витрина | просмотр меню, корзина, оформление заказов |
+| `tenant_owner` | /admin | полный контроль тенанта (меню, заказы, настройки) |
+| `tenant_manager` | /admin | операционка без настроек тенанта |
+| `platform_admin` | /platform | SaaS-владелец: тенанты, биллинг, аудит |
+
+## Матрица прав
+
+`app/utils/permissions.ts` — `ROLE_PERMISSIONS: Record<UserRole, Permission[]>`.
+Права строковые (`menu:manage`, `orders:read`, `queue:manage`, `platform:tenants`, …).
+
+Функции: `hasPermission(role, permission)`, `hasAnyPermission`, `roleAllowed(role, requiredRoles)`.
+
+## Middleware
+
+1. `auth.global.ts` — защищает `/admin` и `/platform` (кроме login-страниц);
+   нет сессии → редирект на `/admin/login` или `/platform/login` с `?redirect=`.
+2. `rbac.ts` — именной middleware для страниц: `definePageMeta({ rbac: [...] })`;
+   роль пользователя должна входить в список, иначе 403.
+3. `tenant.global.ts` — резолвит тенант до входа в зону.
+
+## Компонент
+
+`components/domain/auth/RoleGuard.vue` — рендерит слот только если роль
+пользователя подходит (`<RoleGuard :roles="['platform_admin']">`).
+
+## Mock-правило входа
+
+`admin@…` → `platform_admin`; любой другой email → `tenant_owner`
+(привязан к `demo-shaurma`). Пароль любой непустой.

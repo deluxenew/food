@@ -1,0 +1,15 @@
+/** Контракт опций запроса к реальному API. */
+
+export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+
+export type QueryValue = string | number | boolean | undefined | null;
+
+export interface ApiRequestOptions {
+  method?: HttpMethod;
+  /** Тело запроса: JSON-объект (или BodyInit для спец-случаев). */
+  body?: Record<string, unknown> | BodyInit | null;
+  query?: Record<string, QueryValue>;
+  headers?: Record<string, string>;
+  /** Переопределяет tenant для запроса (X-Tenant-Slug). */
+  tenantSlug?: string;
+}

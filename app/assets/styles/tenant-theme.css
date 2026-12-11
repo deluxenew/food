@@ -1,0 +1,39 @@
+/**
+ * Тема тенанта: CSS-переменные, которые TenantBrandingProvider
+ * переопредляет из branding тенанта (primaryColor/accentColor/themeMode).
+ */
+
+:root {
+  --tenant-primary: var(--color-brand);
+  --tenant-accent: var(--color-accent);
+}
+
+.tenant-brand-bg {
+  background-color: var(--tenant-primary);
+  color: #ffffff;
+}
+
+.tenant-brand-text {
+  color: var(--tenant-primary);
+}
+
+.tenant-accent-bg {
+  background-color: var(--tenant-accent);
+  color: var(--color-ink-1);
+}
+
+/* Тёмная тема: переопределяем токены через .dark на <html>. */
+.dark {
+  --color-surface: #11151c;
+  --color-surface-2: #0b0f14;
+  --color-surface-3: #1a2029;
+  --color-ink-1: #e5e7eb;
+  --color-ink-2: #9ca3af;
+  --color-ink-3: #6b7280;
+  --color-line: #262c36;
+  --color-success-soft: #052e16;
+  --color-warning-soft: #3b2a06;
+  --color-danger-soft: #3b0a0a;
+  --color-info-soft: #0a1f3b;
+  --color-brand-soft: #2a1a10;
+}

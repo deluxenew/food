@@ -1,0 +1,46 @@
+<script setup lang="ts">
+import { useTenantStore } from '../../stores/tenant';
+import { useMenu } from '../../composables/domain/menu/useMenu';
+import { applyProductFilters } from '../../composables/domain/menu/useProductFilters';
+import CategoryNav from '../../components/domain/menu/CategoryNav.vue';
+import ProductList from '../../components/domain/menu/ProductList.vue';
+
+definePageMeta({ layout: 'client' });
+
+const tenantStore = useTenantStore();
+const menu = useMenu(tenantStore.slug ?? '');
+
+const search = ref('');
+const activeCategoryId = ref<string | null>(null);
+
+const filtered = computed(() =>
+  applyProductFilters(menu.products.value, {
+    search: search.value || undefined,
+    categoryId: activeCategoryId.value ?? undefined,
+    onlyAvailable: true,
+  }),
+);
+
+onMounted(() => {
+  if (tenantStore.slug) {
+    void menu.loadAll();
+  }
+});
+</script>
+
+<template>
+  <div class="flex flex-col gap-4">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <h1 class="text-xl font-semibold text-ink-1">Меню</h1>
+      <AppInput v-model="search" placeholder="Поиск по меню" class="sm:w-64" data-testid="menu-search" />
+    </div>
+
+    <CategoryNav
+      :categories="menu.categories.value"
+      :active-category-id="activeCategoryId"
+      @select="activeCategoryId = $event"
+    />
+
+    <ProductList :products="filtered" :loading="menu.loading.value" />
+  </div>
+</template>

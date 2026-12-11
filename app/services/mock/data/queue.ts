@@ -1,0 +1,81 @@
+/** Mock-очередь кухни. */
+
+import type { QueueItem } from '../../../types/domains/queue';
+
+const now = Date.now();
+const minutes = (m: number) => new Date(now - m * 60_000).toISOString();
+
+export const queueItems: QueueItem[] = [
+  {
+    id: 'qi-1',
+    tenantSlug: 'demo-shaurma',
+    orderNumber: 1042,
+    station: 'grill',
+    status: 'waiting',
+    customerName: 'Иван',
+    itemsSummary: 'Шаурма с курицей ×1, Кола ×1',
+    note: 'Без лука',
+    placedAt: minutes(5),
+    readyAt: null,
+  },
+  {
+    id: 'qi-2',
+    tenantSlug: 'demo-shaurma',
+    orderNumber: 1041,
+    station: 'grill',
+    status: 'preparing',
+    customerName: 'Анна',
+    itemsSummary: 'Шаурма говядина острая ×2',
+    note: null,
+    placedAt: minutes(18),
+    readyAt: null,
+  },
+  {
+    id: 'qi-3',
+    tenantSlug: 'demo-shaurma',
+    orderNumber: 1040,
+    station: 'cashier',
+    status: 'ready',
+    customerName: 'Пётр',
+    itemsSummary: 'Комбо «Сытное» ×1',
+    note: null,
+    placedAt: minutes(25),
+    readyAt: minutes(1),
+  },
+  {
+    id: 'qi-4',
+    tenantSlug: 'demo-shaurma',
+    orderNumber: 1039,
+    station: 'delivery',
+    status: 'preparing',
+    customerName: 'Мария',
+    itemsSummary: 'Шаурма vegetable ×1, Соус ×2',
+    note: 'Позвонить заранее',
+    placedAt: minutes(40),
+    readyAt: null,
+  },
+  {
+    id: 'qi-5',
+    tenantSlug: 'demo-shaurma',
+    orderNumber: 1038,
+    station: 'cold',
+    status: 'served',
+    customerName: 'Ольга',
+    itemsSummary: 'Шаурма курица ×1, Чай ×1',
+    note: null,
+    placedAt: minutes(180),
+    readyAt: minutes(160),
+  },
+  {
+    id: 'qi-6',
+    tenantSlug: 'costroma-grill',
+    orderNumber: 201,
+    station: 'grill',
+    status: 'waiting',
+    customerName: 'Сергей',
+    itemsSummary: 'Гриль-шаурма ×1',
+    note: null,
+    placedAt: minutes(8),
+    readyAt: null,
+  },
+];

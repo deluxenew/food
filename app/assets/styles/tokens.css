@@ -1,0 +1,30 @@
+/**
+ * Дизайн-токены через Tailwind v4 @theme.
+ * Из них генерируются утилиты: bg-surface, text-ink-1, bg-brand и т.д.
+ * Нейтральная палитра; brand/accent переопределяются тенантом (tenant-theme.css).
+ */
+
+@theme {
+  --color-surface: #ffffff;
+  --color-surface-2: #f6f7f9;
+  --color-surface-3: #eef0f3;
+  --color-ink-1: #111827;
+  --color-ink-2: #4b5563;
+  --color-ink-3: #9ca3af;
+  --color-line: #e5e7eb;
+
+  --color-brand: #c2703d;
+  --color-brand-soft: #f3e3d7;
+  --color-accent: #f4b04a;
+
+  --color-success: #16a34a;
+  --color-success-soft: #dcfce7;
+  --color-warning: #d97706;
+  --color-warning-soft: #fef3c7;
+  --color-danger: #dc2626;
+  --color-danger-soft: #fee2e2;
+  --color-info: #2563eb;
+  --color-info-soft: #dbeafe;
+
+  --radius-card: 0.75rem;
+}

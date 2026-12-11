@@ -1,0 +1,83 @@
+/** Доменный store заказов. */
+
+import { defineStore } from 'pinia';
+import { ordersApi } from '../../services/api/endpoints/orders';
+import type { CartItem, CheckoutRequest, Order, OrderStatus } from '../../types/domains/orders';
+
+interface OrdersState {
+  orders: Order[];
+  current: Order | null;
+  loading: boolean;
+  error: string | null;
+  statusFilter: OrderStatus | null;
+}
+
+export const useOrdersStore = defineStore('orders', {
+  state: (): OrdersState => ({
+    orders: [],
+    current: null,
+    loading: false,
+    error: null,
+    statusFilter: null,
+  }),
+
+  actions: {
+    async load(tenantSlug: string, status?: OrderStatus): Promise<void> {
+      this.loading = true;
+      this.error = null;
+      try {
+        this.orders = await ordersApi.list(tenantSlug, status ?? this.statusFilter ?? undefined);
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'ORDERS_LOAD_FAILED';
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async loadById(tenantSlug: string, id: string): Promise<Order | null> {
+      this.loading = true;
+      this.error = null;
+      try {
+        this.current = await ordersApi.getById(tenantSlug, id);
+        return this.current;
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'ORDER_LOAD_FAILED';
+        return null;
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async create(tenantSlug: string, items: CartItem[], checkout: CheckoutRequest): Promise<Order | null> {
+      this.loading = true;
+      this.error = null;
+      try {
+        const order = await ordersApi.create(tenantSlug, items, checkout);
+        this.current = order;
+        return order;
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'ORDER_CREATE_FAILED';
+        return null;
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async updateStatus(tenantSlug: string, id: string, status: OrderStatus): Promise<Order | null> {
+      try {
+        const order = await ordersApi.updateStatus(tenantSlug, id, status);
+        const index = this.orders.findIndex((entry) => entry.id === id);
+        if (index >= 0) this.orders[index] = order;
+        if (this.current?.id === id) this.current = order;
+        return order;
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'ORDER_UPDATE_FAILED';
+        return null;
+      }
+    },
+
+    setStatusFilter(status: OrderStatus | null): void {
+      this.statusFilter = status;
+    },
+  },
+});
