@@ -1,7 +1,7 @@
 /** Auth-обёртка над store. */
 
 import { useAuthStore } from '../stores/auth';
-import type { LoginRequest, RegisterRequest, UserRole } from '../types/domains/auth';
+import type { CustomerRegisterRequest, LoginRequest, RegisterRequest, UserRole } from '../types/domains/auth';
 
 export function useAuth() {
   const store = useAuthStore();
@@ -16,6 +16,7 @@ export function useAuth() {
     hydrate: () => store.hydrate(),
     login: (input: LoginRequest) => store.login(input),
     register: (input: RegisterRequest) => store.register(input),
+    registerCustomer: (input: CustomerRegisterRequest, tenantSlug: string) => store.registerCustomer(input, tenantSlug),
     logout: () => store.logout(),
   };
 }

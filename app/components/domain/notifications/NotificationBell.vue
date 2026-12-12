@@ -1,5 +1,5 @@
 <template>
-  <div class="relative">
+  <div v-if="showBell" class="relative">
     <button
       type="button"
       class="btn btn-ghost btn-sm relative"
@@ -36,11 +36,12 @@ const tenantStore = useTenantStore();
 const open = ref(false);
 const items = computed(() => notifications.items.value);
 const unreadCount = computed(() => notifications.unreadCount.value);
+/** Бэкенд отдаёт уведомления только персоналу тенанта (staff-only listLog) — клиенту/гостю колокол не нужен. */
+const showBell = computed(() => authStore.isTenantStaff);
 
 onMounted(() => {
-  // Уведомления доступны только авторизованным — гость не должен ловить 401.
   authStore.hydrate();
-  if (authStore.isAuthenticated) {
+  if (showBell.value) {
     void notifications.load(tenantStore.slug);
   }
 });

@@ -15,7 +15,7 @@
         <ClientOnly>
           <NuxtLink
             v-if="!auth.isAuthenticated"
-            to="/admin/login"
+            to="/client/login"
             class="btn btn-ghost btn-sm"
             data-testid="header-login"
           >

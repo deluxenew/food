@@ -12,5 +12,8 @@ definePageMeta({ layout: 'blank' });
     <p class="mt-3 text-center text-xs text-ink-3">
       Нет аккаунта? <NuxtLink to="/admin/register" class="text-brand">Регистрация</NuxtLink>
     </p>
+    <p class="mt-1 text-center text-xs text-ink-3">
+      Вы — покупатель? <NuxtLink to="/client/login" class="text-brand">Войти в аккаунт</NuxtLink>
+    </p>
   </div>
 </template>

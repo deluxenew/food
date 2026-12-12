@@ -1,6 +1,6 @@
 /** Mock auth: логон/регистрация с детерминированными ролями по email. */
 
-import type { AuthSession, AuthUser, LoginRequest, RegisterRequest } from '../../../types/domains/auth';
+import type { AuthSession, AuthUser, CustomerRegisterRequest, LoginRequest, RegisterRequest } from '../../../types/domains/auth';
 import { simulateLatency } from '../mockMode';
 
 function buildUser(email: string, role: AuthUser['role'], name?: string): AuthUser {
@@ -42,6 +42,21 @@ export const authRepository = {
     await simulateLatency();
     const user = buildUser(input.email.trim().toLowerCase(), 'tenant_owner', input.name);
     user.tenantSlug = input.tenantSlug ?? 'demo-shaurma';
+    return {
+      accessToken: `mock-access-${user.id}`,
+      refreshToken: `mock-refresh-${user.id}`,
+      user,
+      expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+    };
+  },
+
+  /** Клиент витрины (CUSTOMER): телефон + имя, привязка к текущему тенанту. */
+  async registerCustomer(input: CustomerRegisterRequest, tenantSlug?: string): Promise<AuthSession> {
+    await simulateLatency();
+    const digits = input.phone.replace(/\D/g, '');
+    const email = input.email?.trim() || `${digits}@client.local`;
+    const user = buildUser(email, 'client', input.name);
+    user.tenantSlug = tenantSlug ?? 'demo-shaurma';
     return {
       accessToken: `mock-access-${user.id}`,
       refreshToken: `mock-refresh-${user.id}`,

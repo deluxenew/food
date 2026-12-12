@@ -26,8 +26,10 @@ onMounted(() => {
         <p class="text-sm text-ink-2">
           Вы смотрите витрину как гость — заказы оформляются без регистрации.
         </p>
-        <div class="flex gap-2">
-          <NuxtLink to="/admin/login" class="btn btn-secondary btn-sm">Войти как персонал</NuxtLink>
+        <div class="flex flex-wrap gap-2">
+          <NuxtLink to="/client/login" class="btn btn-primary btn-sm">Войти</NuxtLink>
+          <NuxtLink to="/client/register" class="btn btn-secondary btn-sm">Регистрация</NuxtLink>
+          <NuxtLink to="/admin/login" class="btn btn-ghost btn-sm">Войти как персонал</NuxtLink>
         </div>
       </template>
 

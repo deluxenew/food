@@ -35,7 +35,7 @@ onMounted(() => {
       description="История заказов доступна после входа. Гость может отследить конкретный заказ по ссылке из подтверждения."
     >
       <template #action>
-        <NuxtLink to="/admin/login" class="btn btn-primary">Войти</NuxtLink>
+        <NuxtLink to="/client/login" class="btn btn-primary">Войти</NuxtLink>
       </template>
     </AppEmptyState>
 

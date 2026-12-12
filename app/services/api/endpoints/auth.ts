@@ -5,7 +5,7 @@ import { buildSession, mapAuthUser, slugifyName } from '../mappers';
 import type { BackendAuthUser, BackendTokenPayload } from '../backend-types';
 import { isMockMode } from '../../mock/mockMode';
 import { authRepository } from '../../mock/repositories/authRepository';
-import type { AuthSession, AuthUser, LoginRequest, RegisterRequest } from '../../../types/domains/auth';
+import type { AuthSession, AuthUser, CustomerRegisterRequest, LoginRequest, RegisterRequest } from '../../../types/domains/auth';
 
 export const authApi = {
   async login(input: LoginRequest): Promise<AuthSession> {
@@ -32,6 +32,21 @@ export const authApi = {
     });
     // tenantSlug приписываем к пользователю сессии — редирект на /admin?tenant=slug.
     return buildSession(payload, slug);
+  },
+
+  /**
+   * Вход/регистрация обычного пользователя витрины (телефон + имя, без пароля).
+   * Backend customer-entry идемпотентен по телефону: новый номер — создаёт,
+   * существующий — выдаёт токены (вход).
+   */
+  async registerCustomer(input: CustomerRegisterRequest, tenantSlug: string): Promise<AuthSession> {
+    if (isMockMode()) return authRepository.registerCustomer(input, tenantSlug);
+    const payload = await apiFetch<BackendTokenPayload>('/auth/customer-entry', {
+      method: 'POST',
+      query: { tenant: tenantSlug },
+      body: { name: input.name, phone: input.phone, ...(input.email ? { email: input.email } : {}) },
+    });
+    return buildSession(payload);
   },
 
   async logout(refreshToken?: string): Promise<void> {

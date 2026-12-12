@@ -31,3 +31,11 @@ export interface RegisterRequest {
   password: string;
   tenantSlug?: ID;
 }
+
+/** Регистрация обычного пользователя витрины (backend customer-entry, без пароля). */
+export interface CustomerRegisterRequest {
+  name: string;
+  /** Нормализованный телефон: +?[0-9]{10,15} (контракт backend). */
+  phone: string;
+  email?: string;
+}

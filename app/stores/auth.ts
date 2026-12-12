@@ -3,7 +3,7 @@
 import { defineStore } from 'pinia';
 import { authApi } from '../services/api/endpoints/auth';
 import { readSessionCookie, writeSessionCookie } from '../services/api/cookies';
-import type { AuthSession, AuthUser, LoginRequest, RegisterRequest, UserRole } from '../types/domains/auth';
+import type { AuthSession, AuthUser, CustomerRegisterRequest, LoginRequest, RegisterRequest, UserRole } from '../types/domains/auth';
 
 interface AuthState {
   session: AuthSession | null;
@@ -46,6 +46,13 @@ export const useAuthStore = defineStore('auth', {
 
     async register(input: RegisterRequest): Promise<AuthSession> {
       const session = await authApi.register(input);
+      this.persist(session);
+      return session;
+    },
+
+    /** Вход/регистрация клиента витрины (телефон + имя, без пароля). */
+    async registerCustomer(input: CustomerRegisterRequest, tenantSlug: string): Promise<AuthSession> {
+      const session = await authApi.registerCustomer(input, tenantSlug);
       this.persist(session);
       return session;
     },
