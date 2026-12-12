@@ -1,11 +1,20 @@
 import { expect, test } from '@playwright/test';
-import { gotoReady } from './helpers';
+import { gotoReady, submitWithRetry } from './helpers';
 
 async function loginAsPlatformAdmin(page: import('@playwright/test').Page): Promise<void> {
   await gotoReady(page, '/platform/login');
-  await page.getByTestId('login-email').fill('admin@example.local');
-  await page.getByTestId('login-password').fill('demo-password');
-  await page.getByTestId('login-submit').click();
+  // submitWithRetry защищает от нативной отправки до гидрации (см. helpers).
+  await submitWithRetry(
+    page,
+    'login-submit',
+    (timeoutMs) => page.waitForURL(/\/platform\/tenants$/, { timeout: timeoutMs }),
+    {
+      fill: async () => {
+        await page.getByTestId('login-email').fill('admin@example.local');
+        await page.getByTestId('login-password').fill('demo-password');
+      },
+    },
+  );
   await expect(page.getByTestId('tenant-table')).toBeVisible();
 }
 
