@@ -18,7 +18,7 @@
     />
     <p v-if="formError" class="text-sm text-danger">{{ formError }}</p>
     <AppButton type="submit" :loading="loading" data-testid="login-submit">Войти</AppButton>
-    <p class="text-xs text-ink-3">
+    <p v-if="mockMode" class="text-xs text-ink-3">
       Mock-режим: любой непустой пароль; email с префиксом <code>admin@</code> даёт роль платформенного админа.
     </p>
   </form>
@@ -28,6 +28,9 @@
 import { useAuth } from '../../../composables/useAuth';
 import { useUiStore } from '../../../stores/ui';
 import { isEmail, isRequired, minLength } from '../../../utils/validators';
+import { isMockMode } from '../../../services/mock/mockMode';
+
+const mockMode = isMockMode();
 
 const props = withDefaults(
   defineProps<{
@@ -61,8 +64,9 @@ async function onSubmit(): Promise<void> {
     const redirect = route.query['redirect'];
     const target = typeof redirect === 'string' ? redirect : (props.redirectOnSuccess ?? '/');
     await router.push(target);
-  } catch {
-    formError.value = 'Не удалось войти. Проверьте данные.';
+  } catch (error) {
+    formError.value =
+      error instanceof Error && error.message ? error.message : 'Не удалось войти. Проверьте данные.';
   } finally {
     loading.value = false;
   }

@@ -1,6 +1,13 @@
-/** Delivery API. */
+/**
+ * Delivery API.
+ * Real: GET /tenant/couriers + GET /tenant/delivery; назначение — POST
+ * /tenant/delivery/:id/assign {courierId}; статус — PATCH /tenant/delivery/:id/status
+ * (backend-энум: PICKED_UP/DELIVERING/DELIVERED).
+ */
 
 import { apiFetch } from '../http';
+import { mapCourier, mapDelivery, toDeliveryStatus } from '../mappers';
+import type { BackendCourierRow, BackendDeliveryRow } from '../backend-types';
 import { isMockMode } from '../../mock/mockMode';
 import { deliveryRepository } from '../../mock/repositories/deliveryRepository';
 import type { Courier, DeliveryAssignment, DeliveryAssignmentStatus } from '../../../types/domains/delivery';
@@ -8,28 +15,35 @@ import type { Courier, DeliveryAssignment, DeliveryAssignmentStatus } from '../.
 export const deliveryApi = {
   async listCouriers(tenantSlug: string): Promise<Courier[]> {
     if (isMockMode()) return deliveryRepository.listCouriers(tenantSlug);
-    return apiFetch<Courier[]>('/delivery/couriers', { tenantSlug });
+    const rows = await apiFetch<BackendCourierRow[]>('/tenant/couriers', { tenantSlug });
+    return rows.map((row) => mapCourier(row, tenantSlug));
   },
 
   async listActive(tenantSlug: string): Promise<DeliveryAssignment[]> {
     if (isMockMode()) return deliveryRepository.listActive(tenantSlug);
-    return apiFetch<DeliveryAssignment[]>('/delivery/active', { tenantSlug });
+    const rows = await apiFetch<BackendDeliveryRow[]>('/tenant/delivery', { tenantSlug });
+    return rows.map((row) => mapDelivery(row));
   },
 
   async assignCourier(tenantSlug: string, orderId: string, courierId: string): Promise<DeliveryAssignment> {
     if (isMockMode()) return deliveryRepository.assignCourier(tenantSlug, orderId, courierId);
-    return apiFetch<DeliveryAssignment>('/delivery/assign', {
-      tenantSlug,
-      method: 'POST',
-      body: { orderId, courierId },
-    });
+    // Назначение привязано к заданию доставки (delivery id), а не к заказу.
+    const rows = await apiFetch<BackendDeliveryRow[]>('/tenant/delivery', { tenantSlug });
+    const assignment = rows.find((row) => row.orderId === orderId);
+    if (!assignment) throw new Error('Задание доставки для заказа не найдено');
+    const updated = await apiFetch<BackendDeliveryRow>(
+      `/tenant/delivery/${encodeURIComponent(assignment.id)}/assign`,
+      { tenantSlug, method: 'POST', body: { courierId } },
+    );
+    return mapDelivery(updated);
   },
 
   async updateAssignmentStatus(id: string, status: DeliveryAssignmentStatus): Promise<DeliveryAssignment> {
     if (isMockMode()) return deliveryRepository.updateAssignmentStatus(id, status);
-    return apiFetch<DeliveryAssignment>(`/delivery/${encodeURIComponent(id)}`, {
+    const updated = await apiFetch<BackendDeliveryRow>(`/tenant/delivery/${encodeURIComponent(id)}/status`, {
       method: 'PATCH',
-      body: { status },
+      body: { status: toDeliveryStatus(status) },
     });
+    return mapDelivery(updated);
   },
 };

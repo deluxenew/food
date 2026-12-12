@@ -1,36 +1,111 @@
-/** Orders API. */
+/** Orders API: mock или real backend (POST @Idempotent, гостевой трекинг ?token=). */
 
 import { apiFetch } from '../http';
+import { mapOrder, toCreateOrderBody, toOrderStatus } from '../mappers';
+import type { BackendOrderResponse } from '../backend-types';
 import { isMockMode } from '../../mock/mockMode';
 import { orderRepository } from '../../mock/repositories/orderRepository';
 import type { CartItem, CheckoutRequest, Order, OrderStatus } from '../../../types/domains/orders';
 
+/** Ключ localStorage гостевого токена заказа (client-only). */
+function tokenStorageKey(orderId: string): string {
+  return `sp_order_token_${orderId}`;
+}
+
+function saveOrderToken(orderId: string, token: string): void {
+  if (!import.meta.client) return;
+  try {
+    localStorage.setItem(tokenStorageKey(orderId), token);
+  } catch {
+    // Приватный режим/квота — трекинг просто будет требовать логин.
+  }
+}
+
+function readOrderToken(orderId: string): string | null {
+  if (!import.meta.client) return null;
+  try {
+    return localStorage.getItem(tokenStorageKey(orderId));
+  } catch {
+    return null;
+  }
+}
+
+function errorStatus(error: unknown): number | undefined {
+  if (typeof error === 'object' && error !== null) {
+    return (error as { status?: number }).status;
+  }
+  return undefined;
+}
+
 export const ordersApi = {
   async list(tenantSlug: string, status?: OrderStatus): Promise<Order[]> {
     if (isMockMode()) return orderRepository.list(tenantSlug, status);
-    return apiFetch<Order[]>('/orders', { tenantSlug, query: { status } });
+    const rows = await apiFetch<BackendOrderResponse[]>('/orders', {
+      tenantSlug,
+      query: { status: status ? toOrderStatus(status) : undefined, pageSize: 100 },
+    });
+    return rows.map((row) => mapOrder(row, tenantSlug));
   },
 
   async getById(tenantSlug: string, id: string): Promise<Order> {
     if (isMockMode()) return orderRepository.getById(tenantSlug, id);
-    return apiFetch<Order>(`/orders/${encodeURIComponent(id)}`, { tenantSlug });
+    const path = `/orders/${encodeURIComponent(id)}`;
+    try {
+      const row = await apiFetch<BackendOrderResponse>(path, { tenantSlug });
+      return mapOrder(row, tenantSlug);
+    } catch (error) {
+      // Гость без JWT получает 403 — ретраим с сохранённым customerAccessToken.
+      const token = readOrderToken(id);
+      if (errorStatus(error) === 403 && token) {
+        const row = await apiFetch<BackendOrderResponse>(path, { tenantSlug, query: { token } });
+        return mapOrder(row, tenantSlug);
+      }
+      throw error;
+    }
   },
 
   async create(tenantSlug: string, items: CartItem[], checkout: CheckoutRequest): Promise<Order> {
     if (isMockMode()) return orderRepository.create(tenantSlug, items, checkout);
-    return apiFetch<Order>('/orders', {
+    const row = await apiFetch<BackendOrderResponse>('/orders', {
       tenantSlug,
       method: 'POST',
-      body: { ...checkout, items },
+      body: { ...toCreateOrderBody(items, checkout) },
+      // Idempotency-Key обязателен: повтор сети не создаст дубль заказа.
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
     });
+    if (row.customerAccessToken) saveOrderToken(row.id, row.customerAccessToken);
+    return mapOrder(row, tenantSlug);
   },
 
-  async updateStatus(tenantSlug: string, id: string, status: OrderStatus): Promise<Order> {
+  async updateStatus(tenantSlug: string, id: string, status: OrderStatus, version?: number): Promise<Order> {
     if (isMockMode()) return orderRepository.updateStatus(tenantSlug, id, status);
-    return apiFetch<Order>(`/orders/${encodeURIComponent(id)}/status`, {
+
+    // Отмена — отдельный endpoint; PATCH принимает только активные статусы.
+    if (status === 'cancelled') {
+      let effectiveVersion = version;
+      if (effectiveVersion === undefined) {
+        const current = await ordersApi.getById(tenantSlug, id);
+        effectiveVersion = current.version;
+      }
+      const row = await apiFetch<BackendOrderResponse>(`/orders/${encodeURIComponent(id)}/cancel`, {
+        tenantSlug,
+        method: 'POST',
+        body: { version: effectiveVersion },
+      });
+      return mapOrder(row, tenantSlug);
+    }
+
+    // PATCH требует version (оптимистичная блокировка): без неё подтягиваем актуальный.
+    let effectiveVersion = version;
+    if (effectiveVersion === undefined) {
+      const current = await ordersApi.getById(tenantSlug, id);
+      effectiveVersion = current.version;
+    }
+    const row = await apiFetch<BackendOrderResponse>(`/orders/${encodeURIComponent(id)}/status`, {
       tenantSlug,
       method: 'PATCH',
-      body: { status },
+      body: { status: toOrderStatus(status), version: effectiveVersion },
     });
+    return mapOrder(row, tenantSlug);
   },
 };

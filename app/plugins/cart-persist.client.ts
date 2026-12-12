@@ -6,7 +6,7 @@
  */
 
 import { reconcileLineIds, useCartStore } from '../stores/cart';
-import { TENANT_COOKIE } from '../services/api/http';
+import { TENANT_COOKIE } from '../services/api/cookies';
 import type { CartItem, OrderChannel } from '../types/domains/orders';
 import type { MoneyCents } from '../types/common';
 

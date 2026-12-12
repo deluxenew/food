@@ -26,9 +26,11 @@
 
 <script setup lang="ts">
 import { useNotifications } from '../../../composables/useNotifications';
+import { useAuthStore } from '../../../stores/auth';
 import { useTenantStore } from '../../../stores/tenant';
 
 const notifications = useNotifications();
+const authStore = useAuthStore();
 const tenantStore = useTenantStore();
 
 const open = ref(false);
@@ -36,7 +38,11 @@ const items = computed(() => notifications.items.value);
 const unreadCount = computed(() => notifications.unreadCount.value);
 
 onMounted(() => {
-  void notifications.load(tenantStore.slug);
+  // Уведомления доступны только авторизованным — гость не должен ловить 401.
+  authStore.hydrate();
+  if (authStore.isAuthenticated) {
+    void notifications.load(tenantStore.slug);
+  }
 });
 
 async function onRead(id: string): Promise<void> {

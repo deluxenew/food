@@ -43,14 +43,15 @@ function isChecked(optionId: string): boolean {
 
 function onToggle(option: ModifierOption): void {
   if (props.group.selectionType === 'single') {
-    model.value = [{ optionId: option.id, name: option.name, priceDelta: option.priceDelta }];
+    // modifierId нужен backend-контракту заказов (пары modifierId/optionId).
+    model.value = [{ modifierId: props.group.id, optionId: option.id, name: option.name, priceDelta: option.priceDelta }];
     return;
   }
   const next = isChecked(option.id)
     ? model.value.filter((modifier) => modifier.optionId !== option.id)
     : [
         ...model.value,
-        { optionId: option.id, name: option.name, priceDelta: option.priceDelta },
+        { modifierId: props.group.id, optionId: option.id, name: option.name, priceDelta: option.priceDelta },
       ];
   model.value = next.slice(0, props.group.maxSelections);
 }

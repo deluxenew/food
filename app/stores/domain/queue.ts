@@ -2,6 +2,7 @@
 
 import { defineStore } from 'pinia';
 import { queueApi } from '../../services/api/endpoints/queue';
+import { isMockMode } from '../../services/mock/mockMode';
 import type { KitchenStation, QueueItem, QueueItemStatus } from '../../types/domains/queue';
 
 interface QueueState {
@@ -37,10 +38,25 @@ export const useQueueStore = defineStore('queue', {
       }
     },
 
-    async updateStatus(id: string, status: QueueItemStatus): Promise<void> {
-      const updated = await queueApi.updateStatus(id, status);
-      const index = this.items.findIndex((item) => item.id === id);
-      if (index >= 0) this.items[index] = updated;
+    async updateStatus(item: QueueItem, status: QueueItemStatus): Promise<void> {
+      this.error = null;
+      try {
+        if (isMockMode()) {
+          // Mock: точечное обновление позиции.
+          const updated = await queueApi.updateStatus(item.id, status);
+          const index = this.items.findIndex((entry) => entry.id === item.id);
+          if (index >= 0) this.items[index] = updated;
+          return;
+        }
+        // Real: backend-операции по orderId возвращают полную очередь.
+        const orderId = item.orderId ?? item.id;
+        this.items =
+          status === 'served'
+            ? await queueApi.complete(item.tenantSlug, orderId)
+            : await queueApi.advance(item.tenantSlug, orderId);
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'QUEUE_UPDATE_FAILED';
+      }
     },
 
     setStation(station: KitchenStation | null): void {

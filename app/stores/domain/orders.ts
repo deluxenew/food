@@ -63,9 +63,10 @@ export const useOrdersStore = defineStore('orders', {
       }
     },
 
-    async updateStatus(tenantSlug: string, id: string, status: OrderStatus): Promise<Order | null> {
+    async updateStatus(tenantSlug: string, id: string, status: OrderStatus, version?: number): Promise<Order | null> {
       try {
-        const order = await ordersApi.updateStatus(tenantSlug, id, status);
+        // version — оптимистичная блокировка backend (real-режим).
+        const order = await ordersApi.updateStatus(tenantSlug, id, status, version);
         const index = this.orders.findIndex((entry) => entry.id === id);
         if (index >= 0) this.orders[index] = order;
         if (this.current?.id === id) this.current = order;

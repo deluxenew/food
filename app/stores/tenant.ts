@@ -2,7 +2,7 @@
 
 import { defineStore } from 'pinia';
 import { tenantsApi } from '../services/api/endpoints/tenants';
-import { TENANT_COOKIE } from '../services/api/http';
+import { writeTenantCookie } from '../services/api/cookies';
 import type { Tenant } from '../types/domains/tenant';
 
 interface TenantState {
@@ -32,7 +32,7 @@ export const useTenantStore = defineStore('tenant', {
       this.loading = true;
       this.error = null;
       try {
-        useCookie<string | null>(TENANT_COOKIE, { default: () => null }).value = slug;
+        writeTenantCookie(slug);
         const tenant = await tenantsApi.getBySlug(slug);
         this.current = tenant;
         return tenant;
@@ -49,7 +49,7 @@ export const useTenantStore = defineStore('tenant', {
       this.current = null;
       this.slug = null;
       this.error = null;
-      useCookie<string | null>(TENANT_COOKIE, { default: () => null }).value = null;
+      writeTenantCookie(null);
     },
   },
 });

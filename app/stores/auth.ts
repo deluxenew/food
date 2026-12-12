@@ -2,7 +2,7 @@
 
 import { defineStore } from 'pinia';
 import { authApi } from '../services/api/endpoints/auth';
-import { SESSION_COOKIE } from '../services/api/http';
+import { readSessionCookie, writeSessionCookie } from '../services/api/cookies';
 import type { AuthSession, AuthUser, LoginRequest, RegisterRequest, UserRole } from '../types/domains/auth';
 
 interface AuthState {
@@ -29,22 +29,13 @@ export const useAuthStore = defineStore('auth', {
     /** Читает сессию из cookie (SSR + client). Вызывается middleware'ами. */
     hydrate(): void {
       if (this.hydrated) return;
-      const raw = useCookie<AuthSession | null>(SESSION_COOKIE, {
-        default: () => null,
-        maxAge: 60 * 60 * 24 * 7,
-        sameSite: 'lax',
-      }).value;
-      this.session = raw;
+      this.session = readSessionCookie();
       this.hydrated = true;
     },
 
     persist(session: AuthSession | null): void {
       this.session = session;
-      useCookie<AuthSession | null>(SESSION_COOKIE, {
-        default: () => null,
-        maxAge: session ? 60 * 60 * 24 * 7 : 0,
-        sameSite: 'lax',
-      }).value = session;
+      writeSessionCookie(session);
     },
 
     async login(input: LoginRequest): Promise<AuthSession> {
@@ -60,8 +51,10 @@ export const useAuthStore = defineStore('auth', {
     },
 
     async logout(): Promise<void> {
+      // backend logout гасит refresh-family: передаём текущий refresh-токен.
+      const refreshToken = this.session?.refreshToken;
       try {
-        await authApi.logout();
+        await authApi.logout(refreshToken);
       } finally {
         this.persist(null);
         this.hydrated = true;

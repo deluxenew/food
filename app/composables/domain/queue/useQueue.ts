@@ -13,7 +13,8 @@ export function useQueue(tenantSlug: string) {
   }
 
   function moveStatus(item: QueueItem, status: QueueItemStatus): Promise<void> {
-    return store.updateStatus(item.id, status);
+    // Полная позиция нужна store: real-режим маршрутизирует по item.orderId.
+    return store.updateStatus(item, status);
   }
 
   return {

@@ -1,0 +1,725 @@
+/**
+ * Мапперы контракта backend → доменные типы фронтенда.
+ *
+ * Backend отдаёт деньги строками в рублях ("250.00"), статусы UPPER_CASE-энумами,
+ * UUID-идентификаторы и JSONB-адреса. UI/сторы продолжают питаться фронтенд-типами
+ * (копейки, lowercase-статусы) — вся конверсия живёт здесь.
+ */
+
+import type { MoneyCents } from '../../types/common';
+import { toCents } from '../../utils/money';
+import type {
+  AuthSession,
+  AuthUser,
+  UserRole,
+} from '../../types/domains/auth';
+import type {
+  CartItem,
+  CheckoutRequest,
+  Order,
+  OrderChannel,
+  OrderStatus,
+} from '../../types/domains/orders';
+import type {
+  Category,
+  ModifierGroup,
+  Product,
+  ProductWithModifiers,
+} from '../../types/domains/menu';
+import type { KitchenStation, QueueItem, QueueItemStatus } from '../../types/domains/queue';
+import type { Courier, DeliveryAssignment, DeliveryAssignmentStatus } from '../../types/domains/delivery';
+import type {
+  Payment,
+  PaymentMethod,
+  SubscriptionPlanId,
+  SubscriptionStatus,
+  TenantSubscription,
+} from '../../types/domains/payments';
+import type { Tenant, TenantHours, TenantStatus, TenantSummary } from '../../types/domains/tenant';
+import type { AuditAction, AuditLogEntry } from '../../types/domains/platform';
+import type { AdCampaign, AdSlotType } from '../../types/domains/ads';
+import type { AppNotification } from '../../types/domains/notifications';
+import type {
+  BackendAdRow,
+  BackendAuthUser,
+  BackendAuditRow,
+  BackendCourierRow,
+  BackendCreateOrderBody,
+  BackendDeliveryRow,
+  BackendMenuCategory,
+  BackendMenuModifier,
+  BackendNotificationRow,
+  BackendOrderResponse,
+  BackendPaymentResponse,
+  BackendQueueEntry,
+  BackendSettings,
+  BackendSubscriptionRow,
+  BackendTenantInfo,
+  BackendTenantRow,
+} from './backend-types';
+
+const ACCESS_TTL_MS = 15 * 60 * 1000;
+
+/** Строка backend-денег ("250.00") → копейки. */
+export function mapMoney(value: string | number | null | undefined): MoneyCents {
+  if (value === null || value === undefined) return 0;
+  return toCents(value);
+}
+
+/** ISO-дата backend (Date → строка в JSON) с фолбэком. */
+export function mapDate(value: string | Date | null | undefined, fallback = new Date().toISOString()): string {
+  if (!value) return fallback;
+  return value instanceof Date ? value.toISOString() : String(value);
+}
+
+/* ---------------------------------- auth ---------------------------------- */
+
+const ROLE_MAP: Record<string, UserRole> = {
+  SUPER_ADMIN: 'platform_admin',
+  TENANT_OWNER: 'tenant_owner',
+  MANAGER: 'tenant_manager',
+  // STAFF прижат к tenant_manager: отдельной роли во фронтенде нет.
+  STAFF: 'tenant_manager',
+  COURIER: 'client',
+  CUSTOMER: 'client',
+};
+
+export function mapUserRole(role: string): UserRole {
+  return ROLE_MAP[role] ?? 'client';
+}
+
+export function mapAuthUser(user: BackendAuthUser): AuthUser {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: mapUserRole(user.role),
+    // UserResponse backend содержит только tenantId (uuid) — slug резолвится цепочкой middleware.
+    tenantSlug: null,
+    avatarUrl: null,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+export function buildSession(
+  payload: { accessToken: string; refreshToken: string; user: BackendAuthUser },
+  tenantSlugOverride: string | null = null,
+): AuthSession {
+  const user = mapAuthUser(payload.user);
+  if (tenantSlugOverride) user.tenantSlug = tenantSlugOverride;
+  return {
+    accessToken: payload.accessToken,
+    refreshToken: payload.refreshToken,
+    user,
+    expiresAt: new Date(Date.now() + ACCESS_TTL_MS).toISOString(),
+  };
+}
+
+/* --------------------------------- orders --------------------------------- */
+
+const ORDER_STATUS_MAP: Record<string, OrderStatus> = {
+  CREATED: 'created',
+  CONFIRMED: 'accepted',
+  COOKING: 'cooking',
+  READY: 'ready',
+  DELIVERING: 'delivering',
+  COMPLETED: 'completed',
+  CANCELLED: 'cancelled',
+};
+
+const ORDER_STATUS_REVERSE: Record<OrderStatus, string> = {
+  created: 'CREATED',
+  accepted: 'CONFIRMED',
+  cooking: 'COOKING',
+  ready: 'READY',
+  delivering: 'DELIVERING',
+  completed: 'COMPLETED',
+  cancelled: 'CANCELLED',
+};
+
+export function mapOrderStatus(status: string): OrderStatus {
+  return ORDER_STATUS_MAP[status] ?? 'created';
+}
+
+/** Фронтенд-статус → backend-статус (PATCH /orders/:id/status). */
+export function toOrderStatus(status: OrderStatus): string {
+  return ORDER_STATUS_REVERSE[status];
+}
+
+export function mapOrderChannel(orderType: string): OrderChannel {
+  return orderType === 'DELIVERY' ? 'delivery' : 'pickup';
+}
+
+/** Фронтенд-канал → backend orderType (TAKEAWAY = самовывоз, DELIVERY = доставка). */
+export function toOrderType(channel: OrderChannel): string {
+  return channel === 'delivery' ? 'DELIVERY' : 'TAKEAWAY';
+}
+
+/** JSONB deliveryAddress backend → текст (lat/lon для витрины не важны). */
+export function mapAddressText(raw: unknown): string | null {
+  if (typeof raw === 'string') return raw;
+  if (typeof raw === 'object' && raw !== null) {
+    const text = (raw as { text?: unknown }).text;
+    if (typeof text === 'string' && text.length > 0) return text;
+  }
+  return null;
+}
+
+export function mapOrder(row: BackendOrderResponse, tenantSlug: string): Order {
+  return {
+    id: row.id,
+    tenantSlug,
+    number: row.orderNumber,
+    channel: mapOrderChannel(row.orderType),
+    status: mapOrderStatus(row.status),
+    // Payment-статус в OrderResponse не приезжает — считаем заказ неоплаченным.
+    paymentStatus: 'pending',
+    items: row.items.map((item) => ({
+      productId: item.productId ?? '',
+      name: item.name,
+      quantity: item.quantity,
+      unitPrice: mapMoney(item.unitPrice),
+      // Модификаторы backend в ответе заказа не отдаёт — пустой список.
+      modifiers: [],
+      note: item.comment,
+    })),
+    subtotal: mapMoney(row.subtotal),
+    deliveryFee: mapMoney(row.deliveryFee),
+    discount: mapMoney(row.discount),
+    total: mapMoney(row.total),
+    currency: 'RUB',
+    customerName: row.customerName,
+    customerPhone: row.customerPhone,
+    deliveryAddress: mapAddressText(row.deliveryAddress),
+    promoCode: null,
+    note: row.comment,
+    courierId: null,
+    estimatedReadyAt: null,
+    createdAt: mapDate(row.createdAt),
+    // updatedAt в ответе нет — createdAt как консервативная замена.
+    updatedAt: mapDate(row.createdAt),
+    version: row.version,
+  };
+}
+
+/** Корзина + checkout → тело POST /orders. */
+export function toCreateOrderBody(items: CartItem[], checkout: CheckoutRequest): BackendCreateOrderBody {
+  return {
+    orderType: toOrderType(checkout.channel),
+    items: items.map((item) => ({
+      productId: item.productId,
+      quantity: item.quantity,
+      // Backend принимает только ссылки modifierId/optionId.
+      modifiers: item.modifiers
+        .filter((modifier) => modifier.modifierId)
+        .map((modifier) => ({ modifierId: modifier.modifierId as string, optionId: modifier.optionId })),
+      comment: item.note ?? undefined,
+    })),
+    comment: checkout.note,
+    deliveryAddress:
+      checkout.channel === 'delivery' && checkout.deliveryAddress
+        ? { text: checkout.deliveryAddress }
+        : undefined,
+    customerName: checkout.customerName,
+    customerPhone: checkout.customerPhone,
+  };
+}
+
+/* ---------------------------------- menu ---------------------------------- */
+
+export function mapModifierGroup(modifier: BackendMenuModifier, tenantSlug: string): ModifierGroup {
+  return {
+    id: modifier.id,
+    tenantSlug,
+    name: modifier.name,
+    selectionType: modifier.maxSelect > 1 ? 'multiple' : 'single',
+    minSelections: modifier.isRequired ? 1 : 0,
+    maxSelections: modifier.maxSelect,
+    required: modifier.isRequired,
+    options: modifier.options.map((option) => ({
+      id: option.id,
+      name: option.name,
+      priceDelta: mapMoney(option.priceDelta),
+      isDefault: option.isDefault,
+    })),
+  };
+}
+
+export function mapMenuProduct(
+  product: BackendMenuCategory['products'][number],
+  categoryId: string,
+  tenantSlug: string,
+): ProductWithModifiers {
+  return {
+    id: product.id,
+    tenantSlug,
+    categoryId,
+    slug: product.slug,
+    name: product.name,
+    description: product.description,
+    imageUrl: product.imageUrl,
+    basePrice: mapMoney(product.price),
+    isActive: true,
+    isStopList: false,
+    sortOrder: 0,
+    modifierGroupIds: product.modifiers.map((modifier) => modifier.id),
+    tags: product.tags,
+    updatedAt: new Date().toISOString(),
+    modifierGroups: product.modifiers.map((modifier) => mapModifierGroup(modifier, tenantSlug)),
+  };
+}
+
+export function mapMenuCategory(category: BackendMenuCategory, tenantSlug: string): Category {
+  return {
+    id: category.id,
+    tenantSlug,
+    name: category.name,
+    slug: category.slug,
+    description: category.description,
+    sortOrder: category.sortOrder,
+    isActive: true,
+    imageUrl: null,
+  };
+}
+
+/**
+ * Плоский список товаров публичного меню (GET /menu) — источник для всех
+ * клиентских выборок фронтенда (фильтры выполняются на клиенте).
+ */
+export function flattenPublicMenu(
+  categories: BackendMenuCategory[],
+  tenantSlug: string,
+): ProductWithModifiers[] {
+  return categories.flatMap((category) =>
+    category.products.map((product) => mapMenuProduct(product, category.id, tenantSlug)),
+  );
+}
+
+/** Строка products (admin PUT availability) → фронтенд-Product. */
+export function mapProductRow(row: Record<string, unknown>, tenantSlug: string): Product {
+  const priceKopecks = typeof row['priceKopecks'] === 'number' ? row['priceKopecks'] : 0;
+  const isAvailable = row['isAvailable'] !== false;
+  return {
+    id: String(row['id']),
+    tenantSlug,
+    categoryId: String(row['categoryId'] ?? ''),
+    slug: String(row['slug'] ?? ''),
+    name: String(row['name'] ?? ''),
+    description: (row['description'] as string | null) ?? null,
+    imageUrl: (row['imageUrl'] as string | null) ?? null,
+    // priceKopecks уже в копейках — конвертация не нужна.
+    basePrice: priceKopecks,
+    isActive: isAvailable,
+    isStopList: !isAvailable,
+    sortOrder: typeof row['sortOrder'] === 'number' ? row['sortOrder'] : 0,
+    modifierGroupIds: [],
+    tags: Array.isArray(row['tags']) ? (row['tags'] as string[]) : [],
+    updatedAt: mapDate(row['updatedAt'] as string | Date | null),
+  };
+}
+
+/* ---------------------------------- queue --------------------------------- */
+
+const STATION_TYPE_MAP: Record<string, KitchenStation> = {
+  GRILL: 'grill',
+  ASSEMBLY: 'cold',
+  PACKING: 'cashier',
+  CUSTOM: 'delivery',
+};
+
+export function mapStationType(stationType: string | null): KitchenStation {
+  if (!stationType) return 'cashier';
+  return STATION_TYPE_MAP[stationType] ?? 'cashier';
+}
+
+/** Статус позиции: startedAt null → ожидает; PACKING запущена → готов. */
+export function mapQueueStatus(entry: BackendQueueEntry): QueueItemStatus {
+  if (!entry.startedAt) return 'waiting';
+  return entry.stationType === 'PACKING' ? 'ready' : 'preparing';
+}
+
+export function mapQueueEntry(entry: BackendQueueEntry, tenantSlug: string): QueueItem {
+  return {
+    id: entry.id,
+    tenantSlug,
+    // orderId нужен для маршрутизации advance/complete в real-режиме.
+    orderId: entry.orderId,
+    orderNumber: entry.orderNumber,
+    station: mapStationType(entry.stationType),
+    status: mapQueueStatus(entry),
+    customerName: entry.customerName,
+    itemsSummary: entry.itemsSummary,
+    note: entry.note,
+    placedAt: mapDate(entry.createdAt),
+    readyAt: null,
+  };
+}
+
+/* -------------------------------- delivery -------------------------------- */
+
+export function mapCourier(row: BackendCourierRow, tenantSlug: string): Courier {
+  const statusMap: Record<string, Courier['status']> = {
+    AVAILABLE: 'free',
+    DELIVERING: 'busy',
+    OFFLINE: 'offline',
+  };
+  return {
+    id: row.id,
+    tenantSlug,
+    name: row.name,
+    phone: row.phone,
+    status: statusMap[row.status] ?? 'offline',
+    activeOrders: row.currentOrderId ? 1 : 0,
+    // Рейтинг backend не ведёт.
+    rating: 0,
+  };
+}
+
+const DELIVERY_STATUS_MAP: Record<string, DeliveryAssignmentStatus> = {
+  WAITING: 'assigned',
+  ASSIGNED: 'assigned',
+  PICKED_UP: 'picked_up',
+  DELIVERING: 'picked_up',
+  DELIVERED: 'delivered',
+  CANCELLED: 'failed',
+};
+
+export function mapDeliveryStatus(status: string): DeliveryAssignmentStatus {
+  return DELIVERY_STATUS_MAP[status] ?? 'assigned';
+}
+
+/** Фронтенд-статус → backend-enum PATCH /tenant/delivery/:id/status. */
+export function toDeliveryStatus(status: DeliveryAssignmentStatus): string {
+  const map: Record<DeliveryAssignmentStatus, string | null> = {
+    assigned: null,
+    picked_up: 'PICKED_UP',
+    delivered: 'DELIVERED',
+    failed: null,
+  };
+  const mapped = map[status];
+  if (!mapped) throw new Error(`Статус доставки "${status}" не поддерживается backend`);
+  return mapped;
+}
+
+export function mapDelivery(row: BackendDeliveryRow): DeliveryAssignment {
+  return {
+    id: row.id,
+    orderId: row.orderId,
+    // Номер заказа backend в DeliveryResponse не доезжает.
+    orderNumber: 0,
+    courierId: row.courierId ?? '',
+    courierName: row.courierName ?? 'Не назначен',
+    address: mapAddressText(row.deliveryAddress) ?? '—',
+    status: mapDeliveryStatus(row.status),
+    etaMinutes: row.estimatedMinutes,
+    updatedAt: row.deliveredAt ?? row.pickedUpAt ?? row.assignedAt ?? new Date().toISOString(),
+  };
+}
+
+/* -------------------------------- payments -------------------------------- */
+
+const PAYMENT_STATUS_MAP: Record<string, Payment['status']> = {
+  PENDING: 'pending',
+  PAID: 'succeeded',
+  SUCCEEDED: 'succeeded',
+  FAILED: 'failed',
+  REFUNDED: 'refunded',
+};
+
+export function mapPaymentStatus(status: string): Payment['status'] {
+  return PAYMENT_STATUS_MAP[status] ?? 'pending';
+}
+
+export function mapPayment(row: BackendPaymentResponse, tenantSlug: string): Payment {
+  const methodMap: Record<string, string> = { CASH: 'cash', CARD: 'card_pickup', ONLINE: 'online' };
+  return {
+    id: row.id,
+    tenantSlug,
+    orderId: row.orderId ?? '',
+    methodId: methodMap[row.method] ?? 'cash',
+    amount: mapMoney(row.amount),
+    status: mapPaymentStatus(row.status),
+    createdAt: mapDate(row.createdAt),
+  };
+}
+
+/** Статические методы оплаты (backend не отдаёт справочник). */
+export function staticPaymentMethods(tenantSlug: string): PaymentMethod[] {
+  return [
+    { id: 'cash', tenantSlug, type: 'cash', label: 'Наличные', isOnline: false, isActive: true },
+    { id: 'card_pickup', tenantSlug, type: 'card_pickup', label: 'Картой при получении', isOnline: false, isActive: true },
+    { id: 'online', tenantSlug, type: 'online', label: 'Онлайн-картой', isOnline: true, isActive: true },
+  ];
+}
+
+/* -------------------------------- tenants --------------------------------- */
+
+const TENANT_STATUS_MAP: Record<string, TenantStatus> = {
+  ACTIVE: 'active',
+  PENDING: 'pending',
+  SUSPENDED: 'suspended',
+  CANCELLED: 'archived',
+};
+
+export function mapTenantStatus(status: string): TenantStatus {
+  return TENANT_STATUS_MAP[status] ?? 'active';
+}
+
+/** Фронтенд-статус → backend-enum PATCH /platform/tenants/:id/status. */
+export function toTenantStatus(status: TenantStatus): string {
+  const map: Record<TenantStatus, string> = {
+    active: 'ACTIVE',
+    pending: 'ACTIVE',
+    suspended: 'SUSPENDED',
+    archived: 'CANCELLED',
+  };
+  return map[status];
+}
+
+function mapWorkingHours(raw: Record<string, unknown>): TenantHours {
+  // Backend хранит workingHours как { mon: { open, opensAt, closesAt }, ... }.
+  return raw as unknown as TenantHours;
+}
+
+export function mapTenantInfo(info: BackendTenantInfo): Tenant {
+  const settings: BackendSettings = info.settings;
+  const colors = settings.colors ?? {};
+  return {
+    id: info.id,
+    slug: info.slug,
+    name: info.name,
+    status: mapTenantStatus(info.status),
+    subdomain: null,
+    branding: {
+      logoUrl: settings.logoUrl,
+      heroImageUrl: null,
+      primaryColor: colors['primary'] ?? '#c2703d',
+      accentColor: colors['accent'] ?? '#f4b04a',
+      themeMode: 'light',
+    },
+    hours: mapWorkingHours(settings.workingHours ?? {}),
+    deliveryZones: [
+      {
+        id: 'dz-main',
+        name: 'Зона доставки',
+        deliveryFee: settings.deliveryBaseFeeKopecks ?? 0,
+        minOrderAmount: settings.minOrderKopecks ?? 0,
+        estimatedMinutes: 30,
+      },
+    ],
+    pickupAddress: '',
+    supportEmail: null,
+    planId: info.plan,
+    // created_at публичная инфа не отдаёт.
+    createdAt: new Date().toISOString(),
+  };
+}
+
+export function mapTenantRow(row: BackendTenantRow): Tenant {
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    status: mapTenantStatus(row.status),
+    subdomain: null,
+    branding: {
+      logoUrl: null,
+      heroImageUrl: null,
+      primaryColor: '#c2703d',
+      accentColor: '#f4b04a',
+      themeMode: 'light',
+    },
+    hours: {},
+    deliveryZones: [],
+    pickupAddress: '',
+    supportEmail: null,
+    planId: row.plan,
+    createdAt: mapDate(row.createdAt),
+  };
+}
+
+export function mapTenantSummary(row: BackendTenantRow): TenantSummary {
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    status: mapTenantStatus(row.status),
+    planId: row.plan,
+    // Статистика 30d backend в списке не отдаёт.
+    ordersCount30d: 0,
+    revenue30d: 0,
+    createdAt: mapDate(row.createdAt),
+  };
+}
+
+/* --------------------------------- platform ------------------------------- */
+
+const AUDIT_ACTION_MAP: Record<string, AuditAction> = {
+  'tenant.created': 'tenant.created',
+  'tenant.updated': 'tenant.updated',
+  'tenant.suspended': 'tenant.suspended',
+  'plan.changed': 'plan.changed',
+  'user.invited': 'user.invited',
+  'settings.updated': 'settings.updated',
+  'campaign.created': 'campaign.created',
+};
+
+/** Эвристика: действие аудита → фронтенд-категория. */
+export function mapAuditAction(action: string): AuditAction {
+  if (AUDIT_ACTION_MAP[action]) return AUDIT_ACTION_MAP[action];
+  const normalized = action.toLowerCase();
+  if (normalized.includes('suspend')) return 'tenant.suspended';
+  if (normalized.includes('plan')) return 'plan.changed';
+  if (normalized.includes('settings')) return 'settings.updated';
+  if (normalized.includes('campaign')) return 'campaign.created';
+  if (normalized.includes('register') || normalized.includes('tenant')) return 'tenant.updated';
+  return 'tenant.updated';
+}
+
+export function mapAuditRow(row: BackendAuditRow): AuditLogEntry {
+  return {
+    id: row.id,
+    // Email актёра backend не джойнит — отдаём идентификатор пользователя.
+    actorEmail: row.userId ?? '—',
+    action: mapAuditAction(row.action),
+    targetType: row.entityType,
+    targetId: row.entityId,
+    tenantSlug: null,
+    meta: (row.changes as Record<string, unknown> | null) ?? null,
+    createdAt: mapDate(row.createdAt),
+  };
+}
+
+const SUBSCRIPTION_STATUS_MAP: Record<string, SubscriptionStatus> = {
+  ACTIVE: 'active',
+  TRIALING: 'active',
+  PAST_DUE: 'past_due',
+  CANCELLED: 'cancelled',
+  EXPIRED: 'cancelled',
+};
+
+export function mapSubscriptionStatus(status: string): SubscriptionStatus {
+  return SUBSCRIPTION_STATUS_MAP[status] ?? 'active';
+}
+
+export function mapSubscriptionRow(row: BackendSubscriptionRow): TenantSubscription {
+  return {
+    tenantSlug: row.tenantSlug,
+    planId: row.plan as SubscriptionPlanId,
+    status: mapSubscriptionStatus(row.status),
+    renewsAt: mapDate(row.nextBillingAt ?? row.currentPeriodEnd),
+  };
+}
+
+/* ----------------------------------- ads ---------------------------------- */
+
+const SLOT_PLACEMENT_MAP: Record<AdSlotType, string> = {
+  banner: 'MENU_BOTTOM',
+  popup: 'CART',
+  promo_teaser: 'PROMO_PAGE',
+};
+
+const PLACEMENT_SLOT_MAP: Record<string, AdSlotType> = {
+  MENU_BOTTOM: 'banner',
+  CART: 'popup',
+  ORDER_STATUS: 'popup',
+  PROMO_PAGE: 'promo_teaser',
+};
+
+export function toPlacement(slot: AdSlotType): string {
+  return SLOT_PLACEMENT_MAP[slot];
+}
+
+export function fromPlacement(placement: string): AdSlotType {
+  return PLACEMENT_SLOT_MAP[placement] ?? 'banner';
+}
+
+/** AdResponse витрины → AdCampaign (id = creativeId для трекинга). */
+export function mapSlotAd(ad: { campaignId: string; creativeId: string; title: string; description: string | null; imageUrl: string | null; ctaText: string | null; ctaUrl: string | null }, slot: AdSlotType, tenantSlug: string | null): AdCampaign {
+  return {
+    id: ad.creativeId,
+    scope: tenantSlug ? 'tenant' : 'platform',
+    tenantSlug,
+    slot,
+    status: 'active',
+    creative: {
+      id: ad.creativeId,
+      // promo_teaser рендерится MyHome3DTeaser (тип креатива — не banner/popup).
+      type: slot === 'popup' ? 'popup' : slot === 'promo_teaser' ? 'my_home_3d' : 'banner',
+      title: ad.title,
+      description: ad.description,
+      imageUrl: ad.imageUrl,
+      targetUrl: ad.ctaUrl,
+      payload: null,
+    },
+    impressions: 0,
+    clicks: 0,
+    startsAt: new Date().toISOString(),
+    endsAt: new Date().toISOString(),
+  };
+}
+
+/** Строка кампании (admin-список) → AdCampaign с синтезированным креативом. */
+export function mapAdRow(row: BackendAdRow, scope: 'tenant' | 'platform', tenantSlug: string | null): AdCampaign {
+  const type = row.type === 'POPUP' ? 'popup' : 'banner';
+  return {
+    id: row.id,
+    scope,
+    tenantSlug,
+    slot: fromPlacement(row.placement),
+    status: row.isActive ? 'active' : 'paused',
+    creative: {
+      id: row.id,
+      type,
+      title: row.name,
+      description: null,
+      imageUrl: null,
+      targetUrl: null,
+      payload: null,
+    },
+    impressions: 0,
+    clicks: 0,
+    startsAt: mapDate(row.startsAt as string | Date | null),
+    endsAt: mapDate(row.endsAt as string | Date | null),
+  };
+}
+
+/* ------------------------------ notifications ----------------------------- */
+
+export function mapNotificationRow(row: BackendNotificationRow): AppNotification {
+  return {
+    id: row.id,
+    tenantSlug: null,
+    title: row.templateSlug,
+    body: `Канал: ${row.channel} · статус: ${row.status}`,
+    type: 'system',
+    read: row.status !== 'QUEUED',
+    createdAt: mapDate(row.createdAt),
+  };
+}
+
+/* --------------------------- slug transliteration -------------------------- */
+
+const TRANSLIT_MAP: Record<string, string> = {
+  а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i',
+  й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't',
+  у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sch', ъ: '', ы: 'y',
+  ь: '', э: 'e', ю: 'yu', я: 'ya',
+};
+
+const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,46}[a-z0-9]$/;
+
+/** Русское имя → валидный латинский slug для регистрации тенанта. */
+export function slugifyName(name: string): string {
+  const transliterated = name
+    .toLowerCase()
+    .split('')
+    .map((char) => TRANSLIT_MAP[char] ?? char)
+    .join('')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+  const candidate = transliterated.length >= 3 ? transliterated : '';
+  if (candidate && SLUG_PATTERN.test(candidate)) return candidate;
+  return `tenant-${Date.now().toString(36)}`;
+}

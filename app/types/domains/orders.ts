@@ -16,6 +16,8 @@ export type PaymentStatus = 'pending' | 'paid' | 'refunded' | 'failed';
 /** Модификатор, зафиксированный в момент заказа. */
 export interface CartModifier {
   optionId: ID;
+  /** Id группы-модификатора (backend принимает пары modifierId/optionId). */
+  modifierId?: ID;
   name: string;
   priceDelta: MoneyCents;
 }
@@ -66,6 +68,8 @@ export interface Order {
   estimatedReadyAt: ISODateTime | null;
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
+  /** Версия для оптимистичной блокировки (real backend, mock — undefined). */
+  version?: number;
 }
 
 /** Тело запроса оформления заказа. */

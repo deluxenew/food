@@ -1,0 +1,290 @@
+/**
+ * Типы сырых ответов backend (контракт shawarma-platform-api).
+ * Живут только в слое адаптера — доменные типы фронтенда их не видят.
+ */
+
+/* ---------------------------------- auth ---------------------------------- */
+
+export interface BackendAuthUser {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string | null;
+  role: string;
+  tenantId: string | null;
+}
+
+export interface BackendTokenPayload {
+  accessToken: string;
+  refreshToken: string;
+  user: BackendAuthUser;
+  /** Только register: id созданного тенанта. */
+  tenantId?: string;
+}
+
+/* --------------------------------- orders --------------------------------- */
+
+export interface BackendOrderItem {
+  id: string;
+  productId: string | null;
+  name: string;
+  quantity: number;
+  unitPrice: string;
+  totalPrice: string;
+  comment: string | null;
+}
+
+export interface BackendOrderResponse {
+  id: string;
+  orderNumber: number;
+  status: string;
+  orderType: string;
+  subtotal: string;
+  discount: string;
+  deliveryFee: string;
+  total: string;
+  comment: string | null;
+  deliveryAddress: unknown;
+  version: number;
+  customerAccessToken?: string;
+  customerName: string | null;
+  customerPhone: string | null;
+  createdAt: string;
+  items: BackendOrderItem[];
+}
+
+/** Тело POST /orders (см. backend createOrderSchema). */
+export interface BackendCreateOrderBody {
+  orderType: string;
+  items: {
+    productId: string;
+    quantity: number;
+    modifiers: { modifierId: string; optionId: string }[];
+    comment?: string;
+  }[];
+  comment?: string;
+  deliveryAddress?: { lat?: number; lon?: number; text?: string };
+  customerName?: string;
+  customerPhone?: string;
+}
+
+/* ---------------------------------- menu ---------------------------------- */
+
+export interface BackendMenuModifierOption {
+  id: string;
+  name: string;
+  priceDelta: string;
+  isDefault: boolean;
+}
+
+export interface BackendMenuModifier {
+  id: string;
+  name: string;
+  isRequired: boolean;
+  maxSelect: number;
+  options: BackendMenuModifierOption[];
+}
+
+export interface BackendMenuProduct {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  price: string;
+  oldPrice: string | null;
+  imageUrl: string | null;
+  preparationTimeMin: number;
+  weightGrams: number | null;
+  calories: number | null;
+  tags: string[];
+  modifiers: BackendMenuModifier[];
+}
+
+export interface BackendMenuCategory {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  sortOrder: number;
+  products: BackendMenuProduct[];
+}
+
+/* --------------------------------- queue ---------------------------------- */
+
+export interface BackendQueueEntry {
+  id: string;
+  orderId: string;
+  orderNumber: number;
+  orderStatus: string;
+  position: number;
+  stationId: string | null;
+  stationName: string | null;
+  stationType: string | null;
+  priority: number;
+  estimatedMinutes: number;
+  startedAt: string | null;
+  createdAt: string;
+  customerName: string | null;
+  itemsSummary: string;
+  note: string | null;
+}
+
+/* -------------------------------- delivery -------------------------------- */
+
+export interface BackendDeliveryRow {
+  id: string;
+  orderId: string;
+  status: string;
+  courierId: string | null;
+  courierName: string | null;
+  distanceMeters: number | null;
+  estimatedMinutes: number | null;
+  actualMinutes: number | null;
+  fee: string;
+  deliveryAddress: unknown;
+  assignedAt: string | null;
+  pickedUpAt: string | null;
+  deliveredAt: string | null;
+}
+
+export interface BackendCourierRow {
+  id: string;
+  name: string;
+  phone: string;
+  status: string;
+  currentOrderId: string | null;
+}
+
+/* -------------------------------- payments -------------------------------- */
+
+export interface BackendPaymentResponse {
+  id: string;
+  orderId: string | null;
+  method: string;
+  status: string;
+  amount: string;
+  provider: string;
+  providerPaymentId: string | null;
+  confirmationUrl: string | null;
+  paidAt: string | null;
+  createdAt: string;
+}
+
+/* -------------------------------- tenants --------------------------------- */
+
+export interface BackendSettings {
+  logoUrl: string | null;
+  colors: Record<string, string>;
+  workingHours: Record<string, unknown>;
+  deliveryZone: unknown;
+  deliveryBaseFeeKopecks: number;
+  deliveryPerKmKopecks: number;
+  minOrderKopecks: number;
+  currency: string;
+  timezone: string;
+  acceptsOrders: boolean;
+}
+
+export interface BackendTenantInfo {
+  id: string;
+  slug: string;
+  name: string;
+  status: string;
+  plan: string;
+  phone: string | null;
+  settings: BackendSettings;
+}
+
+export interface BackendTenantRow {
+  id: string;
+  slug: string;
+  name: string;
+  plan: string;
+  status: string;
+  phone?: string | null;
+  createdAt: string;
+}
+
+export interface BackendSubscriptionRow {
+  tenantId: string;
+  tenantSlug: string;
+  tenantName: string;
+  plan: string;
+  amount: string;
+  status: string;
+  currentPeriodEnd: string;
+  nextBillingAt: string;
+}
+
+export interface BackendAuditRow {
+  id: string;
+  tenantId: string | null;
+  userId: string | null;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  changes: unknown;
+  requestId: string | null;
+  ip: string | null;
+  createdAt: string;
+}
+
+/* -------------------------------- analytics ------------------------------- */
+
+export interface BackendDailyStats {
+  date: string;
+  orderCount: number;
+  revenue: string;
+  avgCheck: string;
+  cancelledCount: number;
+  avgCookingMinutes: number;
+  topProducts: unknown;
+}
+
+export interface BackendPlatformStats {
+  tenantId: string;
+  slug: string;
+  stats: BackendDailyStats[];
+}
+
+/* ----------------------------------- ads ---------------------------------- */
+
+export interface BackendAdRow {
+  id: string;
+  tenantId: string | null;
+  name: string;
+  type: string;
+  placement: string;
+  targeting: unknown;
+  startsAt: string | Date | null;
+  endsAt: string | Date | null;
+  isActive: boolean;
+  priority: number;
+  createdAt: string | Date;
+}
+
+export interface BackendSlotAd {
+  campaignId: string;
+  creativeId: string;
+  title: string;
+  description: string | null;
+  imageUrl: string | null;
+  ctaText: string | null;
+  ctaUrl: string | null;
+}
+
+/* ------------------------------ notifications ----------------------------- */
+
+export interface BackendNotificationRow {
+  id: string;
+  tenantId: string;
+  customerId: string | null;
+  userId: string | null;
+  templateSlug: string;
+  channel: string;
+  status: string;
+  providerMessageId: string | null;
+  error: string | null;
+  sentAt: string | null;
+  createdAt: string;
+}

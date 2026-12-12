@@ -3,7 +3,7 @@
     <AppInput v-model="name" label="Имя" data-testid="register-name" :error="errors.name" />
     <AppInput v-model="email" label="Email" type="email" :error="errors.email" />
     <AppInput v-model="password" label="Пароль" type="password" :error="errors.password" />
-    <AppInput v-model="tenantSlug" label="Slug тенанта (опционально)" placeholder="demo-shaurma" />
+    <AppInput v-model="tenantSlug" label="Slug тенанта (опционально)" placeholder="demo-shaurma" :error="errors.tenantSlug" />
     <p v-if="formError" class="text-sm text-danger">{{ formError }}</p>
     <AppButton type="submit" :loading="loading">Зарегистрироваться</AppButton>
   </form>
@@ -18,33 +18,44 @@ const auth = useAuth();
 const uiStore = useUiStore();
 const router = useRouter();
 
+/** Слаг backend: латиница, цифры, дефис, 3–48 символов. */
+const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,46}[a-z0-9]$/;
+
 const name = ref('');
 const email = ref('');
 const password = ref('');
 const tenantSlug = ref('');
 const loading = ref(false);
 const formError = ref<string | null>(null);
-const errors = reactive<{ name?: string; email?: string; password?: string }>({});
+const errors = reactive<{ name?: string; email?: string; password?: string; tenantSlug?: string }>({});
 
 async function onSubmit(): Promise<void> {
   errors.name = isRequired(name.value) ? undefined : 'Укажите имя';
   errors.email = isEmail(email.value) ? undefined : 'Укажите корректный email';
-  errors.password = minLength(password.value, 6) ? undefined : 'Минимум 6 символов';
-  if (errors.name || errors.email || errors.password) return;
+  // Backend-требование: пароль минимум 8 символов.
+  errors.password = minLength(password.value, 8) ? undefined : 'Минимум 8 символов';
+  if (tenantSlug.value && !SLUG_PATTERN.test(tenantSlug.value)) {
+    errors.tenantSlug = 'Слаг: латиница, цифры, дефис (3–48 символов)';
+  } else {
+    errors.tenantSlug = undefined;
+  }
+  if (errors.name || errors.email || errors.password || errors.tenantSlug) return;
 
   loading.value = true;
   formError.value = null;
   try {
-    await auth.register({
+    const session = await auth.register({
       name: name.value,
       email: email.value,
       password: password.value,
       tenantSlug: tenantSlug.value || undefined,
     });
-    uiStore.addToast('Регистрация выполнена (mock)', 'success');
-    await router.push('/admin');
-  } catch {
-    formError.value = 'Не удалось зарегистрироваться.';
+    uiStore.addToast('Регистрация выполнена', 'success');
+    // Real-режим: новый тенант создаётся с указанным slug — ведём в его админку.
+    const slug = session.user.tenantSlug;
+    await router.push(slug ? `/admin?tenant=${slug}` : '/admin');
+  } catch (error) {
+    formError.value = error instanceof Error ? error.message : 'Не удалось зарегистрироваться.';
   } finally {
     loading.value = false;
   }

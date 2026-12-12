@@ -15,7 +15,7 @@
 <script setup lang="ts">
 import { useQueue } from '../../../composables/domain/queue/useQueue';
 import { useUiStore } from '../../../stores/ui';
-import type { KitchenStation, QueueItemStatus } from '../../../types/domains/queue';
+import type { KitchenStation, QueueItem, QueueItemStatus } from '../../../types/domains/queue';
 
 const props = defineProps<{
   tenantSlug: string;
@@ -37,8 +37,8 @@ function onStationSelect(next: KitchenStation | null): void {
   void queue.load(next ?? undefined);
 }
 
-async function onStatusChange(item: { id: string }, status: QueueItemStatus): Promise<void> {
-  await queue.store.updateStatus(item.id, status);
+async function onStatusChange(item: QueueItem, status: QueueItemStatus): Promise<void> {
+  await queue.store.updateStatus(item, status);
   uiStore.addToast('Статус заказа обновлён', 'success');
 }
 </script>

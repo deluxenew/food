@@ -7,6 +7,8 @@ export type QueueItemStatus = 'waiting' | 'preparing' | 'ready' | 'served';
 export interface QueueItem {
   id: ID;
   tenantSlug: ID;
+  /** Id заказа (real backend маршрутизирует advance/complete по нему). */
+  orderId?: ID;
   orderNumber: number;
   station: KitchenStation;
   status: QueueItemStatus;

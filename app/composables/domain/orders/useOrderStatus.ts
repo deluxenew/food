@@ -32,11 +32,12 @@ export function useOrderStatus(tenantSlug: string) {
     const currentIndex = ORDER_STATUS_FLOW.indexOf(order.status);
     if (currentIndex < 0 || currentIndex >= ORDER_STATUS_FLOW.length - 1) return;
     const next = ORDER_STATUS_FLOW[currentIndex + 1]!;
-    await store.updateStatus(tenantSlug, id, next);
+    await store.updateStatus(tenantSlug, id, next, order.version);
   }
 
   async function cancel(id: string): Promise<void> {
-    await store.updateStatus(tenantSlug, id, 'cancelled');
+    const order = store.current ?? store.orders.find((entry) => entry.id === id);
+    await store.updateStatus(tenantSlug, id, 'cancelled', order?.version);
   }
 
   return { meta: ORDER_STATUS_META, advance, cancel };

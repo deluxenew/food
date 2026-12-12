@@ -23,7 +23,8 @@ export interface Payment {
   createdAt: ISODateTime;
 }
 
-export type SubscriptionPlanId = 'starter' | 'growth' | 'pro';
+/** Mock-тарифы + реальные планы backend (FREE/BASIC/BUSINESS/PREMIUM). */
+export type SubscriptionPlanId = 'starter' | 'growth' | 'pro' | 'FREE' | 'BASIC' | 'BUSINESS' | 'PREMIUM';
 
 export interface SubscriptionPlan {
   id: SubscriptionPlanId;
