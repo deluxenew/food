@@ -12,6 +12,17 @@
       </nav>
 
       <div class="flex items-center gap-2">
+        <ClientOnly>
+          <NuxtLink
+            v-if="!auth.isAuthenticated"
+            to="/admin/login"
+            class="btn btn-ghost btn-sm"
+            data-testid="header-login"
+          >
+            Войти
+          </NuxtLink>
+          <template #fallback><span aria-hidden="true"></span></template>
+        </ClientOnly>
         <NotificationBell />
         <button type="button" class="btn btn-ghost btn-sm" aria-label="Переключить тему" @click="theme.toggle()">
           <!-- Иконка зависит от сохранённой темы (localStorage) — только клиент, иначе hydration mismatch. -->
@@ -40,7 +51,13 @@
 <script setup lang="ts">
 import { useCart } from '../../composables/useCart';
 import { useTheme } from '../../composables/useTheme';
+import { useAuthStore } from '../../stores/auth';
 
 const cart = useCart();
 const theme = useTheme();
+const auth = useAuthStore();
+
+onMounted(() => {
+  auth.hydrate();
+});
 </script>

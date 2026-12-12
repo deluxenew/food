@@ -75,7 +75,9 @@ const errors = ref<Partial<Record<keyof CheckoutFormValues, string>>>({});
 const loading = ref(false);
 
 onMounted(() => {
-  void payments.load();
+  // Checkout'у нужны только методы оплаты (статика) — история платежей
+  // требует авторизации (staff), гостю её тянуть не нужно.
+  void payments.loadMethodsOnly();
 });
 
 async function onSubmit(): Promise<void> {

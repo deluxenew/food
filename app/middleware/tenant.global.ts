@@ -1,9 +1,10 @@
 /**
  * Глобальный middleware мультитенантности.
- * Порядок резолва: subdomain → ?tenant= → NUXT_PUBLIC_DEFAULT_TENANT_SLUG.
+ * Порядок резолва: subdomain → ?tenant= → тенант авторизованного пользователя → NUXT_PUBLIC_DEFAULT_TENANT_SLUG.
  * Без тенанта — редирект на /tenant-required (платформенная зона не требует тенанта).
  */
 
+import { useAuthStore } from '../stores/auth';
 import { useTenantStore } from '../stores/tenant';
 import { resolveTenantSlug } from '../utils/tenant';
 
@@ -23,7 +24,11 @@ export default defineNuxtRouteMiddleware(async (to) => {
   }
 
   const config = useRuntimeConfig();
+  const authStore = useAuthStore();
   const tenantStore = useTenantStore();
+
+  // Сессия читается из cookie (SSR + client) — slug пользователя важен для резолва.
+  authStore.hydrate();
 
   const rawQueryTenant = to.query['tenant'];
   const queryTenant = typeof rawQueryTenant === 'string' ? rawQueryTenant : undefined;
@@ -32,6 +37,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
     hostname: currentHostname(),
     query: { tenant: queryTenant },
     defaultTenantSlug: config.public.defaultTenantSlug,
+    authenticatedTenantSlug: authStore.user?.tenantSlug ?? null,
   });
 
   if (!slug) {

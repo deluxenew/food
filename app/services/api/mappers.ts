@@ -94,8 +94,8 @@ export function mapAuthUser(user: BackendAuthUser): AuthUser {
     name: user.name,
     email: user.email,
     role: mapUserRole(user.role),
-    // UserResponse backend содержит только tenantId (uuid) — slug резолвится цепочкой middleware.
-    tenantSlug: null,
+    // Backend возвращает slug точки пользователя — им резолвится X-Tenant-Slug.
+    tenantSlug: user.tenantSlug ?? null,
     avatarUrl: null,
     createdAt: new Date().toISOString(),
   };

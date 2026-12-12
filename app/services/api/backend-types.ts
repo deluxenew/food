@@ -12,6 +12,8 @@ export interface BackendAuthUser {
   phone?: string | null;
   role: string;
   tenantId: string | null;
+  /** Слаг точки пользователя (backend резолвит по tenantId). */
+  tenantSlug?: string | null;
 }
 
 export interface BackendTokenPayload {

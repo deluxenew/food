@@ -19,6 +19,8 @@ export interface TenantResolutionInput {
   /** Строка query или объект параметров. */
   query?: string | URLSearchParams | Record<string, string | undefined>;
   defaultTenantSlug?: string;
+  /** Тенант аутентифицированного пользователя (побеждает default из env). */
+  authenticatedTenantSlug?: string | null;
 }
 
 /** Достаёт subdomain из hostname; null для localhost, IP и зарезервированных поддоменов. */
@@ -53,7 +55,11 @@ function readTenantFromQuery(query: TenantResolutionInput['query']): string | nu
   return trimmed && trimmed.length > 0 ? trimmed : null;
 }
 
-/** Основной резолвер: subdomain优先, затем ?tenant=, затем default. */
+/**
+ * Резолвер: subdomain → ?tenant= → тенант авторизованного пользователя → default.
+ * Тенант залогиненного пользователя важнее default, чтобы персонал не ходил
+ * в чужую точку (backend ответит 403 «не участник тенанта»).
+ */
 export function resolveTenantSlug(input: TenantResolutionInput): string | null {
   const fromSubdomain = subdomainFromHostname(input.hostname);
   if (fromSubdomain) {
@@ -62,6 +68,10 @@ export function resolveTenantSlug(input: TenantResolutionInput): string | null {
   const fromQuery = readTenantFromQuery(input.query);
   if (fromQuery) {
     return fromQuery;
+  }
+  const authenticated = input.authenticatedTenantSlug?.trim();
+  if (authenticated && authenticated.length > 0) {
+    return authenticated;
   }
   const fallback = input.defaultTenantSlug?.trim();
   return fallback && fallback.length > 0 ? fallback : null;

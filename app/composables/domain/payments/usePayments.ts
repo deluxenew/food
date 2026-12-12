@@ -11,6 +11,11 @@ export function usePayments(tenantSlug: string) {
     await Promise.all([store.loadMethods(tenantSlug), store.loadPayments(tenantSlug)]);
   }
 
+  /** Только методы оплаты — статика, доступна гостю на checkout. */
+  async function loadMethodsOnly(): Promise<void> {
+    await store.loadMethods(tenantSlug);
+  }
+
   async function createIntent(orderId: string): Promise<{ intentId: string; status: string } | null> {
     try {
       return await paymentsApi.createPaymentIntent(tenantSlug, orderId);
@@ -25,6 +30,7 @@ export function usePayments(tenantSlug: string) {
     payments: computed(() => store.payments),
     loading: computed(() => store.loading),
     load,
+    loadMethodsOnly,
     createIntent,
     methodById: (id: string): PaymentMethod | undefined =>
       store.methods.find((method) => method.id === id),

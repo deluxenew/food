@@ -61,6 +61,43 @@ describe('resolveTenantSlug', () => {
   it('default подтягивается из env-настройки', () => {
     expect(resolveTenantSlug({ hostname: 'localhost', defaultTenantSlug: 'demo-shaurma' })).toBe('demo-shaurma');
   });
+
+  it('тенант авторизованного пользователя важнее default', () => {
+    expect(
+      resolveTenantSlug({
+        hostname: 'localhost',
+        defaultTenantSlug: 'demo-shaurma',
+        authenticatedTenantSlug: 'my-grill',
+      }),
+    ).toBe('my-grill');
+  });
+
+  it('query важнее тенанта авторизованного пользователя', () => {
+    expect(
+      resolveTenantSlug({
+        hostname: 'localhost',
+        query: { tenant: 'costroma-grill' },
+        defaultTenantSlug: 'demo-shaurma',
+        authenticatedTenantSlug: 'my-grill',
+      }),
+    ).toBe('costroma-grill');
+  });
+
+  it('subdomain важнее тенанта авторизованного пользователя', () => {
+    expect(
+      resolveTenantSlug({
+        hostname: 'costroma-grill.example.com',
+        defaultTenantSlug: 'demo-shaurma',
+        authenticatedTenantSlug: 'my-grill',
+      }),
+    ).toBe('costroma-grill');
+  });
+
+  it('пустой authenticatedTenantSlug игнорируется', () => {
+    expect(
+      resolveTenantSlug({ hostname: 'localhost', defaultTenantSlug: 'demo-shaurma', authenticatedTenantSlug: '  ' }),
+    ).toBe('demo-shaurma');
+  });
 });
 
 describe('isValidTenantSlug', () => {
