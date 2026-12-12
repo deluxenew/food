@@ -1,0 +1,82 @@
+<template>
+  <form class="flex flex-col gap-3" data-testid="customer-login-form" @submit.prevent="onSubmit">
+    <AppInput
+      v-model="identifier"
+      label="Email или телефон"
+      placeholder="ivan@example.com или +7 900 000-00-00"
+      data-testid="customer-login-identifier"
+      :error="errors.identifier"
+    />
+    <AppInput
+      v-model="password"
+      label="Пароль"
+      type="password"
+      data-testid="customer-login-password"
+      :error="errors.password"
+    />
+    <p v-if="formError" class="text-sm text-danger">{{ formError }}</p>
+    <AppButton type="submit" :loading="loading" data-testid="customer-login-submit">Войти</AppButton>
+    <p v-if="mockMode" class="text-xs text-ink-3">
+      Mock-режим: вход по зарегистрированному в этой вкладке клиенту.
+    </p>
+  </form>
+</template>
+
+<script setup lang="ts">
+/**
+ * Вход клиента витрины: email или телефон + пароль (backend /auth/login).
+ * Идентификатор определяется по «@»: с «@» — email, иначе телефон.
+ */
+import { useAuth } from '../../../composables/useAuth';
+import { useUiStore } from '../../../stores/ui';
+import { isEmail, isPhone } from '../../../utils/validators';
+import { isMockMode } from '../../../services/mock/mockMode';
+
+const mockMode = isMockMode();
+
+const props = withDefaults(
+  defineProps<{
+    /** Куда вести после успеха, если нет query.redirect. */
+    redirectOnSuccess?: string;
+  }>(),
+  { redirectOnSuccess: '/client/menu' },
+);
+
+const auth = useAuth();
+const uiStore = useUiStore();
+const route = useRoute();
+const router = useRouter();
+
+const identifier = ref('');
+const password = ref('');
+const loading = ref(false);
+const formError = ref<string | null>(null);
+const errors = reactive<{ identifier?: string; password?: string }>({});
+
+async function onSubmit(): Promise<void> {
+  const raw = identifier.value.trim();
+  const isEmailLike = raw.includes('@');
+  errors.identifier = isEmailLike ? (isEmail(raw) ? undefined : 'Некорректный email') : isPhone(raw) ? undefined : 'Телефон: 10–12 цифр';
+  errors.password = password.value ? undefined : 'Укажите пароль';
+  if (errors.identifier || errors.password) return;
+
+  // Backend-контракт: ^\+?[0-9]{10,15}$ — убираем пробелы/дефисы/скобки, сохраняем «+».
+  const loginPayload = isEmailLike
+    ? { email: raw, password: password.value }
+    : { phone: raw.replace(/[\s()-]/g, ''), password: password.value };
+
+  loading.value = true;
+  formError.value = null;
+  try {
+    await auth.login(loginPayload);
+    uiStore.addToast('Вы вошли в аккаунт', 'success');
+    const redirect = route.query['redirect'];
+    await router.push(typeof redirect === 'string' ? redirect : props.redirectOnSuccess);
+  } catch (error) {
+    formError.value =
+      error instanceof Error && error.message ? error.message : 'Не удалось войти. Проверьте данные.';
+  } finally {
+    loading.value = false;
+  }
+}
+</script>

@@ -20,8 +20,13 @@ export interface AuthSession {
   expiresAt: ISODateTime;
 }
 
+/**
+ * Вход по email ИЛИ телефону (ровно одно из полей) + пароль.
+ * Персонал витрины/платформы всегда входит по email; клиент — по email или телефону.
+ */
 export interface LoginRequest {
-  email: string;
+  email?: string;
+  phone?: string;
   password: string;
 }
 
@@ -32,10 +37,18 @@ export interface RegisterRequest {
   tenantSlug?: ID;
 }
 
-/** Регистрация обычного пользователя витрины (backend customer-entry, без пароля). */
+/** Регистрация клиента витрины: связка email + телефон + пароль (backend customer-register). */
 export interface CustomerRegisterRequest {
   name: string;
   /** Нормализованный телефон: +?[0-9]{10,15} (контракт backend). */
   phone: string;
-  email?: string;
+  email: string;
+  password: string;
+}
+
+/** Результат запроса ссылки сброса пароля. В mock-режиме token возвращается сразу (писем нет). */
+export interface PasswordResetRequestResult {
+  message: string;
+  /** Только mock-режим: токен для e2e/демо без реальной почты. */
+  token?: string;
 }

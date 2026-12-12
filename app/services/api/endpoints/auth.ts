@@ -5,15 +5,23 @@ import { buildSession, mapAuthUser, slugifyName } from '../mappers';
 import type { BackendAuthUser, BackendTokenPayload } from '../backend-types';
 import { isMockMode } from '../../mock/mockMode';
 import { authRepository } from '../../mock/repositories/authRepository';
-import type { AuthSession, AuthUser, CustomerRegisterRequest, LoginRequest, RegisterRequest } from '../../../types/domains/auth';
+import type {
+  AuthSession,
+  AuthUser,
+  CustomerRegisterRequest,
+  LoginRequest,
+  PasswordResetRequestResult,
+  RegisterRequest,
+} from '../../../types/domains/auth';
 
 export const authApi = {
   async login(input: LoginRequest): Promise<AuthSession> {
     if (isMockMode()) return authRepository.login(input);
-    const payload = await apiFetch<BackendTokenPayload>('/auth/login', {
-      method: 'POST',
-      body: { email: input.email, password: input.password },
-    });
+    // Backend принимает email ИЛИ телефон (ровно одно из полей).
+    const body = input.email
+      ? { email: input.email, password: input.password }
+      : { phone: input.phone, password: input.password };
+    const payload = await apiFetch<BackendTokenPayload>('/auth/login', { method: 'POST', body });
     return buildSession(payload);
   },
 
@@ -35,18 +43,38 @@ export const authApi = {
   },
 
   /**
-   * Вход/регистрация обычного пользователя витрины (телефон + имя, без пароля).
-   * Backend customer-entry идемпотентен по телефону: новый номер — создаёт,
-   * существующий — выдаёт токены (вход).
+   * Регистрация клиента витрины паролем (backend /auth/customer-register):
+   * создаёт пользователя CUSTOMER и карточку клиента в тенанте, выдаёт токены.
    */
   async registerCustomer(input: CustomerRegisterRequest, tenantSlug: string): Promise<AuthSession> {
     if (isMockMode()) return authRepository.registerCustomer(input, tenantSlug);
-    const payload = await apiFetch<BackendTokenPayload>('/auth/customer-entry', {
+    const payload = await apiFetch<BackendTokenPayload>('/auth/customer-register', {
       method: 'POST',
       query: { tenant: tenantSlug },
-      body: { name: input.name, phone: input.phone, ...(input.email ? { email: input.email } : {}) },
+      body: { name: input.name, email: input.email, phone: input.phone, password: input.password },
     });
     return buildSession(payload);
+  },
+
+  /**
+   * Запрос ссылки сброса пароля (email или телефон) — письмо на почту аккаунта.
+   * В mock-режиме токен возвращается в ответе (реальной почты нет).
+   */
+  async requestPasswordReset(identifier: string): Promise<PasswordResetRequestResult> {
+    if (isMockMode()) return authRepository.requestPasswordReset(identifier);
+    return apiFetch<PasswordResetRequestResult>('/auth/password-request', {
+      method: 'POST',
+      body: { identifier },
+    });
+  },
+
+  /** Сброс пароля по токену из письма. Гасит все сессии пользователя. */
+  async resetPassword(token: string, password: string): Promise<{ message: string }> {
+    if (isMockMode()) return authRepository.resetPassword(token, password);
+    return apiFetch<{ message: string }>('/auth/password-reset', {
+      method: 'POST',
+      body: { token, password },
+    });
   },
 
   async logout(refreshToken?: string): Promise<void> {
