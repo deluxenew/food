@@ -6,19 +6,23 @@
 
     <template v-else>
       <ul class="divide-y divide-line">
-        <li v-for="item in items" :key="item.lineId" class="flex items-center justify-between gap-2 py-2 text-sm">
+        <li v-for="item in items" :key="item.lineId" class="flex flex-col gap-1.5 py-2 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-2">
           <div class="min-w-0">
             <p class="truncate font-medium text-ink-1">{{ item.name }}</p>
             <p v-if="item.modifiers.length" class="truncate text-xs text-ink-3">
               {{ item.modifiers.map((m) => m.name).join(', ') }}
             </p>
           </div>
-          <div class="flex items-center gap-1">
-            <button type="button" class="btn btn-secondary btn-sm" @click="cart.decrement(item.lineId)">−</button>
-            <span class="w-6 text-center" data-testid="line-qty">{{ item.quantity }}</span>
-            <button type="button" class="btn btn-secondary btn-sm" @click="cart.increment(item.lineId)">+</button>
-            <AppMoney :amount="item.unitPrice * item.quantity" class="w-20 text-right text-xs" />
-            <button type="button" class="btn btn-ghost btn-sm" @click="cart.removeItem(item.lineId)">✕</button>
+          <div class="flex items-center justify-between gap-1 sm:justify-end">
+            <div class="flex items-center gap-1">
+              <button type="button" class="btn btn-secondary btn-sm" @click="cart.decrement(item.lineId)">−</button>
+              <span class="w-6 text-center" data-testid="line-qty">{{ item.quantity }}</span>
+              <button type="button" class="btn btn-secondary btn-sm" @click="cart.increment(item.lineId)">+</button>
+            </div>
+            <div class="flex items-center gap-1">
+              <AppMoney :amount="item.unitPrice * item.quantity" class="w-20 text-right text-xs" />
+              <button type="button" class="btn btn-ghost btn-sm" @click="cart.removeItem(item.lineId)">✕</button>
+            </div>
           </div>
         </li>
       </ul>

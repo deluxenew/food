@@ -30,7 +30,7 @@ onMounted(async () => {
 
 <template>
   <div class="mx-auto max-w-2xl">
-    <NuxtLink to="/orders" class="text-sm text-brand">← Все заказы</NuxtLink>
+    <NuxtLink to="/client/orders" class="text-sm text-brand">← Все заказы</NuxtLink>
 
     <AppSkeleton v-if="loading" :lines="4" class="mt-4" />
 
@@ -46,7 +46,7 @@ onMounted(async () => {
       <OrderStatusTimeline :status="order.status" />
 
       <ul class="divide-y divide-line text-sm">
-        <li v-for="item in order.items" :key="item.lineId" class="flex items-center justify-between gap-2 py-2">
+        <li v-for="(item, index) in order.items" :key="`${item.productId}-${index}`" class="flex items-center justify-between gap-2 py-2">
           <span class="text-ink-1">{{ item.name }} ×{{ item.quantity }}</span>
           <AppMoney :amount="item.unitPrice * item.quantity" />
         </li>

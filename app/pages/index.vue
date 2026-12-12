@@ -12,7 +12,6 @@ import ProductList from '../components/domain/menu/ProductList.vue';
 definePageMeta({
   layout: 'client',
   middleware: [
-    'tenant',
     async () => {
       const auth = useAuthStore();
       auth.hydrate();
@@ -42,12 +41,22 @@ onMounted(() => {
 
 <template>
   <div>
-    <section class="tenant-brand-bg mb-6 rounded-card p-6 text-white">
-      <h1 class="text-2xl font-bold" data-testid="storefront-title">{{ tenant?.name ?? 'Витрина' }}</h1>
-      <p class="mt-1 text-sm opacity-90">
+    <section class="hero-gradient animate-fade-up relative mb-6 overflow-hidden rounded-card p-5 text-white sm:p-8">
+      <div class="blob animate-float -right-8 -top-12 h-44 w-44 bg-white/25" aria-hidden="true" />
+      <div
+        class="blob blob-accent animate-float -bottom-14 -left-10 h-40 w-40"
+        style="animation-delay: -3s"
+        aria-hidden="true"
+      />
+      <h1 class="relative text-2xl font-bold tracking-tight sm:text-3xl" data-testid="storefront-title">
+        {{ tenant?.name ?? 'Витрина' }}
+      </h1>
+      <p class="relative mt-2 max-w-md text-sm opacity-90">
         Горячая шаурма, напитки и комбо — самовывоз или доставка.
       </p>
-      <NuxtLink to="/menu" class="btn mt-4 bg-white/15 hover:bg-white/25 text-white">Открыть меню</NuxtLink>
+      <NuxtLink to="/client/menu" class="btn relative mt-5 bg-white text-brand hover:bg-white/90">
+        Открыть меню
+      </NuxtLink>
     </section>
 
     <AdSlot
@@ -60,7 +69,7 @@ onMounted(() => {
     <section>
       <div class="mb-3 flex items-center justify-between">
         <h2 class="text-lg font-semibold text-ink-1">Популярное</h2>
-        <NuxtLink to="/menu" class="text-sm text-brand">Всё меню →</NuxtLink>
+        <NuxtLink to="/client/menu" class="text-sm text-brand">Всё меню →</NuxtLink>
       </div>
       <ProductList :products="featured" :loading="loading" />
     </section>

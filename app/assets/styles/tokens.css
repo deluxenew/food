@@ -1,20 +1,21 @@
 /**
  * Дизайн-токены через Tailwind v4 @theme.
- * Из них генерируются утилиты: bg-surface, text-ink-1, bg-brand и т.д.
- * Нейтральная палитра; brand/accent переопределяются тенантом (tenant-theme.css).
+ * Из них генерируются утилиты: bg-surface, text-ink-1, shadow-card и т.д.
+ * Тёплая палитра «шаурмичной»; brand/accent переопределяются тенантом
+ * (TenantBrandingProvider → tenant-theme.css).
  */
 
 @theme {
   --color-surface: #ffffff;
-  --color-surface-2: #f6f7f9;
-  --color-surface-3: #eef0f3;
-  --color-ink-1: #111827;
-  --color-ink-2: #4b5563;
-  --color-ink-3: #9ca3af;
-  --color-line: #e5e7eb;
+  --color-surface-2: #f7f5f2;
+  --color-surface-3: #efece7;
+  --color-ink-1: #1c1917;
+  --color-ink-2: #57534e;
+  --color-ink-3: #a29d97;
+  --color-line: #e7e3dd;
 
   --color-brand: #c2703d;
-  --color-brand-soft: #f3e3d7;
+  --color-brand-soft: #f5e7db;
   --color-accent: #f4b04a;
 
   --color-success: #16a34a;
@@ -26,5 +27,9 @@
   --color-info: #2563eb;
   --color-info-soft: #dbeafe;
 
-  --radius-card: 0.75rem;
+  --radius-card: 1rem;
+  --radius-btn: 0.625rem;
+
+  --shadow-card: 0 1px 2px rgb(28 25 23 / 0.04), 0 4px 16px rgb(28 25 23 / 0.06);
+  --shadow-lift: 0 2px 4px rgb(28 25 23 / 0.05), 0 14px 30px rgb(28 25 23 / 0.12);
 }

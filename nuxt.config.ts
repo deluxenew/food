@@ -7,9 +7,10 @@ export default defineNuxtConfig({
   modules: ['@pinia/nuxt', '@nuxt/eslint', '@vite-pwa/nuxt'],
 
   css: [
+    // tokens.css импортируется внутри tailwind.css (для обработки @theme Tailwind-ом).
     '~/assets/styles/tailwind.css',
-    '~/assets/styles/tokens.css',
     '~/assets/styles/base.css',
+    '~/assets/styles/animations.css',
     '~/assets/styles/tenant-theme.css',
   ],
 
@@ -78,7 +79,7 @@ export default defineNuxtConfig({
           handler: 'CacheFirst',
           options: {
             cacheName: 'nuxt-static',
-            expirationDate: 60 * 24 * 60 * 60,
+            expiration: { maxAgeSeconds: 60 * 24 * 60 * 60 },
           },
         },
         {
@@ -86,7 +87,7 @@ export default defineNuxtConfig({
           handler: 'CacheFirst',
           options: {
             cacheName: 'static-images',
-            expirationDate: 30 * 24 * 60 * 60,
+            expiration: { maxAgeSeconds: 30 * 24 * 60 * 60 },
           },
         },
         {
@@ -95,7 +96,7 @@ export default defineNuxtConfig({
           handler: 'StaleWhileRevalidate',
           options: {
             cacheName: 'menu-api',
-            expirationDate: 24 * 60 * 60,
+            expiration: { maxAgeSeconds: 24 * 60 * 60 },
           },
         },
       ],

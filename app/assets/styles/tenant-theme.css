@@ -24,16 +24,16 @@
 
 /* Тёмная тема: переопределяем токены через .dark на <html>. */
 .dark {
-  --color-surface: #11151c;
-  --color-surface-2: #0b0f14;
-  --color-surface-3: #1a2029;
-  --color-ink-1: #e5e7eb;
-  --color-ink-2: #9ca3af;
-  --color-ink-3: #6b7280;
-  --color-line: #262c36;
+  --color-surface: #181d27;
+  --color-surface-2: #0d1016;
+  --color-surface-3: #232a36;
+  --color-ink-1: #e7e5e4;
+  --color-ink-2: #a8a29e;
+  --color-ink-3: #78716c;
+  --color-line: #333b49;
   --color-success-soft: #052e16;
   --color-warning-soft: #3b2a06;
   --color-danger-soft: #3b0a0a;
   --color-info-soft: #0a1f3b;
-  --color-brand-soft: #2a1a10;
+  --color-brand-soft: #2f1e12;
 }

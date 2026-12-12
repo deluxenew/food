@@ -1,7 +1,9 @@
 <template>
-  <div class="card flex flex-col gap-2 p-4" data-testid="product-card">
+  <div class="card card-hover flex flex-col gap-2 p-4" data-testid="product-card">
     <div class="flex items-start justify-between gap-2">
-      <h3 class="text-sm font-semibold text-ink-1">{{ product.name }}</h3>
+      <h3 class="text-sm font-semibold text-ink-1">
+        <NuxtLink :to="`/client/menu/${product.slug}`" class="hover:text-brand" data-testid="product-link">{{ product.name }}</NuxtLink>
+      </h3>
       <span v-if="product.tags.length" class="rounded bg-brand-soft px-1.5 py-0.5 text-xs text-brand">
         {{ product.tags[0] }}
       </span>

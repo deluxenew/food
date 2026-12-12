@@ -1,6 +1,6 @@
 <template>
   <div>
-    <AppSkeleton v-if="loading" :lines="3" height="64" />
+    <AppSkeleton v-if="loading" :lines="3" :height="64" />
 
     <AppEmptyState v-else-if="orders.length === 0" title="Заказов пока нет" description="Оформите первый заказ в меню." />
 

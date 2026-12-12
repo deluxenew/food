@@ -32,7 +32,7 @@ export const useTenantStore = defineStore('tenant', {
       this.loading = true;
       this.error = null;
       try {
-        useCookie(TENANT_COOKIE, { default: () => null }).value = slug;
+        useCookie<string | null>(TENANT_COOKIE, { default: () => null }).value = slug;
         const tenant = await tenantsApi.getBySlug(slug);
         this.current = tenant;
         return tenant;
@@ -49,7 +49,7 @@ export const useTenantStore = defineStore('tenant', {
       this.current = null;
       this.slug = null;
       this.error = null;
-      useCookie(TENANT_COOKIE, { default: () => null }).value = null;
+      useCookie<string | null>(TENANT_COOKIE, { default: () => null }).value = null;
     },
   },
 });

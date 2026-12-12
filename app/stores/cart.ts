@@ -35,6 +35,18 @@ function nextLineId(): string {
   return `line-${lineCounter}`;
 }
 
+/**
+ * Синхронизирует счётчик lineId после гидратации корзины из хранилища,
+ * чтобы новые позиции не получали id, уже занятый восстановленными.
+ */
+export function reconcileLineIds(items: CartItem[]): void {
+  const max = items.reduce((acc, item) => {
+    const parsed = Number.parseInt(item.lineId.replace(/^line-/, ''), 10);
+    return Number.isFinite(parsed) && parsed > acc ? parsed : acc;
+  }, 0);
+  lineCounter = Math.max(lineCounter, max);
+}
+
 function unitPriceOf(basePrice: MoneyCents, modifiers: CartModifier[]): MoneyCents {
   return basePrice + modifiers.reduce((acc, modifier) => acc + modifier.priceDelta, 0);
 }

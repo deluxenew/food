@@ -1,6 +1,6 @@
 <template>
   <ClientOnly>
-    <div class="fixed bottom-4 right-4 z-50 flex w-72 flex-col gap-2">
+    <div class="fixed inset-x-4 bottom-20 z-50 flex flex-col gap-2 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-72">
       <div
         v-for="toast in uiStore.toasts"
         :key="toast.id"

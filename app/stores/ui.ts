@@ -1,4 +1,4 @@
-/** UI-состояние: тосты, сворачивание sidebar. */
+/** UI-состояние: тосты, сворачивание sidebar, мобильная навигация. */
 
 import { defineStore } from 'pinia';
 import type { ID } from '../types/common';
@@ -14,6 +14,8 @@ export interface Toast {
 interface UiState {
   toasts: Toast[];
   sidebarCollapsed: boolean;
+  /** Оверлей-меню сайдбара на мобильных (< md). */
+  mobileNavOpen: boolean;
 }
 
 let toastCounter = 0;
@@ -22,6 +24,7 @@ export const useUiStore = defineStore('ui', {
   state: (): UiState => ({
     toasts: [],
     sidebarCollapsed: false,
+    mobileNavOpen: false,
   }),
 
   actions: {
@@ -38,6 +41,14 @@ export const useUiStore = defineStore('ui', {
 
     toggleSidebar(): void {
       this.sidebarCollapsed = !this.sidebarCollapsed;
+    },
+
+    toggleMobileNav(): void {
+      this.mobileNavOpen = !this.mobileNavOpen;
+    },
+
+    closeMobileNav(): void {
+      this.mobileNavOpen = false;
     },
   },
 });

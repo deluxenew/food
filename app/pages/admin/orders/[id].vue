@@ -12,6 +12,7 @@ definePageMeta({ layout: 'admin', middleware: ['rbac'], rbac: ['tenant_owner', '
 const route = useRoute();
 const tenantStore = useTenantStore();
 const orders = useOrders(tenantStore.slug ?? '');
+const loading = orders.loading;
 const statusActions = useOrderStatus(tenantStore.slug ?? '');
 const uiStore = useUiStore();
 

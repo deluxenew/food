@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { useTenantStore } from '../../stores/tenant';
-import { useOrders } from '../../composables/domain/orders/useOrders';
-import { ORDER_STATUS_FLOW, ORDER_STATUS_META } from '../../composables/domain/orders/useOrderStatus';
-import OrderList from '../../components/domain/orders/OrderList.vue';
-import type { OrderStatus } from '../../types/domains/orders';
+import { useTenantStore } from '../../../stores/tenant';
+import { useOrders } from '../../../composables/domain/orders/useOrders';
+import { ORDER_STATUS_FLOW, ORDER_STATUS_META } from '../../../composables/domain/orders/useOrderStatus';
+import OrderList from '../../../components/domain/orders/OrderList.vue';
+import type { OrderStatus } from '../../../types/domains/orders';
 
 definePageMeta({ layout: 'admin', middleware: ['rbac'], rbac: ['tenant_owner', 'tenant_manager'] });
 

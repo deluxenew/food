@@ -40,7 +40,7 @@ const rows = computed<Array<Record<string, unknown>>>(() =>
     tenantSlug: entry.tenantSlug,
     plan: planLabel(entry.planId),
     price: planPrice(entry.planId),
-    entry,
+    status: entry.status,
     renewsAt: formatDateTime(entry.renewsAt),
   })),
 );
@@ -56,8 +56,8 @@ const rows = computed<Array<Record<string, unknown>>>(() =>
       </template>
       <template #cell-status="{ row }">
         <AppBadge
-          :label="STATUS_META[row['entry'].status as SubscriptionStatus].label"
-          :tone="STATUS_META[row['entry'].status as SubscriptionStatus].tone"
+          :label="STATUS_META[row['status'] as SubscriptionStatus].label"
+          :tone="STATUS_META[row['status'] as SubscriptionStatus].tone"
         />
       </template>
     </AppTable>

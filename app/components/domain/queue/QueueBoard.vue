@@ -2,7 +2,7 @@
   <div class="flex flex-col gap-3">
     <StationSelector :active="station" @select="onStationSelect" />
 
-    <AppSkeleton v-if="loading" :lines="4" height="64" />
+    <AppSkeleton v-if="loading" :lines="4" :height="64" />
 
     <AppEmptyState v-else-if="items.length === 0" title="Очередь пуста" description="Новые заказы появятся здесь." />
 

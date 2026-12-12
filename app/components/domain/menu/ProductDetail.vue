@@ -13,7 +13,7 @@
       @update:model-value="onModifierChange(group.id, $event)"
     />
 
-    <div class="flex items-center justify-between gap-3 border-t border-line pt-3">
+    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line pt-3">
       <div class="flex items-center gap-2">
         <button type="button" class="btn btn-secondary btn-sm" @click="quantity = Math.max(1, quantity - 1)">−</button>
         <span class="w-6 text-center text-sm" data-testid="quantity">{{ quantity }}</span>
@@ -30,7 +30,8 @@
 <script setup lang="ts">
 import { useCart } from '../../../composables/useCart';
 import { useUiStore } from '../../../stores/ui';
-import type { CartModifier, ProductWithModifiers } from '../../../types/domains/menu';
+import type { ProductWithModifiers } from '../../../types/domains/menu';
+import type { CartModifier } from '../../../types/domains/orders';
 import type { ID } from '../../../types/common';
 
 const props = defineProps<{

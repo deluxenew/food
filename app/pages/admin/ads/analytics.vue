@@ -14,6 +14,20 @@ onMounted(() => {
     void analytics.load();
   }
 });
+
+const ctr = computed(() => {
+  const stages = analytics.funnel.value;
+  const impressions = stages.find((stage) => stage.stage === 'impressions')?.value ?? 0;
+  const clicks = stages.find((stage) => stage.stage === 'clicks')?.value ?? 0;
+  return impressions > 0 ? ((clicks / impressions) * 100).toFixed(1) : '0.0';
+});
+
+const conversion = computed(() => {
+  const stages = analytics.funnel.value;
+  const clicks = stages.find((stage) => stage.stage === 'clicks')?.value ?? 0;
+  const orders = stages.find((stage) => stage.stage === 'orders')?.value ?? 0;
+  return clicks > 0 ? ((orders / clicks) * 100).toFixed(1) : '0.0';
+});
 </script>
 
 <template>

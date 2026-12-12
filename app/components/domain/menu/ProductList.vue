@@ -1,6 +1,6 @@
 <template>
   <div>
-    <AppSkeleton v-if="loading" :lines="4" height="72" />
+    <AppSkeleton v-if="loading" :lines="4" :height="72" />
 
     <AppEmptyState
       v-else-if="products.length === 0"
@@ -8,7 +8,7 @@
       description="Попробуйте изменить фильтры или категорию."
     />
 
-    <div v-else class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <div v-else class="stagger grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <ProductCard v-for="product in products" :key="product.id" :product="product" />
     </div>
   </div>

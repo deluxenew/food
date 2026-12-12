@@ -1,4 +1,4 @@
-/** Оформление заказа: валидация формы → создание → очистка корзины. */
+/** Оформление заказа: валидация формы → создание заказа. */
 
 import { useCartStore } from '../../../stores/cart';
 import { useOrdersStore } from '../../../stores/domain/orders';
@@ -59,9 +59,10 @@ export function useCheckout(tenantSlug: string) {
       note: values.note || undefined,
     };
     const order = await orders.create(tenantSlug, [...cart.items], request);
-    if (order) {
-      cart.clear();
-    }
+    // ВАЖНО: корзина НЕ очищается здесь. Очистка внутри submit синхронно
+    // размонтирует CheckoutForm (v-else в cart.vue) до выполнения
+    // emit('submitted') в continuation await — редирект теряется.
+    // Очисткой управляет вызывающая сторона после emit.
     return { order, errors: {} };
   }
 

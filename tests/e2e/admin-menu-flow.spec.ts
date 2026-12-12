@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { gotoReady } from './helpers';
 
 async function loginAsTenantStaff(page: import('@playwright/test').Page): Promise<void> {
-  await page.goto('/admin/login');
+  await gotoReady(page, '/admin/login');
   await page.getByTestId('login-email').fill('owner@example.local');
   await page.getByTestId('login-password').fill('demo-password');
   await page.getByTestId('login-submit').click();

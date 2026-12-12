@@ -24,7 +24,7 @@ onMounted(async () => {
 
 <template>
   <div class="mx-auto max-w-2xl">
-    <NuxtLink to="/menu" class="text-sm text-brand">← Назад в меню</NuxtLink>
+    <NuxtLink to="/client/menu" class="text-sm text-brand">← Назад в меню</NuxtLink>
     <AppSkeleton v-if="loading" :lines="5" class="mt-4" />
     <ProductDetail v-else-if="product" :product="product" class="mt-3" />
   </div>

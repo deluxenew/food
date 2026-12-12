@@ -9,7 +9,7 @@
     </p>
     <div class="flex gap-3">
       <NuxtLink to="/" class="btn btn-primary">На главную</NuxtLink>
-      <button type="button" class="btn btn-secondary" @click="clearError">Попробовать снова</button>
+      <button type="button" class="btn btn-secondary" @click="onRetry">Попробовать снова</button>
     </div>
   </div>
 </template>
@@ -21,5 +21,7 @@ defineProps<{
   error: NuxtError;
 }>();
 
-const clearError = () => clearErrorNuxt();
+function onRetry(): void {
+  void clearError();
+}
 </script>

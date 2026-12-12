@@ -8,12 +8,12 @@ import type { AuthSession, AuthUser, LoginRequest, RegisterRequest } from '../..
 export const authApi = {
   async login(input: LoginRequest): Promise<AuthSession> {
     if (isMockMode()) return authRepository.login(input);
-    return apiFetch<AuthSession>('/auth/login', { method: 'POST', body: input });
+    return apiFetch<AuthSession>('/auth/login', { method: 'POST', body: { ...input } });
   },
 
   async register(input: RegisterRequest): Promise<AuthSession> {
     if (isMockMode()) return authRepository.register(input);
-    return apiFetch<AuthSession>('/auth/register', { method: 'POST', body: input });
+    return apiFetch<AuthSession>('/auth/register', { method: 'POST', body: { ...input } });
   },
 
   async logout(): Promise<void> {

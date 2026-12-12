@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { gotoReady } from './helpers';
 
 async function loginAsPlatformAdmin(page: import('@playwright/test').Page): Promise<void> {
-  await page.goto('/platform/login');
+  await gotoReady(page, '/platform/login');
   await page.getByTestId('login-email').fill('admin@example.local');
   await page.getByTestId('login-password').fill('demo-password');
   await page.getByTestId('login-submit').click();

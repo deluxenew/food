@@ -28,7 +28,8 @@
 </template>
 
 <script setup lang="ts">
-import type { CartModifier, ModifierGroup, ModifierOption } from '../../../types/domains/menu';
+import type { ModifierGroup, ModifierOption } from '../../../types/domains/menu';
+import type { CartModifier } from '../../../types/domains/orders';
 
 const props = defineProps<{
   group: ModifierGroup;

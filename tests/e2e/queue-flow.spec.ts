@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { gotoReady } from './helpers';
 
 async function loginAsTenantStaff(page: import('@playwright/test').Page): Promise<void> {
-  await page.goto('/admin/login');
+  await gotoReady(page, '/admin/login');
   await page.getByTestId('login-email').fill('owner@example.local');
   await page.getByTestId('login-password').fill('demo-password');
   await page.getByTestId('login-submit').click();
@@ -13,6 +14,9 @@ test('кухня видит очередь и переводит заказ в �
 
   await page.getByTestId('admin-nav-queue').click();
   await expect(page.getByTestId('station-all')).toBeVisible();
+
+  // Загрузка асинхронная (mock-latency): ждём либо карточки, либо пустое состояние.
+  await expect(page.getByTestId('queue-start').or(page.getByText('Очередь пуста'))).toBeVisible();
 
   const startButtons = page.getByTestId('queue-start');
   if ((await startButtons.count()) > 0) {

@@ -1,1 +1,4 @@
 @import "tailwindcss";
+/* Токены (@theme) должны обрабатываться Tailwind: он выложит CSS-переменные
+   в :root и сгенерирует утилиты bg-surface / text-ink-1 / border-line и т.д. */
+@import "./tokens.css";

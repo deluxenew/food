@@ -7,9 +7,9 @@
       class="h-8 w-8 rounded-lg object-cover"
     />
     <img v-else src="/favicon.svg" alt="" class="h-8 w-8 rounded-lg" />
-    <div class="leading-tight">
-      <p class="text-sm font-semibold text-ink-1" data-testid="tenant-name">{{ tenant?.name ?? appName }}</p>
-      <p v-if="tenant?.pickupAddress" class="text-xs text-ink-3">{{ tenant.pickupAddress }}</p>
+    <div class="min-w-0 leading-tight">
+      <p class="truncate text-sm font-semibold text-ink-1" data-testid="tenant-name">{{ tenant?.name ?? appName }}</p>
+      <p v-if="tenant?.pickupAddress" class="hidden truncate text-xs text-ink-3 sm:block">{{ tenant.pickupAddress }}</p>
     </div>
   </div>
 </template>

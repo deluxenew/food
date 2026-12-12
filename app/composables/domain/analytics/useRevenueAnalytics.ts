@@ -17,6 +17,7 @@ export function useRevenueAnalytics(tenantSlug: string) {
   const store = useAnalyticsStore();
 
   return {
+    metrics: computed(() => store.metrics),
     revenue: computed(() => store.revenue),
     topProducts: computed(() => store.topProducts),
     funnel: computed(() => store.funnel),

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useTenantsAdmin } from '../../composables/domain/platform/useTenantsAdmin';
-import TenantTable from '../../components/domain/platform/TenantTable.vue';
+import { useTenantsAdmin } from '../../../composables/domain/platform/useTenantsAdmin';
+import TenantTable from '../../../components/domain/platform/TenantTable.vue';
 
 definePageMeta({ layout: 'platform', middleware: ['rbac'], rbac: ['platform_admin'] });
 

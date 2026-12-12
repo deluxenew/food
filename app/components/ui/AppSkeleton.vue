@@ -3,7 +3,7 @@
     <div
       v-for="i in lines"
       :key="i"
-      class="animate-pulse rounded bg-surface-3"
+      class="skeleton-bar"
       :style="{ height: `${height}px`, width: i === lines ? '70%' : '100%' }"
     />
   </div>

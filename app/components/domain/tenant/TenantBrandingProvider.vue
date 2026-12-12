@@ -6,8 +6,9 @@
 import { useTenantStore } from '../../../stores/tenant';
 
 /**
- * Применяет branding тенанта к CSS-переменным (--tenant-primary/--tenant-accent)
- * и тёмной теме. Работает только на клиенте.
+ * Применяет branding тенанта к CSS-переменным (--tenant-primary/--tenant-accent).
+ * Работает только на клиенте. Тёмная тема НЕ переключается здесь:
+ * выбор пользователя (useTheme, cookie sp_theme) приоритетнее themeMode тенанта.
  */
 const tenantStore = useTenantStore();
 
@@ -18,7 +19,6 @@ watch(
     const root = document.documentElement;
     root.style.setProperty('--tenant-primary', branding.primaryColor);
     root.style.setProperty('--tenant-accent', branding.accentColor);
-    root.classList.toggle('dark', branding.themeMode === 'dark');
   },
   { immediate: true },
 );

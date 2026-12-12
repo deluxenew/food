@@ -26,12 +26,12 @@ import type { Order } from '../../../types/domains/orders';
 const props = withDefaults(
   defineProps<{
     order: Order;
-    /** Куда ведёт карточка (клиент: /orders/:id, админ: /admin/orders/:id). */
+    /** Префикс ссылки (заканчивается на "/"): id заказа дописывается автоматически. */
     linkTo?: string;
   }>(),
   {},
 );
 
 const meta = ORDER_STATUS_META;
-const linkTo = computed(() => props.linkTo ?? `/orders/${props.order.id}`);
+const linkTo = computed(() => `${props.linkTo ?? '/client/orders/'}${props.order.id}`);
 </script>

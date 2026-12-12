@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { useTenantStore } from '../../stores/tenant';
-import { useMenu } from '../../composables/domain/menu/useMenu';
-import { applyProductFilters } from '../../composables/domain/menu/useProductFilters';
-import CategoryNav from '../../components/domain/menu/CategoryNav.vue';
-import ProductList from '../../components/domain/menu/ProductList.vue';
+import { useTenantStore } from '../../../stores/tenant';
+import { useMenu } from '../../../composables/domain/menu/useMenu';
+import { applyProductFilters } from '../../../composables/domain/menu/useProductFilters';
+import CategoryNav from '../../../components/domain/menu/CategoryNav.vue';
+import ProductList from '../../../components/domain/menu/ProductList.vue';
 
 definePageMeta({ layout: 'client' });
 

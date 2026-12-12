@@ -84,7 +84,10 @@ async function onSubmit(): Promise<void> {
     const result = await checkout.submit(values);
     errors.value = result.errors;
     if (result.order) {
+      // Сначала emit (редирект), потом очистка корзины — иначе очистка
+      // размонтирует форму до emit и navigation потеряется.
       emit('submitted', result.order);
+      cart.clear();
     }
   } finally {
     loading.value = false;

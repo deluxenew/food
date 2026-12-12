@@ -1,4 +1,5 @@
-/** Базовые стили и нейтральные классы кнопок/карточек. */
+@layer base {
+/** Базовые стили: кнопки, карточки, glass-панели, декоративные блобы. */
 
 html {
   color-scheme: light dark;
@@ -10,28 +11,57 @@ body {
   color: var(--color-ink-1);
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
+  /* Тихая ambient-подложка: тёплые радиальные засветки от brand/accent. */
+  background-image:
+    radial-gradient(1100px 480px at 88% -12%, color-mix(in srgb, var(--color-accent) 12%, transparent), transparent 60%),
+    radial-gradient(900px 420px at -12% 22%, color-mix(in srgb, var(--color-brand) 9%, transparent), transparent 55%);
+  background-attachment: fixed;
 }
 
-.dark body {
-  background-color: var(--color-surface-2);
-  color: var(--color-ink-1);
+::selection {
+  background-color: var(--color-brand-soft);
 }
 
-/* Кнопки */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+
+/* ---- Кнопки ---- */
+
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-btn);
   border: 1px solid transparent;
   padding: 0.5rem 1rem;
   font-size: 0.875rem;
   font-weight: 500;
   line-height: 1.25rem;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease;
   text-decoration: none;
+  transition:
+    transform 140ms ease,
+    background-color 140ms ease,
+    border-color 140ms ease,
+    box-shadow 180ms ease,
+    filter 140ms ease;
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
 }
 
 .btn:disabled {
@@ -41,21 +71,26 @@ body {
 
 .btn-primary {
   background-color: var(--color-brand);
+  background-image: linear-gradient(135deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 55%);
   color: #ffffff;
+  box-shadow: 0 1px 2px rgb(28 25 23 / 0.18);
 }
 
 .btn-primary:hover:not(:disabled) {
-  filter: brightness(1.08);
+  filter: brightness(1.07);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--color-brand) 38%, transparent);
 }
 
 .btn-secondary {
   background-color: var(--color-surface);
   border-color: var(--color-line);
   color: var(--color-ink-1);
+  box-shadow: 0 1px 2px rgb(28 25 23 / 0.05);
 }
 
 .btn-secondary:hover:not(:disabled) {
   background-color: var(--color-surface-3);
+  border-color: color-mix(in srgb, var(--color-brand) 30%, var(--color-line));
 }
 
 .btn-ghost {
@@ -65,11 +100,19 @@ body {
 
 .btn-ghost:hover:not(:disabled) {
   background-color: var(--color-surface-3);
+  color: var(--color-ink-1);
 }
 
 .btn-danger {
   background-color: var(--color-danger);
+  background-image: linear-gradient(135deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0) 55%);
   color: #ffffff;
+  box-shadow: 0 1px 2px rgb(28 25 23 / 0.18);
+}
+
+.btn-danger:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow: 0 8px 20px rgb(220 38 38 / 0.35);
 }
 
 .btn-sm {
@@ -77,9 +120,55 @@ body {
   font-size: 0.8125rem;
 }
 
-/* Карточка */
+/* ---- Карточка ---- */
+
 .card {
   background-color: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.card-hover {
+  transition:
+    transform 170ms ease,
+    box-shadow 200ms ease,
+    border-color 170ms ease;
+}
+
+.card-hover:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-lift);
+  border-color: color-mix(in srgb, var(--color-brand) 35%, var(--color-line));
+}
+
+/* ---- Glass-панели (шапка, топбары) ---- */
+
+.glass {
+  background-color: color-mix(in srgb, var(--color-surface) 80%, transparent);
+  backdrop-filter: blur(14px) saturate(1.3);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+}
+
+/* ---- Декоративные блобы (login, hero) ---- */
+
+.blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(52px);
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.blob-brand {
+  background-color: color-mix(in srgb, var(--color-brand) 60%, transparent);
+}
+
+.blob-accent {
+  background-color: color-mix(in srgb, var(--color-accent) 65%, transparent);
+}
+
+.dark .blob {
+  opacity: 0.2;
+}
 }
