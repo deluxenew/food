@@ -1,5 +1,6 @@
 /** Заказы: загрузка списков и деталей. */
 
+import { computed } from 'vue';
 import { useOrdersStore } from '../../../stores/domain/orders';
 import type { Order, OrderStatus } from '../../../types/domains/orders';
 
@@ -23,6 +24,7 @@ export function useOrders(tenantSlug: string) {
     error: computed(() => store.error),
     load,
     loadById,
-    updateStatus: (id: string, status: OrderStatus) => store.updateStatus(tenantSlug, id, status),
+    updateStatus: (id: string, status: OrderStatus, version?: number) =>
+      store.updateStatus(tenantSlug, id, status, version),
   };
 }
