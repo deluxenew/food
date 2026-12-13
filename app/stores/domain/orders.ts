@@ -49,11 +49,11 @@ export const useOrdersStore = defineStore('orders', {
       }
     },
 
-    async create(tenantSlug: string, items: CartItem[], checkout: CheckoutRequest): Promise<Order | null> {
+    async create(tenantSlug: string, items: CartItem[], checkout: CheckoutRequest, idempotencyKey: string): Promise<Order | null> {
       this.loading = true;
       this.error = null;
       try {
-        const order = await ordersApi.create(tenantSlug, items, checkout);
+        const order = await ordersApi.create(tenantSlug, items, checkout, idempotencyKey);
         this.current = order;
         // Мини-реестр «Мои заказы»: клиентский список в real-режиме недоступен
         // (GET /orders — staff-only), поэтому запись хранится локально.

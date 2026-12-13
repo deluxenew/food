@@ -6,6 +6,7 @@
 
 import { apiFetch } from '../http';
 import { mapPayment, mapSubscriptionRow, staticPaymentMethods } from '../mappers';
+import { safeUUID } from '../../../utils/uuid';
 import type { BackendPaymentResponse, BackendSubscriptionRow, BackendTenantRow } from '../backend-types';
 import { isMockMode } from '../../mock/mockMode';
 import { paymentRepository } from '../../mock/repositories/paymentRepository';
@@ -47,7 +48,7 @@ export const paymentsApi = {
       tenantSlug,
       method: 'POST',
       body: { orderId, method: 'CARD' },
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      headers: { 'Idempotency-Key': safeUUID() },
     });
     return {
       intentId: row.providerPaymentId ?? row.id,

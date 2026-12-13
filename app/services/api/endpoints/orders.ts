@@ -78,14 +78,19 @@ export const ordersApi = {
     }
   },
 
-  async create(tenantSlug: string, items: CartItem[], checkout: CheckoutRequest): Promise<Order> {
+  /**
+   * @param idempotencyKey — обязателен: вызывающий сторона (useCheckout)
+   * генерирует его один раз на попытку оформления и переиспользует при
+   * ретраях с неизменной корзиной. Ключ внутри запроса НЕ генерируется.
+   */
+  async create(tenantSlug: string, items: CartItem[], checkout: CheckoutRequest, idempotencyKey: string): Promise<Order> {
     if (isMockMode()) return orderRepository.create(tenantSlug, items, checkout);
     const row = await apiFetch<BackendOrderResponse>('/orders', {
       tenantSlug,
       method: 'POST',
       body: { ...toCreateOrderBody(items, checkout) },
       // Idempotency-Key обязателен: повтор сети не создаст дубль заказа.
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      headers: { 'Idempotency-Key': idempotencyKey },
     });
     if (row.customerAccessToken) saveOrderToken(row.id, row.customerAccessToken);
     return mapOrder(row, tenantSlug);

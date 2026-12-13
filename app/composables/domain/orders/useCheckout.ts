@@ -3,7 +3,8 @@
 import { useCartStore } from '../../../stores/cart';
 import { useOrdersStore } from '../../../stores/domain/orders';
 import { isPhone, isRequired } from '../../../utils/validators';
-import type { CheckoutRequest, Order } from '../../../types/domains/orders';
+import { safeUUID } from '../../../utils/uuid';
+import type { CartItem, CheckoutRequest, Order } from '../../../types/domains/orders';
 
 export interface CheckoutFormValues {
   customerName: string;
@@ -34,9 +35,30 @@ export function validateCheckout(channel: 'pickup' | 'delivery', values: Checkou
   return { valid: Object.keys(errors).length === 0, errors };
 }
 
+/**
+ * Сигнатура состава корзины: меняется при изменении позиций/модификаторов.
+ * По ней useCheckout решает, сбрасывать ли Idempotency-Key.
+ */
+export function checkoutSignature(items: CartItem[]): string {
+  return JSON.stringify(
+    items.map((item) => [
+      item.productId,
+      item.quantity,
+      item.unitPrice,
+      item.modifiers.map((modifier) => modifier.optionId),
+    ]),
+  );
+}
+
 export function useCheckout(tenantSlug: string) {
   const cart = useCartStore();
   const orders = useOrdersStore();
+
+  // Idempotency-Key одной попытки оформления: генерируется на первом submit,
+  // переиспользуется при повторных submit с НЕИЗМЕНЁННОЙ корзиной (сетевой
+  // ретрай не создаст дубль). Сбрасывается после успеха или смены состава.
+  let idempotencyKey: string | null = null;
+  let lastSignature: string | null = null;
 
   async function submit(values: CheckoutFormValues): Promise<{ order: Order | null; errors: CheckoutValidationResult['errors'] }> {
     if (cart.isEmpty) {
@@ -49,6 +71,11 @@ export function useCheckout(tenantSlug: string) {
     if (values.promoCode) {
       cart.applyPromoCode(values.promoCode);
     }
+    const signature = checkoutSignature(cart.items);
+    if (!idempotencyKey || lastSignature !== signature) {
+      idempotencyKey = safeUUID();
+      lastSignature = signature;
+    }
     const request: CheckoutRequest = {
       channel: cart.channel,
       customerName: values.customerName,
@@ -58,7 +85,12 @@ export function useCheckout(tenantSlug: string) {
       paymentMethodId: values.paymentMethodId || undefined,
       note: values.note || undefined,
     };
-    const order = await orders.create(tenantSlug, [...cart.items], request);
+    const order = await orders.create(tenantSlug, [...cart.items], request, idempotencyKey);
+    if (order) {
+      // Успех: следующий заказ получает новый ключ.
+      idempotencyKey = null;
+      lastSignature = null;
+    }
     // ВАЖНО: корзина НЕ очищается здесь. Очистка внутри submit синхронно
     // размонтирует CheckoutForm (v-else в cart.vue) до выполнения
     // emit('submitted') в continuation await — редирект теряется.

@@ -6,6 +6,7 @@
 
 import { apiFetch } from '../http';
 import { mapAdRow, mapSlotAd, toPlacement } from '../mappers';
+import { safeUUID } from '../../../utils/uuid';
 import type { BackendAdRow, BackendSlotAd } from '../backend-types';
 import { isMockMode } from '../../mock/mockMode';
 import { adRepository, type CampaignQuery } from '../../mock/repositories/adRepository';
@@ -19,7 +20,7 @@ function adSessionId(): string {
     try {
       const existing = localStorage.getItem(SESSION_STORAGE_KEY);
       if (existing) return existing;
-      const generated = crypto.randomUUID();
+      const generated = safeUUID();
       localStorage.setItem(SESSION_STORAGE_KEY, generated);
       return generated;
     } catch {
