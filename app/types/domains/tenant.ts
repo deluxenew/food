@@ -55,3 +55,15 @@ export interface TenantSummary {
   revenue30d: MoneyCents;
   createdAt: ISODateTime;
 }
+
+/**
+ * Полный набор редактируемых настроек тенанта (P3-3).
+ * Форма отправляет всё целиком — partial-семантики нет.
+ */
+export interface TenantSettingsPatch {
+  branding: TenantBranding;
+  hours: TenantHours;
+  deliveryZones: DeliveryZone[];
+  pickupAddress: string;
+  supportEmail: string | null;
+}
