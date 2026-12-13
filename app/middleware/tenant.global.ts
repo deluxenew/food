@@ -6,7 +6,7 @@
 
 import { useAuthStore } from '../stores/auth';
 import { useTenantStore } from '../stores/tenant';
-import { resolveTenantSlug } from '../utils/tenant';
+import { resolveTenantSlug, type TenantArea } from '../utils/tenant';
 
 function currentHostname(): string {
   if (import.meta.server) {
@@ -32,12 +32,21 @@ export default defineNuxtRouteMiddleware(async (to) => {
 
   const rawQueryTenant = to.query['tenant'];
   const queryTenant = typeof rawQueryTenant === 'string' ? rawQueryTenant : undefined;
+  const authenticatedSlug = authStore.user?.tenantSlug ?? null;
+  const area: TenantArea = to.path.startsWith('/admin') ? 'admin' : 'client';
+
+  // Админ-зона: query-тенант не совпадает с сессионным — не загружаем чужой
+  // тенант, возвращаемся в свой /admin без query.
+  if (area === 'admin' && queryTenant && authenticatedSlug && queryTenant !== authenticatedSlug) {
+    return navigateTo('/admin', { replace: true });
+  }
 
   const slug = resolveTenantSlug({
     hostname: currentHostname(),
     query: { tenant: queryTenant },
     defaultTenantSlug: config.public.defaultTenantSlug,
-    authenticatedTenantSlug: authStore.user?.tenantSlug ?? null,
+    authenticatedTenantSlug: authenticatedSlug,
+    area,
   });
 
   if (!slug) {

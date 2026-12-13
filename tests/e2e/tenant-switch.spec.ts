@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { gotoReady } from './helpers';
+import { gotoReady, submitWithRetry } from './helpers';
 
 /**
  * P0-1: корзина привязана к тенанту. Позиции одного тенанта не должны
@@ -20,4 +20,25 @@ test('корзина изолирована между тенантами', asyn
   await gotoReady(page, '/client/cart?tenant=demo-shaurma');
   await expect(page.getByTestId('cart-summary')).toBeVisible();
   await expect(page.getByTestId('cart-count')).toHaveText('1');
+});
+
+test('персонал не может открыть чужую админку через ?tenant=', async ({ page }) => {
+  // Мок-персонал: owner@example.local привязан к demo-shaurma.
+  await gotoReady(page, '/admin/login');
+  await submitWithRetry(
+    page,
+    'login-submit',
+    (timeoutMs) => page.waitForURL(/\/admin$/, { timeout: timeoutMs }),
+    {
+      fill: async () => {
+        await page.getByTestId('login-email').fill('owner@example.local');
+        await page.getByTestId('login-password').fill('demo-password');
+      },
+    },
+  );
+
+  // Попытка открыть админку чужого тенанта → остаёмся в своём, без query.
+  await gotoReady(page, '/admin?tenant=costroma-grill');
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page.getByTestId('current-tenant')).toHaveText('Демо Шаурма');
 });

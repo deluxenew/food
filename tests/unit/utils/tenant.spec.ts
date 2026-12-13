@@ -100,6 +100,64 @@ describe('resolveTenantSlug', () => {
   });
 });
 
+describe('resolveTenantSlug — зона admin (изоляция чужой админки)', () => {
+  it('в admin-зоне сессионный тенант важнее ?tenant=', () => {
+    expect(
+      resolveTenantSlug({
+        hostname: 'localhost',
+        query: { tenant: 'costroma-grill' },
+        defaultTenantSlug: 'demo-shaurma',
+        authenticatedTenantSlug: 'demo-shaurma',
+        area: 'admin',
+      }),
+    ).toBe('demo-shaurma');
+  });
+
+  it('в admin-зоне гость (без сессии) может использовать ?tenant=', () => {
+    expect(
+      resolveTenantSlug({
+        hostname: 'localhost',
+        query: { tenant: 'costroma-grill' },
+        defaultTenantSlug: 'demo-shaurma',
+        authenticatedTenantSlug: null,
+        area: 'admin',
+      }),
+    ).toBe('costroma-grill');
+  });
+
+  it('subdomain остаётся главным и в admin-зоне', () => {
+    expect(
+      resolveTenantSlug({
+        hostname: 'costroma-grill.example.com',
+        query: { tenant: 'demo-shaurma' },
+        authenticatedTenantSlug: 'demo-shaurma',
+        area: 'admin',
+      }),
+    ).toBe('costroma-grill');
+  });
+
+  it('admin без query и сессии — default из env', () => {
+    expect(
+      resolveTenantSlug({
+        hostname: 'localhost',
+        defaultTenantSlug: 'demo-shaurma',
+        authenticatedTenantSlug: null,
+        area: 'admin',
+      }),
+    ).toBe('demo-shaurma');
+  });
+
+  it('client-зона по умолчанию: query важнее сессии (поведение не изменилось)', () => {
+    expect(
+      resolveTenantSlug({
+        hostname: 'localhost',
+        query: { tenant: 'costroma-grill' },
+        authenticatedTenantSlug: 'demo-shaurma',
+      }),
+    ).toBe('costroma-grill');
+  });
+});
+
 describe('isValidTenantSlug', () => {
   it('валидные slug', () => {
     expect(isValidTenantSlug('demo-shaurma')).toBe(true);

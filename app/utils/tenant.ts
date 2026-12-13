@@ -14,6 +14,8 @@ export const RESERVED_SUBDOMAINS = new Set([
   'mail',
 ]);
 
+export type TenantArea = 'client' | 'admin' | 'platform';
+
 export interface TenantResolutionInput {
   hostname: string;
   /** Строка query или объект параметров. */
@@ -21,6 +23,11 @@ export interface TenantResolutionInput {
   defaultTenantSlug?: string;
   /** Тенант аутентифицированного пользователя (побеждает default из env). */
   authenticatedTenantSlug?: string | null;
+  /**
+   * Зона резолва. 'client' — гость свободен (?tenant= выше сессии);
+   * 'admin' — сессионный тенант персонала выше ?tenant= (нельзя открыть чужую админку).
+   */
+  area?: TenantArea;
 }
 
 /** Достаёт subdomain из hostname; null для localhost, IP и зарезервированных поддоменов. */
@@ -56,9 +63,10 @@ function readTenantFromQuery(query: TenantResolutionInput['query']): string | nu
 }
 
 /**
- * Резолвер: subdomain → ?tenant= → тенант авторизованного пользователя → default.
- * Тенант залогиненного пользователя важнее default, чтобы персонал не ходил
- * в чужую точку (backend ответит 403 «не участник тенанта»).
+ * Резолвер. Зона 'client': subdomain → ?tenant= → тенант авторизованного
+ * пользователя → default. Зона 'admin': subdomain → тенант авторизованного
+ * пользователя → ?tenant= → default — персонал не может переопределить свой
+ * тенант query-параметром (иначе UI и публичные данные чужой точки утекают).
  */
 export function resolveTenantSlug(input: TenantResolutionInput): string | null {
   const fromSubdomain = subdomainFromHostname(input.hostname);
@@ -66,15 +74,15 @@ export function resolveTenantSlug(input: TenantResolutionInput): string | null {
     return fromSubdomain;
   }
   const fromQuery = readTenantFromQuery(input.query);
-  if (fromQuery) {
-    return fromQuery;
-  }
   const authenticated = input.authenticatedTenantSlug?.trim();
-  if (authenticated && authenticated.length > 0) {
-    return authenticated;
-  }
+  const authenticatedSlug = authenticated && authenticated.length > 0 ? authenticated : null;
   const fallback = input.defaultTenantSlug?.trim();
-  return fallback && fallback.length > 0 ? fallback : null;
+  const fallbackSlug = fallback && fallback.length > 0 ? fallback : null;
+
+  if ((input.area ?? 'client') === 'admin') {
+    return authenticatedSlug ?? fromQuery ?? fallbackSlug;
+  }
+  return fromQuery ?? authenticatedSlug ?? fallbackSlug;
 }
 
 /** Валидный ли slug (для редиректов и валидаций). */
