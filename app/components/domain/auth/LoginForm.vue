@@ -28,6 +28,7 @@
 import { useAuth } from '../../../composables/useAuth';
 import { useUiStore } from '../../../stores/ui';
 import { isEmail, isRequired, minLength } from '../../../utils/validators';
+import { resolveStaffLoginTarget } from '../../../utils/auth-redirect';
 import { isMockMode } from '../../../services/mock/mockMode';
 
 const mockMode = isMockMode();
@@ -67,7 +68,10 @@ async function onSubmit(): Promise<void> {
     await auth.login({ email: email.value, password: password.value });
     uiStore.addToast('Вы вошли в систему', 'success');
     const redirect = route.query['redirect'];
-    const target = typeof redirect === 'string' ? redirect : (props.redirectOnSuccess ?? '/');
+    const rawTarget = typeof redirect === 'string' ? redirect : (props.redirectOnSuccess ?? '/');
+    // P3-1: цель редиректа корректируется под роль — platform_admin не
+    // попадает в tenant-зону (403), персонал тенанта — в platform-зону.
+    const target = resolveStaffLoginTarget(auth.role.value, rawTarget);
     await router.push(target);
   } catch (error) {
     formError.value =

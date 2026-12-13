@@ -1,0 +1,32 @@
+/**
+ * P3-1: редирект после входа персонала по роли.
+ *
+ * Форма персонала используется на двух страницах (/admin/login и
+ * /platform/login) с разными redirectOnSuccess. Без проверки роли
+ * platform_admin, вошедший через /admin/login, попадает в /admin и
+ * получает 403; персонал тенанта, вошедший через /platform/login, — так же
+ * 403 в платформенной зоне. Ролевой редирект снимает обе проблемы.
+ */
+
+import type { UserRole } from '../types/domains/auth';
+
+/** Целевая страница platform-зоны по умолчанию. */
+export const PLATFORM_HOME = '/platform/tenants';
+/** Целевая страница tenant-зоны по умолчанию. */
+export const ADMIN_HOME = '/admin';
+
+/**
+ * Корректирует цель редиректа под роль вошедшего:
+ * - platform_admin → только /platform/* (иначе /platform/tenants);
+ * - персонал тенанта → не /platform/* (иначе /admin);
+ * - прочие роли (client) — цель без изменений.
+ */
+export function resolveStaffLoginTarget(role: UserRole | null, target: string): string {
+  if (role === 'platform_admin') {
+    return target.startsWith('/platform') ? target : PLATFORM_HOME;
+  }
+  if (role === 'tenant_owner' || role === 'tenant_manager') {
+    return target.startsWith('/platform') ? ADMIN_HOME : target;
+  }
+  return target;
+}
