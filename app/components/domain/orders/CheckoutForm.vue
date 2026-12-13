@@ -35,7 +35,7 @@
 
     <PaymentMethodSelector v-model="values.paymentMethodId" :methods="paymentMethods" />
 
-    <AppButton type="submit" :loading="loading" data-testid="checkout-submit">
+    <AppButton type="submit" :loading="loading" :disabled="!hydrated" data-testid="checkout-submit">
       Оформить заказ
     </AppButton>
   </form>
@@ -73,6 +73,11 @@ const values = reactive<CheckoutFormValues>({
 });
 const errors = ref<Partial<Record<keyof CheckoutFormValues, string>>>({});
 const loading = ref(false);
+/** До гидрации кнопка disabled — нативная отправка формы заблокирована. */
+const hydrated = ref(false);
+onMounted(() => {
+  hydrated.value = true;
+});
 
 onMounted(() => {
   // Checkout'у нужны только методы оплаты (статика) — история платежей

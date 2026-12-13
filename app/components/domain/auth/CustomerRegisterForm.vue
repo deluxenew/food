@@ -32,7 +32,7 @@
       :error="errors.password"
     />
     <p v-if="formError" class="text-sm text-danger">{{ formError }}</p>
-    <AppButton type="submit" :loading="loading" data-testid="customer-register-submit">
+    <AppButton type="submit" :loading="loading" :disabled="!hydrated" data-testid="customer-register-submit">
       Зарегистрироваться
     </AppButton>
     <p v-if="mockMode" class="text-xs text-ink-3">
@@ -74,6 +74,11 @@ const email = ref('');
 const phone = ref('');
 const password = ref('');
 const loading = ref(false);
+/** До гидрации кнопка disabled — нативная отправка формы заблокирована. */
+const hydrated = ref(false);
+onMounted(() => {
+  hydrated.value = true;
+});
 const formError = ref<string | null>(null);
 const errors = reactive<{ name?: string; email?: string; phone?: string; password?: string }>({});
 

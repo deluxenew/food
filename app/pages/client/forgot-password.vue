@@ -12,6 +12,11 @@ const uiStore = useUiStore();
 
 const identifier = ref('');
 const loading = ref(false);
+/** До гидрации кнопка disabled — нативная отправка формы заблокирована. */
+const hydrated = ref(false);
+onMounted(() => {
+  hydrated.value = true;
+});
 const formError = ref<string | null>(null);
 const successMessage = ref<string | null>(null);
 /** Токен сброса — только mock-режим (для e2e/демо без реальной почты). */
@@ -59,7 +64,7 @@ async function onSubmit(): Promise<void> {
         data-testid="forgot-password-identifier"
       />
       <p v-if="formError" class="text-sm text-danger">{{ formError }}</p>
-      <AppButton type="submit" :loading="loading" data-testid="forgot-password-submit">
+      <AppButton type="submit" :loading="loading" :disabled="!hydrated" data-testid="forgot-password-submit">
         Отправить ссылку
       </AppButton>
     </form>

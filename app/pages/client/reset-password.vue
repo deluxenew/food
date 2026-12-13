@@ -19,6 +19,11 @@ const token = computed(() => {
 const password = ref('');
 const confirm = ref('');
 const loading = ref(false);
+/** До гидрации кнопка disabled — нативная отправка формы заблокирована. */
+const hydrated = ref(false);
+onMounted(() => {
+  hydrated.value = true;
+});
 const formError = ref<string | null>(null);
 const errors = reactive<{ password?: string; confirm?: string }>({});
 
@@ -71,7 +76,7 @@ async function onSubmit(): Promise<void> {
         :error="errors.confirm"
       />
       <p v-if="formError" class="text-sm text-danger">{{ formError }}</p>
-      <AppButton type="submit" :loading="loading" data-testid="reset-password-submit">
+      <AppButton type="submit" :loading="loading" :disabled="!hydrated" data-testid="reset-password-submit">
         Сохранить пароль
       </AppButton>
     </form>

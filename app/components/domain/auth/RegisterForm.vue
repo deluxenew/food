@@ -5,7 +5,7 @@
     <AppInput v-model="password" label="Пароль" type="password" :error="errors.password" />
     <AppInput v-model="tenantSlug" label="Slug тенанта (опционально)" placeholder="demo-shaurma" :error="errors.tenantSlug" />
     <p v-if="formError" class="text-sm text-danger">{{ formError }}</p>
-    <AppButton type="submit" :loading="loading">Зарегистрироваться</AppButton>
+    <AppButton type="submit" :loading="loading" :disabled="!hydrated">Зарегистрироваться</AppButton>
   </form>
 </template>
 
@@ -26,6 +26,11 @@ const email = ref('');
 const password = ref('');
 const tenantSlug = ref('');
 const loading = ref(false);
+/** До гидрации кнопка disabled — нативная отправка формы заблокирована. */
+const hydrated = ref(false);
+onMounted(() => {
+  hydrated.value = true;
+});
 const formError = ref<string | null>(null);
 const errors = reactive<{ name?: string; email?: string; password?: string; tenantSlug?: string }>({});
 

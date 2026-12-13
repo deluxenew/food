@@ -17,7 +17,7 @@
       :error="errors.password"
     />
     <p v-if="formError" class="text-sm text-danger">{{ formError }}</p>
-    <AppButton type="submit" :loading="loading" data-testid="login-submit">Войти</AppButton>
+    <AppButton type="submit" :loading="loading" :disabled="!hydrated" data-testid="login-submit">Войти</AppButton>
     <p v-if="mockMode" class="text-xs text-ink-3">
       Mock-режим: любой непустой пароль; email с префиксом <code>admin@</code> даёт роль платформенного админа.
     </p>
@@ -48,6 +48,11 @@ const router = useRouter();
 const email = ref('');
 const password = ref('');
 const loading = ref(false);
+/** До гидрации кнопка disabled — нативная отправка формы заблокирована. */
+const hydrated = ref(false);
+onMounted(() => {
+  hydrated.value = true;
+});
 const formError = ref<string | null>(null);
 const errors = reactive<{ email?: string; password?: string }>({});
 
