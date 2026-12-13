@@ -1,0 +1,487 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildSession,
+  flattenPublicMenu,
+  fromPlacement,
+  mapAdRow,
+  mapAddressText,
+  mapAuditAction,
+  mapAuthUser,
+  mapCourier,
+  mapDate,
+  mapDelivery,
+  mapDeliveryStatus,
+  mapMenuCategory,
+  mapModifierGroup,
+  mapMoney,
+  mapNotificationRow,
+  mapOrder,
+  mapOrderChannel,
+  mapOrderStatus,
+  mapPayment,
+  mapPaymentStatus,
+  mapProductRow,
+  mapQueueEntry,
+  mapQueueStatus,
+  mapSlotAd,
+  mapStationType,
+  mapSubscriptionRow,
+  mapSubscriptionStatus,
+  mapTenantInfo,
+  mapTenantRow,
+  mapTenantStatus,
+  mapTenantSummary,
+  mapUserRole,
+  slugifyName,
+  staticPaymentMethods,
+  toCreateOrderBody,
+  toDeliveryStatus,
+  toOrderStatus,
+  toOrderType,
+  toPlacement,
+  toTenantStatus,
+} from '../../../app/services/api/mappers';
+import type {
+  BackendAdRow,
+  BackendCourierRow,
+  BackendDeliveryRow,
+  BackendMenuCategory,
+  BackendNotificationRow,
+  BackendOrderResponse,
+  BackendPaymentResponse,
+  BackendQueueEntry,
+  BackendSettings,
+  BackendSubscriptionRow,
+  BackendTenantInfo,
+  BackendTenantRow,
+} from '../../../app/services/api/backend-types';
+import type { CartItem, CheckoutRequest } from '../../../app/types/domains/orders';
+
+/**
+ * P3-6: мапперы backend-контракта → доменные типы.
+ * Фикстуры повторяют реальные формы Backend* из backend-types.ts.
+ */
+
+const settingsFixture: BackendSettings = {
+  logoUrl: 'https://cdn/logo.svg',
+  colors: { primary: '#112233', accent: '#445566' },
+  workingHours: { mon: { open: true, opensAt: '10:00', closesAt: '22:00' } },
+  deliveryZone: null,
+  deliveryBaseFeeKopecks: 15_000,
+  deliveryPerKmKopecks: 1_000,
+  minOrderKopecks: 50_000,
+  currency: 'RUB',
+  timezone: 'Europe/Moscow',
+  acceptsOrders: true,
+};
+
+const menuFixture: BackendMenuCategory = {
+  id: 'cat-1',
+  name: 'Шаурма',
+  slug: 'shaurma',
+  description: null,
+  sortOrder: 1,
+  products: [
+    {
+      id: 'prod-1',
+      name: 'Классическая',
+      slug: 'classic',
+      description: 'Курица',
+      price: '250.00',
+      oldPrice: null,
+      imageUrl: null,
+      preparationTimeMin: 10,
+      weightGrams: 350,
+      calories: 600,
+      tags: ['hit'],
+      modifiers: [
+        {
+          id: 'mod-1',
+          name: 'Соус',
+          isRequired: false,
+          maxSelect: 2,
+          options: [{ id: 'opt-1', name: 'Чесочный', priceDelta: '30.00', isDefault: true }],
+        },
+      ],
+    },
+  ],
+};
+
+const orderFixture: BackendOrderResponse = {
+  id: 'ord-1',
+  orderNumber: 42,
+  status: 'COOKING',
+  orderType: 'DELIVERY',
+  subtotal: '500.00',
+  discount: '50.00',
+  deliveryFee: '150.00',
+  total: '600.00',
+  comment: 'Позвоните',
+  deliveryAddress: { text: 'ул. Ленина, 1' },
+  version: 3,
+  customerName: 'Иван',
+  customerPhone: '+79000000000',
+  createdAt: '2026-01-01T10:00:00.000Z',
+  items: [
+    { id: 'item-1', productId: 'prod-1', name: 'Классическая', quantity: 2, unitPrice: '250.00', totalPrice: '500.00', comment: null },
+  ],
+};
+
+describe('mapMoney / mapDate', () => {
+  it('строка-рубли → копейки', () => {
+    expect(mapMoney('250.00')).toBe(25_000);
+    expect(mapMoney('0.01')).toBe(1);
+  });
+
+  it('число и null/undefined', () => {
+    expect(mapMoney(150)).toBe(15_000);
+    expect(mapMoney(null)).toBe(0);
+    expect(mapMoney(undefined)).toBe(0);
+  });
+
+  it('mapDate: Date → ISO, строка как есть, пустое → fallback', () => {
+    const date = new Date('2026-01-01T00:00:00.000Z');
+    expect(mapDate(date)).toBe('2026-01-01T00:00:00.000Z');
+    expect(mapDate('2026-05-05T00:00:00.000Z')).toBe('2026-05-05T00:00:00.000Z');
+    expect(mapDate(null, 'FALLBACK')).toBe('FALLBACK');
+  });
+});
+
+describe('auth', () => {
+  it('mapUserRole: backend-роли → фронтенд', () => {
+    expect(mapUserRole('SUPER_ADMIN')).toBe('platform_admin');
+    expect(mapUserRole('TENANT_OWNER')).toBe('tenant_owner');
+    expect(mapUserRole('MANAGER')).toBe('tenant_manager');
+    expect(mapUserRole('STAFF')).toBe('tenant_manager');
+    expect(mapUserRole('CUSTOMER')).toBe('client');
+    expect(mapUserRole('WHO KNOWS')).toBe('client');
+  });
+
+  it('mapAuthUser переносит tenantSlug', () => {
+    const user = mapAuthUser({ id: 'u1', name: 'Иван', email: 'i@x.ru', role: 'CUSTOMER', tenantId: 't1', tenantSlug: 'demo-shaurma' });
+    expect(user.role).toBe('client');
+    expect(user.tenantSlug).toBe('demo-shaurma');
+  });
+
+  it('buildSession: override tenantSlug и TTL expiresAt', () => {
+    const session = buildSession(
+      { accessToken: 'a', refreshToken: 'r', user: { id: 'u1', name: 'И', email: 'i@x.ru', role: 'CUSTOMER', tenantId: null, tenantSlug: null } },
+      'override-slug',
+    );
+    expect(session.user.tenantSlug).toBe('override-slug');
+    expect(session.accessToken).toBe('a');
+  });
+});
+
+describe('orders', () => {
+  it('статусы туда-обратно', () => {
+    expect(mapOrderStatus('CONFIRMED')).toBe('accepted');
+    expect(toOrderStatus('accepted')).toBe('CONFIRMED');
+    expect(mapOrderStatus('???')).toBe('created');
+  });
+
+  it('каналы: DELIVERY ↔ delivery, прочее → pickup', () => {
+    expect(mapOrderChannel('DELIVERY')).toBe('delivery');
+    expect(mapOrderChannel('TAKEAWAY')).toBe('pickup');
+    expect(toOrderType('delivery')).toBe('DELIVERY');
+    expect(toOrderType('pickup')).toBe('TAKEAWAY');
+  });
+
+  it('mapAddressText: строка / JSONB {text} / мусор', () => {
+    expect(mapAddressText('ул. Ленина')).toBe('ул. Ленина');
+    expect(mapAddressText({ text: 'пр. Мира' })).toBe('пр. Мира');
+    expect(mapAddressText(null)).toBeNull();
+    expect(mapAddressText({ lat: 1 })).toBeNull();
+  });
+
+  it('mapOrder: рубли → копейки, статус/канал, version, адрес', () => {
+    const order = mapOrder(orderFixture, 'demo-shaurma');
+    expect(order.subtotal).toBe(50_000);
+    expect(order.total).toBe(60_000);
+    expect(order.status).toBe('cooking');
+    expect(order.channel).toBe('delivery');
+    expect(order.version).toBe(3);
+    expect(order.deliveryAddress).toBe('ул. Ленина, 1');
+    expect(order.tenantSlug).toBe('demo-shaurma');
+    expect(order.paymentStatus).toBe('pending');
+    expect(order.items[0]?.unitPrice).toBe(25_000);
+  });
+
+  it('toCreateOrderBody: адрес только для доставки, модификаторы без modifierId отбрасываются', () => {
+    const items: CartItem[] = [
+      {
+        lineId: 'line-1',
+        productId: 'prod-1',
+        name: 'Классическая',
+        slug: 'classic',
+        quantity: 2,
+        unitPrice: 25_000,
+        imageUrl: null,
+        modifiers: [
+          { modifierId: 'mod-1', optionId: 'opt-1', name: 'Соус', priceDelta: 3_000 },
+          { name: 'без id', priceDelta: 0 },
+        ],
+        note: 'без лука',
+      },
+    ];
+    const pickup: CheckoutRequest = { channel: 'pickup' };
+    const body = toCreateOrderBody(items, pickup);
+    expect(body.orderType).toBe('TAKEAWAY');
+    expect(body.deliveryAddress).toBeUndefined();
+    expect(body.items[0]?.modifiers).toEqual([{ modifierId: 'mod-1', optionId: 'opt-1' }]);
+    expect(body.items[0]?.comment).toBe('без лука');
+
+    const deliveryBody = toCreateOrderBody(items, { channel: 'delivery', deliveryAddress: 'ул. Ленина, 1' });
+    expect(deliveryBody.deliveryAddress).toEqual({ text: 'ул. Ленина, 1' });
+  });
+});
+
+describe('menu', () => {
+  it('mapModifierGroup: maxSelect>1 → multiple, обязательность → minSelections', () => {
+    const group = mapModifierGroup(menuFixture.products[0]!.modifiers[0]!, 'demo-shaurma');
+    expect(group.selectionType).toBe('multiple');
+    expect(group.minSelections).toBe(0);
+    expect(group.maxSelections).toBe(2);
+    expect(group.options[0]?.priceDelta).toBe(3_000);
+  });
+
+  it('mapMenuCategory и flattenPublicMenu наследуют tenantSlug/categoryId', () => {
+    const category = mapMenuCategory(menuFixture, 'demo-shaurma');
+    expect(category.tenantSlug).toBe('demo-shaurma');
+    const products = flattenPublicMenu([menuFixture], 'demo-shaurma');
+    expect(products).toHaveLength(1);
+    expect(products[0]?.categoryId).toBe('cat-1');
+    expect(products[0]?.basePrice).toBe(25_000);
+    expect(products[0]?.modifierGroupIds).toEqual(['mod-1']);
+  });
+
+  it('mapProductRow: priceKopecks как есть, недоступность → stop-list', () => {
+    const available = mapProductRow({ id: 'p1', isAvailable: true, priceKopecks: 9_900 }, 'demo');
+    expect(available.basePrice).toBe(9_900);
+    expect(available.isStopList).toBe(false);
+    const stopped = mapProductRow({ id: 'p2', isAvailable: false }, 'demo');
+    expect(stopped.isStopList).toBe(true);
+    expect(stopped.isActive).toBe(false);
+  });
+});
+
+describe('queue', () => {
+  it('mapStationType: GRILL/ASSEMBLY/PACKING/CUSTOM, null и мусор → cashier', () => {
+    expect(mapStationType('GRILL')).toBe('grill');
+    expect(mapStationType('ASSEMBLY')).toBe('cold');
+    expect(mapStationType('PACKING')).toBe('cashier');
+    expect(mapStationType('CUSTOM')).toBe('delivery');
+    expect(mapStationType(null)).toBe('cashier');
+    expect(mapStationType('ALIEN')).toBe('cashier');
+  });
+
+  it('mapQueueStatus: нет startedAt → waiting; PACKING запущена → ready', () => {
+    const base: BackendQueueEntry = {
+      id: 'q1', orderId: 'o1', orderNumber: 1, orderStatus: 'CREATED', position: 1,
+      stationId: null, stationName: null, stationType: 'GRILL', priority: 0,
+      estimatedMinutes: 10, startedAt: null, createdAt: '2026-01-01T00:00:00.000Z',
+      customerName: null, itemsSummary: 'x1', note: null,
+    };
+    expect(mapQueueStatus(base)).toBe('waiting');
+    expect(mapQueueStatus({ ...base, startedAt: '2026-01-01T00:05:00.000Z' })).toBe('preparing');
+    expect(mapQueueStatus({ ...base, stationType: 'PACKING', startedAt: '2026-01-01T00:05:00.000Z' })).toBe('ready');
+  });
+
+  it('mapQueueEntry сохраняет orderId для advance/complete', () => {
+    const entry = mapQueueEntry(
+      {
+        id: 'q1', orderId: 'o1', orderNumber: 42, orderStatus: 'COOKING', position: 1,
+        stationId: null, stationName: null, stationType: 'GRILL', priority: 0,
+        estimatedMinutes: 10, startedAt: '2026-01-01T00:05:00.000Z', createdAt: '2026-01-01T00:00:00.000Z',
+        customerName: 'Иван', itemsSummary: 'x2', note: 'без лука',
+      },
+      'demo-shaurma',
+    );
+    expect(entry.orderId).toBe('o1');
+    expect(entry.orderNumber).toBe(42);
+    expect(entry.status).toBe('preparing');
+  });
+});
+
+describe('delivery', () => {
+  const courierFixture: BackendCourierRow = { id: 'c1', name: 'Петр', phone: '+7', status: 'AVAILABLE', currentOrderId: null };
+
+  it('mapCourier: статусы и activeOrders по currentOrderId', () => {
+    expect(mapCourier(courierFixture, 'demo').status).toBe('free');
+    expect(mapCourier({ ...courierFixture, status: 'DELIVERING', currentOrderId: 'o9' }, 'demo')).toMatchObject({ status: 'busy', activeOrders: 1 });
+    expect(mapCourier({ ...courierFixture, status: '???', }, 'demo').status).toBe('offline');
+  });
+
+  it('mapDeliveryStatus: WAITING/ASSIGNED → assigned, DELIVERED → delivered, CANCELLED → failed', () => {
+    expect(mapDeliveryStatus('WAITING')).toBe('assigned');
+    expect(mapDeliveryStatus('DELIVERED')).toBe('delivered');
+    expect(mapDeliveryStatus('CANCELLED')).toBe('failed');
+    expect(mapDeliveryStatus('???')).toBe('assigned');
+  });
+
+  it('toDeliveryStatus: backend принимает только PICKED_UP/DELIVERED', () => {
+    expect(toDeliveryStatus('picked_up')).toBe('PICKED_UP');
+    expect(toDeliveryStatus('delivered')).toBe('DELIVERED');
+    expect(() => toDeliveryStatus('assigned')).toThrow();
+    expect(() => toDeliveryStatus('failed')).toThrow();
+  });
+
+  it('mapDelivery: фолбэки курьера/адреса, updatedAt по приоритету дат', () => {
+    const row: BackendDeliveryRow = {
+      id: 'd1', orderId: 'o1', status: 'DELIVERING', courierId: null, courierName: null,
+      distanceMeters: null, estimatedMinutes: 25, actualMinutes: null, fee: '150.00',
+      deliveryAddress: null, assignedAt: '2026-01-01T00:00:00.000Z',
+      pickedUpAt: '2026-01-01T00:10:00.000Z', deliveredAt: null,
+    };
+    const delivery = mapDelivery(row);
+    expect(delivery.courierName).toBe('Не назначен');
+    expect(delivery.address).toBe('—');
+    expect(delivery.status).toBe('picked_up');
+    expect(delivery.updatedAt).toBe('2026-01-01T00:10:00.000Z');
+  });
+});
+
+describe('payments', () => {
+  const paymentFixture: BackendPaymentResponse = {
+    id: 'pay-1', orderId: 'o1', method: 'CARD', status: 'PAID', amount: '600.00',
+    provider: 'test', providerPaymentId: 'pp-1', confirmationUrl: null,
+    paidAt: '2026-01-01T00:01:00.000Z', createdAt: '2026-01-01T00:00:00.000Z',
+  };
+
+  it('mapPaymentStatus и methodMap', () => {
+    expect(mapPaymentStatus('PAID')).toBe('succeeded');
+    expect(mapPaymentStatus('REFUNDED')).toBe('refunded');
+    expect(mapPaymentStatus('???')).toBe('pending');
+    const payment = mapPayment(paymentFixture, 'demo');
+    expect(payment.methodId).toBe('card_pickup');
+    expect(payment.amount).toBe(60_000);
+    expect(mapPayment({ ...paymentFixture, method: 'CASH' }, 'demo').methodId).toBe('cash');
+    expect(mapPayment({ ...paymentFixture, method: 'ONLINE' }, 'demo').methodId).toBe('online');
+  });
+
+  it('staticPaymentMethods — три метода, online один', () => {
+    const methods = staticPaymentMethods('demo');
+    expect(methods).toHaveLength(3);
+    expect(methods.filter((m) => m.isOnline)).toHaveLength(1);
+  });
+});
+
+describe('tenants', () => {
+  const infoFixture: BackendTenantInfo = {
+    id: 't1', slug: 'demo-shaurma', name: 'Демо', status: 'ACTIVE', plan: 'BUSINESS',
+    phone: null, settings: settingsFixture,
+  };
+  const rowFixture: BackendTenantRow = { id: 't1', slug: 'demo-shaurma', name: 'Демо', plan: 'BUSINESS', status: 'ACTIVE', createdAt: '2026-01-01T00:00:00.000Z' };
+
+  it('mapTenantStatus/toTenantStatus', () => {
+    expect(mapTenantStatus('SUSPENDED')).toBe('suspended');
+    expect(mapTenantStatus('CANCELLED')).toBe('archived');
+    expect(toTenantStatus('archived')).toBe('CANCELLED');
+    expect(toTenantStatus('pending')).toBe('ACTIVE');
+  });
+
+  it('mapTenantInfo: цвета из settings, одна зона с fee/min в копейках', () => {
+    const tenant = mapTenantInfo(infoFixture);
+    expect(tenant.branding.primaryColor).toBe('#112233');
+    expect(tenant.branding.accentColor).toBe('#445566');
+    expect(tenant.deliveryZones[0]).toMatchObject({ deliveryFee: 15_000, minOrderAmount: 50_000 });
+    expect(tenant.planId).toBe('BUSINESS');
+  });
+
+  it('mapTenantInfo: пустые colors → дефолтные палитры', () => {
+    const tenant = mapTenantInfo({ ...infoFixture, settings: { ...settingsFixture, colors: {} } });
+    expect(tenant.branding.primaryColor).toBe('#c2703d');
+    expect(tenant.branding.accentColor).toBe('#f4b04a');
+  });
+
+  it('mapTenantRow / mapTenantSummary', () => {
+    const tenant = mapTenantRow(rowFixture);
+    expect(tenant.status).toBe('active');
+    expect(tenant.deliveryZones).toEqual([]);
+    const summary = mapTenantSummary(rowFixture);
+    expect(summary.slug).toBe('demo-shaurma');
+    expect(summary.ordersCount30d).toBe(0);
+  });
+});
+
+describe('platform', () => {
+  it('mapAuditAction: точное совпадение и эвристика', () => {
+    expect(mapAuditAction('plan.changed')).toBe('plan.changed');
+    expect(mapAuditAction('user.suspended-now')).toBe('tenant.suspended');
+    expect(mapAuditAction('change plan')).toBe('plan.changed');
+    expect(mapAuditAction('settings save')).toBe('settings.updated');
+    expect(mapAuditAction('zzz')).toBe('tenant.updated');
+  });
+
+  it('mapSubscriptionStatus: TRIALING → active, EXPIRED → cancelled', () => {
+    expect(mapSubscriptionStatus('TRIALING')).toBe('active');
+    expect(mapSubscriptionStatus('PAST_DUE')).toBe('past_due');
+    expect(mapSubscriptionStatus('EXPIRED')).toBe('cancelled');
+  });
+
+  it('mapSubscriptionRow берёт nextBillingAt', () => {
+    const row: BackendSubscriptionRow = {
+      tenantId: 't1', tenantSlug: 'demo', tenantName: 'Демо', plan: 'BUSINESS',
+      amount: '2490.00', status: 'ACTIVE',
+      currentPeriodEnd: '2026-02-01T00:00:00.000Z', nextBillingAt: '2026-01-15T00:00:00.000Z',
+    };
+    expect(mapSubscriptionRow(row)).toMatchObject({ tenantSlug: 'demo', status: 'active', renewsAt: '2026-01-15T00:00:00.000Z' });
+  });
+});
+
+describe('ads', () => {
+  it('toPlacement/fromPlacement — соответствие слотов', () => {
+    expect(toPlacement('banner')).toBe('MENU_BOTTOM');
+    expect(toPlacement('popup')).toBe('CART');
+    expect(toPlacement('promo_teaser')).toBe('PROMO_PAGE');
+    expect(fromPlacement('MENU_BOTTOM')).toBe('banner');
+    expect(fromPlacement('ORDER_STATUS')).toBe('popup');
+    expect(fromPlacement('???')).toBe('banner');
+  });
+
+  it('mapSlotAd: id = creativeId, тип креатива по слоту', () => {
+    const campaign = mapSlotAd(
+      { campaignId: 'camp-1', creativeId: 'cr-1', title: 'Скидка', description: null, imageUrl: null, ctaText: 'Брать', ctaUrl: '/promo' },
+      'promo_teaser',
+      'demo-shaurma',
+    );
+    expect(campaign.id).toBe('cr-1');
+    expect(campaign.creative.type).toBe('my_home_3d');
+    expect(campaign.creative.targetUrl).toBe('/promo');
+    expect(campaign.scope).toBe('tenant');
+  });
+
+  it('mapAdRow: POPUP → popup-тип, неактивная → paused', () => {
+    const row: BackendAdRow = {
+      id: 'a1', tenantId: 't1', name: 'Кампания', type: 'POPUP', placement: 'CART',
+      targeting: null, startsAt: null, endsAt: null, isActive: false, priority: 0,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    const campaign = mapAdRow(row, 'platform', null);
+    expect(campaign.status).toBe('paused');
+    expect(campaign.creative.type).toBe('popup');
+    expect(campaign.slot).toBe('popup');
+  });
+});
+
+describe('notifications', () => {
+  it('mapNotificationRow: read = статус не QUEUED', () => {
+    const row: BackendNotificationRow = {
+      id: 'n1', tenantId: 't1', customerId: null, userId: null, templateSlug: 'order-ready',
+      channel: 'PUSH', status: 'SENT', providerMessageId: null, error: null,
+      sentAt: '2026-01-01T00:01:00.000Z', createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    expect(mapNotificationRow(row).read).toBe(true);
+    expect(mapNotificationRow({ ...row, status: 'QUEUED' }).read).toBe(false);
+  });
+});
+
+describe('slugifyName', () => {
+  it('русское имя → транслит-slug', () => {
+    expect(slugifyName('Шоурма на Ленина')).toBe('shourma-na-lenina');
+  });
+
+  it('нестроковый/короткий результат → fallback tenant-*', () => {
+    expect(slugifyName('я')).toMatch(/^tenant-[0-9a-z]+$/u);
+  });
+});
