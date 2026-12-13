@@ -8,7 +8,7 @@
  * Иначе позиции одного тенанта утекают в заказ другого.
  */
 
-import { emptyCartState, reconcileLineIds, useCartStore } from '../stores/cart';
+import { emptyCartState, useCartStore } from '../stores/cart';
 import { useTenantStore } from '../stores/tenant';
 import {
   migrateLegacyCart,
@@ -42,7 +42,6 @@ export default defineNuxtPlugin(() => {
         state = null;
       }
       cart.$patch(state ?? emptyCartState());
-      if (state) reconcileLineIds(state.items);
     } finally {
       isSwitching = false;
     }
@@ -66,7 +65,6 @@ export default defineNuxtPlugin(() => {
           next = null;
         }
         cart.$patch(next ?? emptyCartState());
-        if (next) reconcileLineIds(next.items);
       } finally {
         isSwitching = false;
       }

@@ -22,6 +22,17 @@ describe('cart store', () => {
     expect(cart.total).toBe(30000);
   });
 
+  it('P3-7b: lineId — уникальные UUID после гидратации старыми данными', () => {
+    const cart = useCartStore();
+    // Старые persisted-данные могли содержать lineId вида "line-1".
+    cart.$patch({ items: [{ lineId: 'line-1', productId: 'p1', name: 'Старая', slug: 'p1', quantity: 1, unitPrice: 1000, imageUrl: null, modifiers: [], note: null }], channel: 'pickup', promoCode: null, promoRate: 0, deliveryFee: 0 });
+    cart.addItem({ productId: 'p2', name: 'Новая', basePrice: 2000 });
+
+    const ids = cart.items.map((item) => item.lineId);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids[1]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu);
+  });
+
   it('учитывает модификаторы в цене позиции', () => {
     const cart = useCartStore();
     cart.addItem({ productId: 'p1', name: 'Шаурма', basePrice: 25000, modifiers: [CHEESE, SAUCE] }, 2);

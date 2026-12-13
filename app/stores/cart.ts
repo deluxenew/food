@@ -5,6 +5,7 @@
  */
 
 import { defineStore } from 'pinia';
+import { safeUUID } from '../utils/uuid';
 import type {
   CartItem,
   CartModifier,
@@ -27,25 +28,6 @@ export interface AddToCartInput {
 export const PROMO_RATES: Record<string, number> = {
   SHAWARMA10: 10,
 };
-
-let lineCounter = 0;
-
-function nextLineId(): string {
-  lineCounter += 1;
-  return `line-${lineCounter}`;
-}
-
-/**
- * Синхронизирует счётчик lineId после гидратации корзины из хранилища,
- * чтобы новые позиции не получали id, уже занятый восстановленными.
- */
-export function reconcileLineIds(items: CartItem[]): void {
-  const max = items.reduce((acc, item) => {
-    const parsed = Number.parseInt(item.lineId.replace(/^line-/, ''), 10);
-    return Number.isFinite(parsed) && parsed > acc ? parsed : acc;
-  }, 0);
-  lineCounter = Math.max(lineCounter, max);
-}
 
 function unitPriceOf(basePrice: MoneyCents, modifiers: CartModifier[]): MoneyCents {
   return basePrice + modifiers.reduce((acc, modifier) => acc + modifier.priceDelta, 0);
@@ -110,7 +92,8 @@ export const useCartStore = defineStore('cart', {
         return;
       }
       this.items.push({
-        lineId: nextLineId(),
+        // P3-7b: lineId — UUID, коллизии после гидратации из хранилища невозможны.
+        lineId: safeUUID(),
         productId: input.productId,
         name: input.name,
         slug: input.slug ?? input.productId,
