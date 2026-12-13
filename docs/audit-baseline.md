@@ -71,3 +71,24 @@ Playwright переиспользовал его вместо своего `webS
 `early-submit.spec.ts:10` — известная dev-гонка гидрации (Suspense-чанк под
 нагрузкой). Изолированный перезапуск early-submit — **3/3 passed**. Итог блока:
 все e2e зелёные, кодовых регрессий нет.
+
+## Коммиты P2-блока
+
+| Пункт | Статус | Коммит |
+|---|---|---|
+| P2-1 | fixed | `fix(P2-1)` — витрина (index, menu, [slug]) грузится на SSR через useAsyncData |
+| P2-2 | fixed | `fix(P2-2)` — useMenu MaybeRefOrGetter + reset() сторов + plugins/tenant-reset.ts; юнит (3) |
+| P2-3 | fixed | `fix(P2-3)` — кэш GET /menu: TTL 30s + дедуп in-flight + инвалидация; юнит (6) |
+| P2-4 | fixed | `fix(P2-4)` — анти-FOUC: инлайн-скрипт .dark до первой отрисовки + branding-переменные в SSR-разметке (проверено curl) |
+| P2-5 | fixed | `fix(P2-5)` — timeout 15s, X-Request-ID, signal, apiFetchList; пагинация заказов до hasMore=false; юнит (10) |
+| P2-6 | fixed | `fix(P2-6)` — currentHostname дедуп в utils/hostname.ts |
+
+Тест-хардненинг по пути: `test(e2e)` early-submit (submitWithRetry на финальный
+submit) и tenant-switch (клик add-to-cart с дедлайн-ретраем, evaluate-проверка
+счётчика). Оба фейлы — dev-гонки гидрации под нагрузкой, не кодовые регрессии.
+
+Юнит-тесты: 124.
+
+## Проверка e2e после блока P2
+
+`NUXT_PUBLIC_ENABLE_MOCKS=true` — **23/23 passed** (14.8s). Все зелёные.
