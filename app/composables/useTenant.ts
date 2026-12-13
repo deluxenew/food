@@ -3,16 +3,8 @@
 import { useAuthStore } from '../stores/auth';
 import { useTenantStore } from '../stores/tenant';
 import { resolveTenantSlug, type TenantArea } from '../utils/tenant';
+import { currentHostname } from '../utils/hostname';
 import type { Tenant } from '../types/domains/tenant';
-
-function currentHostname(): string {
-  if (import.meta.server) {
-    const headers = useRequestHeaders(['host', 'x-forwarded-host']);
-    const host = (headers['host'] ?? headers['x-forwarded-host'] ?? 'localhost') as string;
-    return host.split(',')[0]?.trim() ?? 'localhost';
-  }
-  return window.location.hostname;
-}
 
 export function useTenant() {
   const store = useTenantStore();

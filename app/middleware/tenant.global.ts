@@ -7,15 +7,7 @@
 import { useAuthStore } from '../stores/auth';
 import { useTenantStore } from '../stores/tenant';
 import { resolveTenantSlug, type TenantArea } from '../utils/tenant';
-
-function currentHostname(): string {
-  if (import.meta.server) {
-    const headers = useRequestHeaders(['host', 'x-forwarded-host']);
-    const host = headers['host'] ?? headers['x-forwarded-host'] ?? 'localhost';
-    return String(host).split(',')[0]?.trim() || 'localhost';
-  }
-  return window.location.hostname;
-}
+import { currentHostname } from '../utils/hostname';
 
 export default defineNuxtRouteMiddleware(async (to) => {
   // Платформенная зона и сама страница ошибки тенанта не требуют тенанта.
