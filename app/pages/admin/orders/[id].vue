@@ -60,7 +60,8 @@ async function onCancel(): Promise<void> {
   <div class="mx-auto max-w-2xl">
     <NuxtLink to="/admin/orders" class="text-sm text-brand">← Все заказы</NuxtLink>
 
-    <AppSkeleton v-if="!order && !loading" :lines="4" class="mt-4" />
+    <!-- Скелетон во время загрузки; после неудачи страница уже бросает 404. -->
+    <AppSkeleton v-if="loading" :lines="4" class="mt-4" />
 
     <article v-else-if="order" class="card mt-3 flex flex-col gap-4 p-4" data-testid="admin-order-detail">
       <header class="flex items-center justify-between gap-2">
