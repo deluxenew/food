@@ -72,7 +72,9 @@ export default defineNuxtConfig({
       ],
     },
     generateSW: {
-      navigateFallback: '/',
+      // navigateFallback убран осознанно: приложение SSR — сервер сам отдаёт
+      // HTML на любую навигацию, а fallback '/' подменял им и /admin, и /platform.
+      // Офлайн доступными остаются только закэшированные статические ресурсы.
       runtimeCaching: [
         {
           urlPattern: /\/_nuxt\/.*\.(?:js|css|svg|woff2)$/,
@@ -90,15 +92,11 @@ export default defineNuxtConfig({
             expiration: { maxAgeSeconds: 30 * 24 * 60 * 60 },
           },
         },
-        {
-          // Кэширование статичных данных меню (требование PWA-ready).
-          urlPattern: /\/api\/(?:.*\/)?menu\/.*/,
-          handler: 'StaleWhileRevalidate',
-          options: {
-            cacheName: 'menu-api',
-            expiration: { maxAgeSeconds: 24 * 60 * 60 },
-          },
-        },
+        // Кэширование menu-API убрано: тенант передаётся заголовком
+        // X-Tenant-Slug, URL одинаковый → кэш по URL отдаёт бы меню чужого
+        // тенанта. Real API живёт на другом origin и этим паттерном не матчился
+        // бы вовсе. Безопасный вариант — injectManifest + кастомный SW
+        // (cacheKeyWillBeUsed с tenant в ключе); отложен до отдельной задачи.
       ],
     },
     devOptions: {
