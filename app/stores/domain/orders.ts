@@ -2,6 +2,7 @@
 
 import { defineStore } from 'pinia';
 import { ordersApi } from '../../services/api/endpoints/orders';
+import { upsertMyOrder } from '../../services/orders/my-orders-registry';
 import type { CartItem, CheckoutRequest, Order, OrderStatus } from '../../types/domains/orders';
 
 interface OrdersState {
@@ -54,6 +55,9 @@ export const useOrdersStore = defineStore('orders', {
       try {
         const order = await ordersApi.create(tenantSlug, items, checkout);
         this.current = order;
+        // Мини-реестр «Мои заказы»: клиентский список в real-режиме недоступен
+        // (GET /orders — staff-only), поэтому запись хранится локально.
+        upsertMyOrder(tenantSlug, order);
         return order;
       } catch (error) {
         this.error = error instanceof Error ? error.message : 'ORDER_CREATE_FAILED';

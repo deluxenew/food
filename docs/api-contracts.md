@@ -37,3 +37,15 @@
 3. Menu CRUD + stop-list.
 4. Orders + kitchen queue + delivery assignments.
 5. Ads tracking (impression/click) — сейчас считаются в mock-репозитории.
+
+## TODO — требования к backend
+
+1. **GET /tenants/:slug/orders/my** — список заказов клиента (свои заказы
+   авторизованного клиента и/или по гостевому токену). Сейчас GET /orders —
+   staff-only, поэтому «Мои заказы» в real-режиме рендерятся из локального
+   реестра sp_my_orders:<tenantSlug> (см. pp/services/orders/my-orders-registry.ts),
+   статус подтягивается через GET /orders/:id. После появления эндпоинта —
+   заменить реестр на серверный список.
+2. **Idempotency-Key** на POST /orders — защита от двойного списания при
+   ретраях (сейчас frontend генерирует ключ, backend должен уважать его).
+3. **refresh-token rotation + httpOnly cookie** (BFF) — см. docs/security.md.
