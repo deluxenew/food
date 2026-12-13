@@ -8,6 +8,7 @@ import type {
 } from '../../../types/domains/orders';
 import { orders } from '../data/orders';
 import { MockNotFoundError, simulateLatency } from '../mockMode';
+import { PROMO_RATES } from '../../../stores/cart';
 
 function nextNumber(tenantSlug: string): number {
   const tenantOrders = orders.filter((order) => order.tenantSlug === tenantSlug);
@@ -36,7 +37,9 @@ export const orderRepository = {
   async create(tenantSlug: string, items: CartItem[], checkout: CheckoutRequest): Promise<Order> {
     await simulateLatency(150);
     const subtotal = items.reduce((acc, item) => acc + item.unitPrice * item.quantity, 0);
-    const promoRate = checkout.promoCode?.toUpperCase() === 'SHAWARMA10' ? 10 : 0;
+    // P3-7: ставки промокодов — единый источник PROMO_RATES (как в cart-store).
+    const promoCode = checkout.promoCode?.toUpperCase() ?? '';
+    const promoRate = PROMO_RATES[promoCode] ?? 0;
     const discount = Math.round((subtotal * promoRate) / 100);
     const deliveryFee = checkout.channel === 'delivery' ? 15_000 : 0;
     const order: Order = {
