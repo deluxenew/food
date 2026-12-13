@@ -12,7 +12,7 @@ import { menuRepository } from '../../mock/repositories/menuRepository';
 import type { Category, ModifierGroup, Product, ProductFilters, ProductWithModifiers } from '../../../types/domains/menu';
 
 function notFound(slug: string): Error {
-  return new Error(`Товат "${slug}" не найден`);
+  return new Error(`Товар "${slug}" не найден`);
 }
 
 function applyFilters(products: ProductWithModifiers[], filters?: Partial<ProductFilters>): Product[] {
@@ -68,13 +68,17 @@ export const menuApi = {
     return [...groups.values()];
   },
 
-  async toggleStopList(productId: string, isStopList: boolean): Promise<Product> {
+  /**
+   * @param tenantSlug — обязателен: без него заголовок X-Tenant-Slug не уходит
+   * и backend не понимает, о каком тенанте стоп-лист.
+   */
+  async toggleStopList(productId: string, isStopList: boolean, tenantSlug: string): Promise<Product> {
     if (isMockMode()) return menuRepository.toggleStopList(productId, isStopList);
     // Стоп-лист фронтенда = инверсия доступности backend.
     const row = await apiFetch<Record<string, unknown>>(
       `/admin/menu/products/${encodeURIComponent(productId)}/availability`,
-      { method: 'PUT', body: { isAvailable: !isStopList } },
+      { tenantSlug, method: 'PUT', body: { isAvailable: !isStopList } },
     );
-    return mapProductRow(row, '');
+    return mapProductRow(row, tenantSlug);
   },
 };

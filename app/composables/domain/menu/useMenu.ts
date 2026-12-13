@@ -20,8 +20,9 @@ export function useMenu(tenantSlug: string) {
   }
 
   async function toggleStopList(product: Product): Promise<void> {
-    await menuApi.toggleStopList(product.id, !product.isStopList);
-    await store.loadProducts(tenantSlug);
+    const updated = await menuApi.toggleStopList(product.id, !product.isStopList, tenantSlug);
+    // Точечное обновление позиции — полный reload не нужен.
+    store.replaceProduct(updated);
   }
 
   return {

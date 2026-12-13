@@ -29,7 +29,8 @@ const loading = ref(false);
 async function onToggle(): Promise<void> {
   loading.value = true;
   try {
-    const updated = await menuApi.toggleStopList(props.product.id, !props.product.isStopList);
+    // Тенант берём из самой позиции — у Product есть tenantSlug.
+    const updated = await menuApi.toggleStopList(props.product.id, !props.product.isStopList, props.product.tenantSlug);
     uiStore.addToast(updated.isStopList ? 'Товар скрыт с витрины' : 'Товар снова в меню', 'info');
     emit('toggled', updated);
   } finally {

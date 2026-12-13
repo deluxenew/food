@@ -72,5 +72,11 @@ export const useMenuStore = defineStore('menu', {
     resetFilters(): void {
       this.filters = defaultFilters();
     },
+
+    /** Точечная замена позиции после мутации (без полного reload). */
+    replaceProduct(product: Product): void {
+      const index = this.products.findIndex((entry) => entry.id === product.id);
+      if (index >= 0) this.products[index] = product;
+    },
   },
 });
