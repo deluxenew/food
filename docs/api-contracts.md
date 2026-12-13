@@ -1,52 +1,150 @@
-# API-контракты (подготовка к backend)
+# API-контракты (фактические — сверены с кодом, декабрь 2026)
 
-Все контракты описаны в `app/types/domains/*` и повторяются в
-`app/services/api/endpoints/*`. Реальный backend должен реализовать те же
-пути и схемы, что сейчас отдают mock-репозитории.
+Документ описывает **реальные запросы** frontend к backend (real-ветка
+`app/services/api/endpoints/*`), а не wishlist. Схемы ответов — типы
+`Backend*` из `app/services/api/backend-types.ts` (мэппинг в домен —
+`app/services/api/mappers.ts`). Mock-режим отдаёт те же доменные типы из
+репозиториев `app/services/mock/repositories/*`.
 
-## Конвенции
+## Конвенции (`app/services/api/http.ts`)
 
-- Деньги — **целые копейки** (`MoneyCents`), никогда float.
-- ID — строки; даты — ISO 8601 (`ISODateTime`).
-- Ошибки нормализуются в `ApiError` (`app/types/api.ts`):
-  `{ code, message, statusCode, details? }`.
-- Заголовки: `X-Tenant-Slug` (tenant-контекст), `Authorization: Bearer <token>`.
-- Пагинация: `Paginated<T>` (`{ items, total, page, pageSize }`).
+- База: `NUXT_PUBLIC_API_BASE_URL` (например `http://localhost:4000/api/v1`).
+- Конверт успеха: `{ data: T }`; списки — `{ data: T[], meta }`
+  (`apiFetchList` возвращает `{ items, meta }`; `meta.hasMore` — курсор пагинации).
+- Конверт ошибки: `{ error: { code, message, details, requestId } }` →
+  нормализуется в `ApiError` (`toApiError`).
+- Заголовки на каждый запрос: `X-Request-ID` (уникальный UUID, трассировка),
+  `Accept: application/json`, `Authorization: Bearer <accessToken>` (если есть
+  сессия), `X-Tenant-Slug` (валидный slug из опции запроса или cookie).
+- Таймаут по умолчанию — 15 с; поддерживается отмена через `signal`.
+- 401 (только client): один refresh через `refreshAccessToken` с refresh-локом,
+  повтор; refresh не удался — нормализованная ошибка. На SSR 401 не ретраится.
+- Деньги — **целые копейки** (`MoneyCents`), на wire часто строки (`mapMoney`).
+- Даты — ISO 8601.
+- Идемпотентность: `Idempotency-Key` (POST /orders, POST /payments).
 
 ## Эндпоинты
 
-| Домен | Методы |
+### Auth (`endpoints/auth.ts`)
+
+| Метод и путь | Тело / query | Ответ |
+|---|---|---|
+| `POST /auth/login` | `{ email \| phone, password }` (ровно одно поле) | `BackendTokenPayload` |
+| `POST /auth/register` | `{ email, password, name, tenant: { slug, name } }` | `BackendTokenPayload` |
+| `POST /auth/customer-register?tenant=<slug>` | `{ name, email, phone, password }` | `BackendTokenPayload` |
+| `POST /auth/password-request` | `{ identifier }` (email или телефон) | `PasswordResetRequestResult` |
+| `POST /auth/password-reset` | `{ token, password }` | `{ message }` |
+| `POST /auth/logout` | `{ refreshToken }` (≥32 символа, иначе no-op) | 204 |
+| `GET /auth/me` | — | `{ user: BackendAuthUser, plan }` |
+
+### Тенант (`endpoints/tenants.ts`, `endpoints/platform.ts`)
+
+| Метод и путь | Назначение |
 |---|---|
-| auth | `POST /auth/login`, `POST /auth/register`, `POST /auth/logout`, `POST /auth/refresh` (placeholder) |
-| tenants | `GET /tenants/:slug`, `GET /tenants`, `GET /platform/tenants`, `PATCH /platform/tenants/:id/status` |
-| menu | `GET /tenants/:slug/menu/categories`, `GET /tenants/:slug/menu/products`, `GET /tenants/:slug/menu/products/:slug`, `GET /tenants/:slug/menu/modifiers`, `PATCH /menu/products/:id/stop-list` |
-| orders | `GET/POST /tenants/:slug/orders`, `GET /tenants/:slug/orders/:id`, `PATCH /tenants/:slug/orders/:id/status` |
-| queue | `GET /tenants/:slug/queue`, `PATCH /tenants/:slug/queue/:id/status` |
-| delivery | `GET /tenants/:slug/delivery/couriers`, `GET /tenants/:slug/delivery/assignments`, `POST /tenants/:slug/delivery/assignments`, `PATCH /tenants/:slug/delivery/assignments/:id` |
-| payments | `GET /tenants/:slug/payments/methods`, `GET /tenants/:slug/payments`, `POST /tenants/:slug/payments/intent` (placeholder) |
-| ads | `GET /ads/campaigns?scope&tenantSlug&slot&status`, `POST /ads/:id/impression`, `POST /ads/:id/click` |
-| notifications | `GET /tenants/:slug/notifications`, `POST /tenants/:slug/notifications/:id/read` |
-| analytics | `GET /tenants/:slug/analytics/dashboard`, `.../revenue`, `.../top-products`, `GET /analytics/ad-funnel`, `GET /platform/analytics/dashboard` |
-| platform | `GET /platform/tenants`, `GET /platform/tenants/:id`, `PATCH .../status`, `GET /platform/subscriptions`, `PATCH /platform/tenants/:slug/plan`, `GET /platform/audit-logs` |
+| `GET /tenant/info` | публичная инфа точки (`BackendTenantInfo`) |
+| `PATCH /tenant/settings` | настройки точки (TODO #5 — см. ниже) |
+| `GET /platform/tenants?pageSize=100` | список тенантов (SUPER_ADMIN) |
+| `GET /platform/tenants/:id` | один тенант |
+| `PATCH /platform/tenants/:id/status` | `{ status }` — активация/блокировка |
+| `PATCH /platform/tenants/:id/plan` | `{ plan: FREE\|BASIC\|BUSINESS\|PREMIUM }` |
+
+### Меню (`endpoints/menu.ts`)
+
+- `GET /menu` — публичное меню: категории с вложенными товарами и группами
+  модификаторов (`BackendMenuCategory[]`). Все выборки (категории, товары,
+  фильтр/поиск, товар по slug) строятся **на клиенте** из этого ответа.
+  Frontend кэширует ответ: TTL 30 с + дедуп in-flight, ключ — tenant slug.
+- `PUT /admin/menu/products/:id/availability` — `{ isAvailable }` (стоп-лист
+  = инверсия доступности); после мутации frontend сбрасывает свой кэш.
+
+### Заказы (`endpoints/orders.ts`)
+
+| Метод и путь | Заметки |
+|---|---|
+| `GET /orders?status=&page=&pageSize=100` | staff; frontend ходит по страницам (`meta.hasMore`), потолок 50 страниц |
+| `GET /orders/:id` | гость: `?token=<customerAccessToken>`; при 403 frontend ретраит с токеном из localStorage `sp_order_token_<id>` |
+| `POST /orders` | обязателен `Idempotency-Key`; ответ может нести `customerAccessToken` |
+| `POST /orders/:id/cancel` | `{ version }` — оптимистичная блокировка |
+| `PATCH /orders/:id/status` | `{ status, version }` — только активные статусы; frontend сам подтягивает `version` через GET, если не передан |
+
+### Кухонная очередь (`endpoints/queue.ts`)
+
+- `GET /tenant/queue` — вся очередь (`BackendQueueEntry[]`); фильтр по станции
+  — клиентски.
+- `POST /tenant/queue/:orderId/advance` — «Начать»; ответ — полная очередь.
+- `POST /tenant/queue/:orderId/complete` — «Выдан»; ответ — полная очередь.
+
+### Доставка (`endpoints/delivery.ts`)
+
+- `GET /tenant/couriers` — курьеры (`BackendCourierRow[]`).
+- `GET /tenant/delivery` — назначения (`BackendDeliveryRow[]`).
+- `POST /tenant/delivery/:id/assign` — `{ courierId }`; `:id` — id задания
+  доставки (frontend находит его по `orderId` через GET /tenant/delivery).
+- `PATCH /tenant/delivery/:id/status` — `{ status: PICKED_UP|DELIVERING|DELIVERED }`.
+
+### Платежи и подписки (`endpoints/payments.ts`)
+
+- `GET /payments` — платежи точки (`BackendPaymentResponse[]`).
+- `POST /payments` — `{ orderId, method: 'CARD' }` + `Idempotency-Key`.
+- `GET /platform/subscriptions` — подписки (`BackendSubscriptionRow[]`).
+- Методы оплаты и тарифы — статика frontend (не backend-вызов): методы —
+  `staticPaymentMethods`, тарифы — константа `PLAN_PRICES` (зеркало backend).
+
+### Уведомления (`endpoints/notifications.ts`)
+
+- `GET /notifications?limit=50` — журнал точки (staff). Мутаций нет:
+  markRead/markAllRead в real-режиме бросают ошибку, стор помечает локально.
+
+### Аналитика (`endpoints/analytics.ts`)
+
+- `GET /tenant/analytics/orders?days=30` — дневные строки `BackendDailyStats`
+  (desc). Дашборд, выручка и top-products агрегируются на клиенте.
+- `GET /platform/analytics` — строки по всем тенантам (`BackendPlatformStats[]`).
+- Ad-funnel: backend-эндпоинта нет (PREMIUM-фича, 403) — frontend отдаёт пустую воронку.
+
+### Реклама (`endpoints/ads.ts`)
+
+| Метод и путь | Назначение |
+|---|---|
+| `GET /ads?placement=&sessionId=` | слот-кампании витрины (`BackendSlotAd[]`); `sessionId` — стабильный id из localStorage `sp_ad_session` (SSR — `'ssr-fallback'`) |
+| `GET /tenant/ads` | кампании тенанта (обязателен `X-Tenant-Slug`) |
+| `GET /platform/ads` | кампании платформы |
+| `POST /ads/impressions` | `{ creativeId, sessionId }` |
+| `POST /ads/clicks` | `{ creativeId, sessionId }` |
+
+### Платформа — аудит (`endpoints/platform.ts`)
+
+- `GET /platform/audit?limit=100` — журнал аудита (`BackendAuditRow[]`).
 
 ## Что нужно от backend в первую очередь
 
-1. Auth (login/register/refresh) + RBAC-роли (`client`, `tenant_owner`,
-   `tenant_manager`, `platform_admin`).
-2. Tenant resolution по subdomain/`?tenant=` + заголовок `X-Tenant-Slug`.
-3. Menu CRUD + stop-list.
-4. Orders + kitchen queue + delivery assignments.
-5. Ads tracking (impression/click) — сейчас считаются в mock-репозитории.
+1. Auth (login/register/customer-register/refresh) + RBAC-роли (`client`,
+   `tenant_owner`, `tenant_manager`, `platform_admin`).
+2. Tenant resolution: заголовок `X-Tenant-Slug` на всех тенантных запросах.
+3. Меню (`GET /menu`, stop-list availability).
+4. Заказы + очередь + доставка (idempotency, version-блокировка, guest-token).
+5. Трекинг рекламы (impressions/clicks + сессии).
 
 ## TODO — требования к backend
 
 1. **GET /tenants/:slug/orders/my** — список заказов клиента (свои заказы
    авторизованного клиента и/или по гостевому токену). Сейчас GET /orders —
    staff-only, поэтому «Мои заказы» в real-режиме рендерятся из локального
-   реестра sp_my_orders:<tenantSlug> (см. pp/services/orders/my-orders-registry.ts),
+   реестра sp_my_orders:<tenantSlug> (см. app/services/orders/my-orders-registry.ts),
    статус подтягивается через GET /orders/:id. После появления эндпоинта —
    заменить реестр на серверный список.
 2. **Idempotency-Key** на POST /orders — защита от двойного списания при
-   ретраях (сейчас frontend генерирует ключ, backend должен уважать его).
+   ретраях (frontend генерирует ключ в замыкании useCheckout, backend должен
+   уважать его: повтор с тем же ключом — тот же заказ).
 3. **refresh-token rotation + httpOnly cookie** (BFF) — см. docs/security.md.
-4. **Гостевой трекинг** — уже есть: GET /orders/:id?token=<customerAccessToken>; токен сохраняется в localStorage sp_order_token_<id> при создании заказа и принимается из URL ?token= на странице заказа.
+4. **Гостевой трекинг** — уже есть: GET /orders/:id?token=<customerAccessToken>;
+   токен сохраняется в localStorage `sp_order_token_<id>` при создании заказа и
+   принимается из URL `?token=` на странице заказа.
+5. **PATCH /tenant/settings** — полный patch настроек тенанта (см.
+   `endpoints/tenants.ts` → `updateSettings`). Модель `BackendSettings` уже
+   домена, но покрывает не всё: нет `heroImageUrl`/`themeMode`, email поддержки,
+   нескольких зон доставки и адреса самовывоза. Real-ветка сейчас отправляет
+   подмножество (`logoUrl`, `colors.primary/accent`, `workingHours`,
+   `deliveryBaseFeeKopecks`, `minOrderKopecks`) — потери полей задокументированы
+   здесь; расширить backend-контракт до полного `TenantSettingsPatch`
+   (`app/types/domains/tenant.ts`) или дать отдельный settings-эндпоинт.
