@@ -33,7 +33,8 @@ let inFlightRefresh: Promise<AuthSession | null> | null = null;
 /**
  * Реальный refresh: POST /auth/refresh {refreshToken} → {accessToken, refreshToken}.
  * Только client (refresh на SSR загрязнит cookies между запросами). Результат
- * объединяется с user существующей сессии и обновляет cookie sp_session. Null при неудаче.
+ * объединяется с user существующей сессии и обновляет cookie sp_session/sp_refresh.
+ * Null при неудаче.
  */
 export function refreshAccessToken(refreshToken: string): Promise<AuthSession | null> {
   if (inFlightRefresh) return inFlightRefresh;
