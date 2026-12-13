@@ -92,3 +92,27 @@ submit) и tenant-switch (клик add-to-cart с дедлайн-ретраем,
 ## Проверка e2e после блока P2
 
 `NUXT_PUBLIC_ENABLE_MOCKS=true` — **23/23 passed** (14.8s). Все зелёные.
+
+## Блок P3 — нумерация и коммиты
+
+Исходный список аудита в репозитории отсутствует — нумерация P3 зафиксирована
+как 7 пунктов P3-1…P3-7 (маппинг — в `docs/audit-fixes.md`).
+
+| Пункт | Статус | Коммит |
+|---|---|---|
+| P3-1 | fixed | `fix(P3-1)` — ролевой редирект входа персонала (resolveStaffLoginTarget); юнит (6) + e2e platform-redirect (3) |
+| P3-2 | fixed | `fix(P3-2)` — страница `/promo/my-home-3d` + mock targetUrl кампаний; e2e promo-page (3) |
+| P3-3 | fixed | `fix(P3-3)` — редактируемые админ-настройки (branding/hours/zones/contacts) + tenantsApi.updateSettings; юнит (14) + e2e admin-settings (2) |
+| P3-4 | fixed | `chore(P3-4)` — .gitignore(.idea), CI workflow, README |
+| P3-5 | fixed | `docs(P3-5)` — api-contracts.md переписан из фактического кода, TODO #5 добавлен |
+| P3-6 | fixed | `test(P3-6)` — юнит mappers/interceptors/http (+52) |
+| P3-7a | fixed | `fix(P3-7a)` — orderRepository берёт PROMO_RATES из cart-store; юнит (2) |
+| P3-7b | fixed | `fix(P3-7b)` — lineId корзины safeUUID, reconcileLineIds удалён; юнит (1) |
+| P3-7c | **не воспроизведено** | adsApi.adSessionId: SSR-ветка `'ssr-fallback'` уже реализована (app/services/api/endpoints/ads.ts), кодовых правок не требуется |
+
+Юнит-тесты: 199 (цель ≥85 превышена вдвое). E2E-файлов: 15 spec + helpers.
+
+## Проверка e2e после блока P3
+
+`NUXT_PUBLIC_ENABLE_MOCKS=true` — **33/33 passed** (18.3s), включая
+`rbac-client-blocked` (client и platform_admin → 403 на /admin).
