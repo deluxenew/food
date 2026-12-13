@@ -22,6 +22,8 @@ defineProps<{
 }>();
 
 function onRetry(): void {
-  void clearError();
+  // clearError без redirect оставляет пользователя на несуществующем URL —
+  // ведём на главную.
+  void clearError({ redirect: '/' });
 }
 </script>
