@@ -7,9 +7,22 @@ import { gotoReady, submitWithRetry } from './helpers';
  * Mock-режим: демо-тенанты demo-shaurma и costroma-grill.
  */
 test('корзина изолирована между тенантами', async ({ page }) => {
-  // Тенант A: добавляем товар.
+  // Тенант A: добавляем товар. Клик повторяем: до гидрации обработчик не
+  // прикреплён, клик — no-op (тот же класс гонки, что описан в helpers).
+  // Счётчик проверяем через evaluate: бейдж существует только при count>0,
+  // а locator.textContent() без элемента висит до таймаута.
   await gotoReady(page, '/client/menu?tenant=demo-shaurma');
-  await page.getByTestId('add-to-cart').first().click();
+  const addBtn = page.getByTestId('add-to-cart').first();
+  const deadline = Date.now() + 30_000;
+  for (;;) {
+    const count = await page.evaluate(
+      () => document.querySelector('[data-testid="cart-count"]')?.textContent?.trim() ?? null,
+    );
+    if (count === '1') break;
+    if (Date.now() >= deadline) break;
+    await addBtn.click({ force: true }).catch(() => {});
+    await page.waitForTimeout(300);
+  }
   await expect(page.getByTestId('cart-count')).toHaveText('1');
 
   // Тенант B: корзина пуста (чужие позиции не утекли).
