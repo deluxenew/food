@@ -17,7 +17,5 @@ export function useAdCampaigns(query: CampaignQuery = {}) {
     activeCampaigns: computed(() => store.activeCampaigns),
     loading: computed(() => store.loading),
     load,
-    recordImpression: (id: string) => store.recordImpression(id),
-    recordClick: (id: string) => store.recordClick(id),
   };
 }

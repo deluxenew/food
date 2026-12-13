@@ -22,10 +22,13 @@
 
 <script setup lang="ts">
 import { useAdTracking } from '../../../composables/domain/ads/useAdTracking';
-import type { AdCampaign, AdCreative } from '../../../types/domains/ads';
+import type { AdCampaign, AdCreative, AdSlotType } from '../../../types/domains/ads';
 
 const props = defineProps<{
   campaign: AdCampaign;
+  /** Слот витрины, который отрендерил тизер (для трекинга click). */
+  tenantSlug: string;
+  slotType: AdSlotType;
 }>();
 
 const tracking = useAdTracking();
@@ -38,6 +41,6 @@ const lazyScene = defineAsyncComponent(() => import('./MyHome3DScene.vue'));
 
 function openPreview(): void {
   previewOpen.value = true;
-  void tracking.trackClick(props.campaign.id);
+  void tracking.trackClick(props.tenantSlug, props.slotType, props.campaign.id);
 }
 </script>

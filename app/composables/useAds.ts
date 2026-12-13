@@ -11,16 +11,17 @@ export function useAds() {
     return store.loadSlotCampaigns(tenantSlug, slot);
   }
 
-  function trackImpression(campaignId: string): Promise<void> {
-    return store.recordImpression(campaignId);
+  function trackImpression(tenantSlug: string, slot: AdSlotType, campaignId: string): Promise<void> {
+    return store.recordImpression(tenantSlug, slot, campaignId);
   }
 
-  function trackClick(campaignId: string): Promise<void> {
-    return store.recordClick(campaignId);
+  function trackClick(tenantSlug: string, slot: AdSlotType, campaignId: string): Promise<void> {
+    return store.recordClick(tenantSlug, slot, campaignId);
   }
 
   return {
     store,
+    /** Админские списки (loadCampaigns) — витрина их не использует. */
     campaigns: computed(() => store.campaigns),
     activeCampaigns: computed(() => store.activeCampaigns),
     myHome3dCampaign: computed(() => store.myHome3dCampaign),

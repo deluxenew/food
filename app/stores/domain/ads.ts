@@ -1,39 +1,58 @@
-/** Доменный store рекламы: кампании, impression/click трекинг, слот My Home 3D. */
+/**
+ * Доменный store рекламы (P1-9): кампании слотов витрины хранятся per-slot
+ * (`${tenantSlug}:${slot}`) и не затирают админские списки; трекинг
+ * impression/click дедуплицируется по `slot:campaignId`.
+ */
 
 import { defineStore } from 'pinia';
 import { adsApi } from '../../services/api/endpoints/ads';
 import type { CampaignQuery } from '../../services/mock/repositories/adRepository';
 import { MY_HOME_3D_SLOT, type AdCampaign, type AdSlotType } from '../../types/domains/ads';
 
+/** Ключ списка кампаний слота в state.slotCampaigns. */
+export function slotCampaignKey(tenantSlug: string, slot: AdSlotType): string {
+  return `${tenantSlug}:${slot}`;
+}
+
 interface AdsState {
+  /** Списки админки/платформы (loadCampaigns) — витрина их не трогает. */
   campaigns: AdCampaign[];
+  /** Кампании слотов витрины: `${tenantSlug}:${slot}` → список. */
+  slotCampaigns: Record<string, AdCampaign[]>;
   loading: boolean;
   error: string | null;
-  /** campaignId, по которым уже зафиксирован impression (защита от дублей). */
+  /** Дедуп impression: `${slot}:${campaignId}` (один campaignId в разных слотах не мешает). */
   seenImpressions: Set<string>;
 }
 
 export const useAdsStore = defineStore('ads', {
   state: (): AdsState => ({
     campaigns: [],
+    slotCampaigns: {},
     loading: false,
     error: null,
     seenImpressions: new Set(),
   }),
 
   getters: {
+    /** Для админских списков: активные кампании. */
     activeCampaigns: (state): AdCampaign[] =>
       state.campaigns.filter((campaign) => campaign.status === 'active'),
 
-    /** Кампания специального слота My Home 3D (или null). */
-    myHome3dCampaign: (state): AdCampaign | null =>
-      state.campaigns.find(
-        (campaign) =>
-          campaign.status === 'active' &&
-          (campaign.slot === 'promo_teaser' || campaign.creative.type === 'my_home_3d'),
-      ) ?? null,
+    /** Кампания специального слота My Home 3D (или null) — по всем слотам витрины. */
+    myHome3dCampaign(state): AdCampaign | null {
+      for (const list of Object.values(state.slotCampaigns)) {
+        const campaign = list.find(
+          (entry) =>
+            entry.status === 'active' &&
+            (entry.slot === 'promo_teaser' || entry.creative.type === 'my_home_3d'),
+        );
+        if (campaign) return campaign;
+      }
+      return null;
+    },
 
-    /** CTR в процентах. */
+    /** CTR в процентах (админские списки). */
     ctrOf: (state) => (campaignId: string): number => {
       const campaign = state.campaigns.find((entry) => entry.id === campaignId);
       if (!campaign || campaign.impressions === 0) return 0;
@@ -42,6 +61,7 @@ export const useAdsStore = defineStore('ads', {
   },
 
   actions: {
+    /** Админские/платформенные списки (отдельно от слотов витрины). */
     async loadCampaigns(query: CampaignQuery = {}): Promise<void> {
       this.loading = true;
       this.error = null;
@@ -54,19 +74,43 @@ export const useAdsStore = defineStore('ads', {
       }
     },
 
+    /** Записать список кампаний конкретного слота витрины. */
+    setSlotCampaigns(tenantSlug: string, slot: AdSlotType, campaigns: AdCampaign[]): void {
+      this.slotCampaigns[slotCampaignKey(tenantSlug, slot)] = campaigns;
+    },
+
+    /** Загрузить кампании слота витрины; ошибка → пустой список, UI не ломаем. */
     async loadSlotCampaigns(tenantSlug: string, slot: AdSlotType): Promise<AdCampaign[]> {
       try {
-        return await adsApi.getSlotCampaigns(tenantSlug, slot);
+        const campaigns = await adsApi.getSlotCampaigns(tenantSlug, slot);
+        this.setSlotCampaigns(tenantSlug, slot, campaigns);
+        return campaigns;
       } catch {
+        this.setSlotCampaigns(tenantSlug, slot, []);
         return [];
       }
     },
 
-    /** Фиксирует impression один раз на campaignId в рамках сессии store. */
-    async recordImpression(campaignId: string): Promise<void> {
-      if (this.seenImpressions.has(campaignId)) return;
-      this.seenImpressions.add(campaignId);
-      const campaign = this.campaigns.find((entry) => entry.id === campaignId);
+    /** Ищем кампанию сначала в своём слоте, затем по всем слотам витрины. */
+    findSlotCampaign(tenantSlug: string, slot: AdSlotType, campaignId: string): AdCampaign | undefined {
+      const own = this.slotCampaigns[slotCampaignKey(tenantSlug, slot)];
+      if (own) {
+        const found = own.find((entry) => entry.id === campaignId);
+        if (found) return found;
+      }
+      for (const list of Object.values(this.slotCampaigns)) {
+        const found = list.find((entry) => entry.id === campaignId);
+        if (found) return found;
+      }
+      return undefined;
+    },
+
+    /** Фиксирует impression один раз на `slot:campaignId` в рамках сессии store. */
+    async recordImpression(tenantSlug: string, slot: AdSlotType, campaignId: string): Promise<void> {
+      const dedupeKey = `${slot}:${campaignId}`;
+      if (this.seenImpressions.has(dedupeKey)) return;
+      this.seenImpressions.add(dedupeKey);
+      const campaign = this.findSlotCampaign(tenantSlug, slot, campaignId);
       if (campaign) campaign.impressions += 1;
       try {
         await adsApi.reportImpression(campaignId);
@@ -75,19 +119,14 @@ export const useAdsStore = defineStore('ads', {
       }
     },
 
-    async recordClick(campaignId: string): Promise<void> {
-      const campaign = this.campaigns.find((entry) => entry.id === campaignId);
+    async recordClick(tenantSlug: string, slot: AdSlotType, campaignId: string): Promise<void> {
+      const campaign = this.findSlotCampaign(tenantSlug, slot, campaignId);
       if (campaign) campaign.clicks += 1;
       try {
         await adsApi.reportClick(campaignId);
       } catch {
         // Трекинг не должен ломать UI.
       }
-    },
-
-    /** Загрузка кампаний конкретного слота витрины. */
-    async loadForSlot(tenantSlug: string, slot: AdSlotType): Promise<void> {
-      this.campaigns = await this.loadSlotCampaigns(tenantSlug, slot);
     },
   },
 });

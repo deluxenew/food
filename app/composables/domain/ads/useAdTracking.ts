@@ -1,18 +1,19 @@
-/** Трекинг рекламы: impression/click с защитой от дублей. */
+/** Трекинг рекламы: impression/click с дедупом по слоту+кампании. */
 
 import { useAdsStore } from '../../../stores/domain/ads';
+import type { AdSlotType } from '../../../types/domains/ads';
 
 export function useAdTracking() {
   const store = useAdsStore();
 
-  /** Вызывать при появлении креатива на экране (AdTracker.vue). */
-  function trackImpression(campaignId: string): Promise<void> {
-    return store.recordImpression(campaignId);
+  /** Вызывать при достаточно долгой видимости креатива (AdTracker.vue). */
+  function trackImpression(tenantSlug: string, slot: AdSlotType, campaignId: string): Promise<void> {
+    return store.recordImpression(tenantSlug, slot, campaignId);
   }
 
   /** Вызывать при клике по креативу. */
-  function trackClick(campaignId: string): Promise<void> {
-    return store.recordClick(campaignId);
+  function trackClick(tenantSlug: string, slot: AdSlotType, campaignId: string): Promise<void> {
+    return store.recordClick(tenantSlug, slot, campaignId);
   }
 
   return { trackImpression, trackClick };
