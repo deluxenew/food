@@ -18,7 +18,8 @@ export const campaigns: AdCampaign[] = [
       title: 'Комбо «Сытное» — скидка 15%',
       description: 'Шаурма + фри + напиток по выгодной цене',
       imageUrl: null,
-      targetUrl: '/menu/combo',
+      // P3-2: targetUrl обязан вести на существующий роут витрины (был 404).
+      targetUrl: '/client/menu/combo-sitny',
       payload: null,
     },
     impressions: 1240,
@@ -38,7 +39,8 @@ export const campaigns: AdCampaign[] = [
       title: 'Промокод SHAWARMA10',
       description: '−10% на первый заказ на сайте',
       imageUrl: null,
-      targetUrl: '/cart',
+      // P3-2: роут корзины витрины — /client/cart (было /cart → 404).
+      targetUrl: '/client/cart',
       payload: { promoCode: 'SHAWARMA10' },
     },
     impressions: 640,
@@ -98,7 +100,8 @@ export const campaigns: AdCampaign[] = [
       title: 'Открытие: скидка 20%',
       description: 'Мы скоро открываемся!',
       imageUrl: null,
-      targetUrl: '/menu',
+      // P3-2: роут меню витрины — /client/menu (было /menu → 404).
+      targetUrl: '/client/menu',
       payload: null,
     },
     impressions: 0,
