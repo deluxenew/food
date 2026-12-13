@@ -12,4 +12,22 @@ export interface ApiRequestOptions {
   headers?: Record<string, string>;
   /** Переопределяет tenant для запроса (X-Tenant-Slug). */
   tenantSlug?: string;
+  /** Таймаут запроса в мс (по умолчанию 15000, см. http.ts). */
+  timeoutMs?: number;
+  /** Внешний сигнал отмены (AbortController). */
+  signal?: AbortSignal;
+}
+
+/** Метаданные список-ответов backend (конверт {data, meta}). */
+export interface ListMeta {
+  page?: number;
+  pageSize?: number;
+  total?: number;
+  hasMore?: boolean;
+}
+
+/** Результат списочного запроса: элементы + meta пагинации. */
+export interface ApiListResult<T> {
+  items: T[];
+  meta: ListMeta;
 }

@@ -1,6 +1,6 @@
 /** Orders API: mock или real backend (POST @Idempotent, гостевой трекинг ?token=). */
 
-import { apiFetch } from '../http';
+import { apiFetch, apiFetchList } from '../http';
 import { mapOrder, toCreateOrderBody, toOrderStatus } from '../mappers';
 import type { BackendOrderResponse } from '../backend-types';
 import { isMockMode } from '../../mock/mockMode';
@@ -39,13 +39,24 @@ function errorStatus(error: unknown): number | undefined {
 }
 
 export const ordersApi = {
+  /**
+   * P2-5: список ходит по страницам backend (раньше тихо обрезался на 100).
+   * Останавливается на hasMore=false или страховочном потолке страниц.
+   */
   async list(tenantSlug: string, status?: OrderStatus): Promise<Order[]> {
     if (isMockMode()) return orderRepository.list(tenantSlug, status);
-    const rows = await apiFetch<BackendOrderResponse[]>('/orders', {
-      tenantSlug,
-      query: { status: status ? toOrderStatus(status) : undefined, pageSize: 100 },
-    });
-    return rows.map((row) => mapOrder(row, tenantSlug));
+    const pageSize = 100;
+    const maxPages = 50; // Страховка: 5000 заказов — дальше не крутим.
+    const orders: Order[] = [];
+    for (let page = 1; page <= maxPages; page += 1) {
+      const { items, meta } = await apiFetchList<BackendOrderResponse>('/orders', {
+        tenantSlug,
+        query: { status: status ? toOrderStatus(status) : undefined, page, pageSize },
+      });
+      orders.push(...items.map((row) => mapOrder(row, tenantSlug)));
+      if (meta.hasMore !== true) break;
+    }
+    return orders;
   },
 
   async getById(tenantSlug: string, id: string, opts?: { guestToken?: string }): Promise<Order> {

@@ -5,12 +5,19 @@
  * Контракт backend:
  *  - успех: конверт {data: T} (списки дополнительно несут meta);
  *  - ошибка: {error:{code,message,details,requestId}} (нормализуется в toApiError).
+ *
+ * P2-5: таймаут по умолчанию, X-Request-ID на каждый запрос, signal отмены,
+ * apiFetchList для списков с meta-пагинацией.
  */
 
-import type { ApiRequestOptions, QueryValue } from './types/request';
+import type { ApiListResult, ApiRequestOptions, ListMeta, QueryValue } from './types/request';
 import { isUnauthorized, refreshAccessToken, toApiError } from './interceptors';
 import { readSessionCookie, readTenantCookie } from './cookies';
 import { isValidTenantSlug } from '../../utils/tenant';
+import { safeUUID } from '../../utils/uuid';
+
+/** Таймаут запроса по умолчанию: не висим вечно на мёртвом backend. */
+const DEFAULT_TIMEOUT_MS = 15_000;
 
 function buildQuery(query?: Record<string, QueryValue>): string {
   if (!query) return '';
@@ -31,9 +38,23 @@ function unwrapEnvelope<T>(body: unknown): T {
   return body as T;
 }
 
-async function rawFetch<T>(path: string, options: ApiRequestOptions, token: string | null): Promise<T> {
+/** Списочный конверт {data: T[], meta} → items + meta (meta может отсутствовать). */
+function toListResult<T>(body: unknown): ApiListResult<T> {
+  if (typeof body === 'object' && body !== null && 'data' in body) {
+    const envelope = body as { data: T[]; meta?: ListMeta };
+    return { items: envelope.data, meta: envelope.meta ?? {} };
+  }
+  return { items: (body as T[]) ?? [], meta: {} };
+}
+
+async function rawRequest<T>(path: string, options: ApiRequestOptions, token: string | null): Promise<T> {
   const config = useRuntimeConfig();
-  const headers: Record<string, string> = { Accept: 'application/json', ...(options.headers ?? {}) };
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    // P2-5: трассировка запросов — каждый запрос несёт уникальный X-Request-ID.
+    'X-Request-ID': safeUUID(),
+    ...(options.headers ?? {}),
+  };
 
   if (token) {
     headers.Authorization = `Bearer ${token}`;
@@ -46,33 +67,43 @@ async function rawFetch<T>(path: string, options: ApiRequestOptions, token: stri
     headers['X-Tenant-Slug'] = tenantSlug;
   }
 
-  const body = await $fetch<unknown>(`${path}${buildQuery(options.query)}`, {
+  return $fetch<T>(`${path}${buildQuery(options.query)}`, {
     baseURL: config.public.apiBaseUrl || undefined,
     method: options.method ?? 'GET',
     body: options.body,
     headers,
+    timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    signal: options.signal,
   });
-
-  return unwrapEnvelope<T>(body);
 }
 
 /**
- * Единственная точка входа в real API.
- * 401 → client-only refresh (общий in-flight lock) → повтор или нормализованная ошибка.
- * На сервере 401 не ретраится (refresh загрязнил бы cookies) — сразу нормализованная ошибка.
+ * Общий поток: сессия из cookie → запрос → 401 на клиенте с refresh-локом →
+ * повтор с новым токеном или нормализованная ошибка.
+ * На сервере 401 не ретраится (refresh загрязнил бы cookies) — сразу ошибка.
  */
-export async function apiFetch<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+async function withRefresh<T>(run: (token: string | null) => Promise<T>): Promise<T> {
   const session = readSessionCookie();
   try {
-    return await rawFetch<T>(path, options, session?.accessToken ?? null);
+    return await run(session?.accessToken ?? null);
   } catch (error) {
     if (isUnauthorized(error) && session?.refreshToken && import.meta.client) {
       const refreshed = await refreshAccessToken(session.refreshToken);
       if (refreshed) {
-        return rawFetch<T>(path, options, refreshed.accessToken);
+        return run(refreshed.accessToken);
       }
       // Refresh не удался — падаем в нормализованную ошибку ниже.
     }
     throw toApiError(error);
   }
+}
+
+/** Единственная точка входа в real API (конверт {data} → T). */
+export function apiFetch<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+  return withRefresh((token) => rawRequest<T>(path, options, token).then((body) => unwrapEnvelope<T>(body)));
+}
+
+/** Точка входа для списков: возвращает items + meta пагинации (P2-5). */
+export function apiFetchList<T>(path: string, options: ApiRequestOptions = {}): Promise<ApiListResult<T>> {
+  return withRefresh((token) => rawRequest<unknown>(path, options, token).then((body) => toListResult<T>(body)));
 }
