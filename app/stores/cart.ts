@@ -67,14 +67,19 @@ interface CartState {
   deliveryFee: MoneyCents;
 }
 
-export const useCartStore = defineStore('cart', {
-  state: (): CartState => ({
+/** Пустое состояние корзины — единственное место, где оно определяется. */
+export function emptyCartState(): CartState {
+  return {
     items: [],
     channel: 'pickup',
     promoCode: null,
     promoRate: 0,
     deliveryFee: 0,
-  }),
+  };
+}
+
+export const useCartStore = defineStore('cart', {
+  state: (): CartState => emptyCartState(),
 
   getters: {
     itemCount: (state): number =>
@@ -170,11 +175,7 @@ export const useCartStore = defineStore('cart', {
 
     /** Очистка после оформления заказа. */
     clear(): void {
-      this.items = [];
-      this.promoCode = null;
-      this.promoRate = 0;
-      this.deliveryFee = 0;
-      this.channel = 'pickup';
+      this.$patch(emptyCartState());
     },
   },
 });
