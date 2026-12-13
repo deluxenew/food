@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  quality:
+    name: Lint / Typecheck / Unit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+  e2e:
+    name: E2E (mock-режим)
+    runs-on: ubuntu-latest
+    needs: quality
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # webServer в playwright.config.ts сам поднимает dev-сервер с
+      # NUXT_PUBLIC_ENABLE_MOCKS=true; .env в CI отсутствует.
+      - run: npm run test:e2e
+        env:
+          NUXT_PUBLIC_ENABLE_MOCKS: 'true'
+          NUXT_PUBLIC_DEFAULT_TENANT_SLUG: demo-shaurma

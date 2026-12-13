@@ -34,8 +34,8 @@ Mock-режим включён по умолчанию (`NUXT_PUBLIC_ENABLE_MOCK
 | `npm run build` / `npm run preview` | production build / просмотр |
 | `npm run lint` / `lint:fix` | ESLint (@nuxt/eslint) |
 | `npm run typecheck` | vue-tsc |
-| `npm test` | Vitest (юнит: cart, money, permissions, tenant, фильтры/checkout) |
-| `npm run test:e2e` | Playwright smoke (4 потока: client-order, admin-menu, queue, platform-tenant) |
+| `npm test` | Vitest — юнит-тесты (stores, utils, services/api, mappers, interceptors) |
+| `npm run test:e2e` | Playwright E2E в mock-режиме (client-order, admin-menu, queue, platform, tenant-switch, guest-token, early-submit, platform-redirect, promo, admin-settings и др.) |
 | `npm run icons:generate` | PWA-иконки без внешних зависимостей |
 
 Первый запуск e2e: `npx playwright install chromium`.
@@ -88,3 +88,9 @@ API-ответы (меню, заказы, очередь) не кэшируют�
   готов к подключению реальной 3D-сцены.
 - Push-уведомления — placeholder разрешения (реальный VAPID-push с backend).
 - UI-тексты на русском, валюта RUB, стили нейтральные (без сторонних UI-китов).
+
+## CI
+
+GitHub Actions (`.github/workflows/ci.yml`): `lint → typecheck → unit` затем
+`e2e` (Playwright chromium, mock-режим). E2E поднимает свой dev-сервер через
+`webServer` с `NUXT_PUBLIC_ENABLE_MOCKS=true` — backend и `.env` не нужны.

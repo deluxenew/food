@@ -10,5 +10,6 @@ test-results/
 playwright-report/
 coverage/
 
+.idea/
 .DS_Store
 *.log
