@@ -35,10 +35,15 @@ export const adsApi = {
     if (isMockMode()) return adRepository.list(query);
     const scope = query.scope === 'platform' ? 'platform' : 'tenant';
     const path = scope === 'platform' ? '/platform/ads' : '/tenant/ads';
-    const rows = await apiFetch<BackendAdRow[]>(path);
-    // tenantSlug для tenant-скоупа берём из запроса (стор передаёт slug точки).
-    const tenantSlug = scope === 'tenant' ? (query.tenantSlug ?? null) : null;
-    return rows.map((row) => mapAdRow(row, scope, tenantSlug));
+    // P1-10: tenant-скоуп обязан иметь явный tenantSlug — без заголовка
+    // X-Tenant-Slug backend не понимает, чьи кампании запрашивать.
+    if (scope === 'tenant' && !query.tenantSlug) {
+      throw new Error('ADS_TENANT_SLUG_REQUIRED: для списка кампаний тенанта нужен tenantSlug');
+    }
+    const rows = await apiFetch<BackendAdRow[]>(path, {
+      tenantSlug: scope === 'tenant' ? (query.tenantSlug ?? undefined) : undefined,
+    });
+    return rows.map((row) => mapAdRow(row, scope, scope === 'tenant' ? query.tenantSlug! : null));
   },
 
   async getSlotCampaigns(tenantSlug: string, slot: AdSlotType): Promise<AdCampaign[]> {
