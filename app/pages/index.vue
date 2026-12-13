@@ -32,10 +32,11 @@ const menu = useMenu(tenantStore.slug ?? '');
 const featured = computed(() => menu.products.value.slice(0, 6));
 const loading = computed(() => menu.loading.value);
 
-onMounted(() => {
-  if (tenantStore.slug) {
-    void menu.loadAll();
-  }
+// P2-1: «Популярное» грузится на SSR — витрина главной отдаётся с контентом.
+await useAsyncData(`home-featured:${tenantStore.slug}`, async () => {
+  if (!tenantStore.slug) return false;
+  await menu.loadAll();
+  return true;
 });
 </script>
 

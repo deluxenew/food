@@ -8,7 +8,16 @@ import ProductList from '../../../components/domain/menu/ProductList.vue';
 definePageMeta({ layout: 'client' });
 
 const tenantStore = useTenantStore();
-const menu = useMenu(tenantStore.slug ?? '');
+const tenantSlug = computed(() => tenantStore.slug ?? '');
+const menu = useMenu(tenantSlug.value);
+
+// P2-1: данные грузятся на SSR — меню попадает в HTML (crawlable, без пустого flash).
+// На клиенте handler не повторяется: результат уже в payload.
+await useAsyncData(`menu:${tenantSlug.value}`, async () => {
+  if (!tenantSlug.value) return false;
+  await menu.loadAll();
+  return true;
+});
 
 const search = ref('');
 const activeCategoryId = ref<string | null>(null);
@@ -20,12 +29,6 @@ const filtered = computed(() =>
     onlyAvailable: true,
   }),
 );
-
-onMounted(() => {
-  if (tenantStore.slug) {
-    void menu.loadAll();
-  }
-});
 </script>
 
 <template>
