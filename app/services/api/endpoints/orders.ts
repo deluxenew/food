@@ -13,7 +13,8 @@ function tokenStorageKey(orderId: string): string {
 }
 
 function saveOrderToken(orderId: string, token: string): void {
-  if (!import.meta.client) return;
+  // На SSR localStorage нет — трекинг сохранится только в браузере.
+  if (typeof localStorage === 'undefined') return;
   try {
     localStorage.setItem(tokenStorageKey(orderId), token);
   } catch {
@@ -22,7 +23,7 @@ function saveOrderToken(orderId: string, token: string): void {
 }
 
 function readOrderToken(orderId: string): string | null {
-  if (!import.meta.client) return null;
+  if (typeof localStorage === 'undefined') return null;
   try {
     return localStorage.getItem(tokenStorageKey(orderId));
   } catch {
@@ -47,9 +48,22 @@ export const ordersApi = {
     return rows.map((row) => mapOrder(row, tenantSlug));
   },
 
-  async getById(tenantSlug: string, id: string): Promise<Order> {
+  async getById(tenantSlug: string, id: string, opts?: { guestToken?: string }): Promise<Order> {
     if (isMockMode()) return orderRepository.getById(tenantSlug, id);
     const path = `/orders/${encodeURIComponent(id)}`;
+
+    // Токен из ссылки (?token=, другое устройство): пробуем сразу с ним;
+    // при успехе сохраняем локально, дальше заказ открывается без токена.
+    if (opts?.guestToken) {
+      try {
+        const row = await apiFetch<BackendOrderResponse>(path, { tenantSlug, query: { token: opts.guestToken } });
+        saveOrderToken(id, opts.guestToken);
+        return mapOrder(row, tenantSlug);
+      } catch {
+        // Токен не подошёл (истёк/чужой) — падаем в общий поток ниже.
+      }
+    }
+
     try {
       const row = await apiFetch<BackendOrderResponse>(path, { tenantSlug });
       return mapOrder(row, tenantSlug);

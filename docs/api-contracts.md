@@ -49,3 +49,4 @@
 2. **Idempotency-Key** на POST /orders — защита от двойного списания при
    ретраях (сейчас frontend генерирует ключ, backend должен уважать его).
 3. **refresh-token rotation + httpOnly cookie** (BFF) — см. docs/security.md.
+4. **Гостевой трекинг** — уже есть: GET /orders/:id?token=<customerAccessToken>; токен сохраняется в localStorage sp_order_token_<id> при создании заказа и принимается из URL ?token= на странице заказа.

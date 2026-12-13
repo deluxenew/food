@@ -9,6 +9,7 @@ import type { Order } from '../../../types/domains/orders';
 definePageMeta({ layout: 'client' });
 
 const route = useRoute();
+const router = useRouter();
 const tenantStore = useTenantStore();
 const orders = useOrders(tenantStore.slug ?? '');
 
@@ -20,10 +21,18 @@ onMounted(async () => {
     loading.value = false;
     throw createError({ statusCode: 404, statusMessage: 'Заказ не найден' });
   }
-  order.value = await orders.loadById(String(route.params['id'] ?? ''));
+  // Гостевой токен из ссылки (?token=...): работает на другом устройстве.
+  const queryToken = route.query['token'];
+  const guestToken = typeof queryToken === 'string' && queryToken.length > 0 ? queryToken : undefined;
+  order.value = await orders.loadById(String(route.params['id'] ?? ''), { guestToken });
   loading.value = false;
   if (!order.value) {
     throw createError({ statusCode: 404, statusMessage: 'Заказ не найден' });
+  }
+  // Токен сохранён локально — убираем из адреса, чтобы не светить его
+  // в истории браузера и при шаринге ссылки.
+  if (guestToken) {
+    void router.replace({ path: route.path });
   }
 });
 </script>

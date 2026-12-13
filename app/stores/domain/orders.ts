@@ -35,11 +35,11 @@ export const useOrdersStore = defineStore('orders', {
       }
     },
 
-    async loadById(tenantSlug: string, id: string): Promise<Order | null> {
+    async loadById(tenantSlug: string, id: string, opts?: { guestToken?: string }): Promise<Order | null> {
       this.loading = true;
       this.error = null;
       try {
-        this.current = await ordersApi.getById(tenantSlug, id);
+        this.current = await ordersApi.getById(tenantSlug, id, opts);
         return this.current;
       } catch (error) {
         this.error = error instanceof Error ? error.message : 'ORDER_LOAD_FAILED';

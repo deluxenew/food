@@ -11,8 +11,8 @@ export function useOrders(tenantSlug: string) {
     return store.orders;
   }
 
-  async function loadById(id: string): Promise<Order | null> {
-    return store.loadById(tenantSlug, id);
+  async function loadById(id: string, opts?: { guestToken?: string }): Promise<Order | null> {
+    return store.loadById(tenantSlug, id, opts);
   }
 
   return {
