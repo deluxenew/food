@@ -26,8 +26,14 @@ export const ORDER_STATUS_FLOW: readonly OrderStatus[] = [
 export function useOrderStatus(tenantSlug: string) {
   const store = useOrdersStore();
 
+  /** Строго заказ по id: current берём только если это он же (не чужой заказ). */
+  function findOrder(id: string) {
+    return store.orders.find((entry) => entry.id === id) ?? (store.current?.id === id ? store.current : null);
+  }
+
   async function advance(id: string): Promise<void> {
-    const order = store.current ?? store.orders.find((entry) => entry.id === id);
+    const order = findOrder(id);
+    // Заказ не найден — no-op, current не трогаем (чужой статус/version не уйдёт).
     if (!order) return;
     const currentIndex = ORDER_STATUS_FLOW.indexOf(order.status);
     if (currentIndex < 0 || currentIndex >= ORDER_STATUS_FLOW.length - 1) return;
@@ -36,8 +42,9 @@ export function useOrderStatus(tenantSlug: string) {
   }
 
   async function cancel(id: string): Promise<void> {
-    const order = store.current ?? store.orders.find((entry) => entry.id === id);
-    await store.updateStatus(tenantSlug, id, 'cancelled', order?.version);
+    const order = findOrder(id);
+    if (!order) return;
+    await store.updateStatus(tenantSlug, id, 'cancelled', order.version);
   }
 
   return { meta: ORDER_STATUS_META, advance, cancel };
