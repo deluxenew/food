@@ -1,0 +1,28 @@
+/**
+ * P2-2: при смене тенанта сбрасываем tenant-scoped состояние сторов меню и
+ * рекламных слотов — иначе данные старого тенанта видны до загрузки новых.
+ * Корзина per-tenant уже isolation'нута (P0-1), админские списки перезагружаются.
+ */
+
+import { useTenantStore } from '../stores/tenant';
+import { useMenuStore } from '../stores/domain/menu';
+import { useAdsStore } from '../stores/domain/ads';
+
+export default defineNuxtPlugin(() => {
+  if (!import.meta.client) return;
+
+  const tenantStore = useTenantStore();
+  const menuStore = useMenuStore();
+  const adsStore = useAdsStore();
+
+  let previousSlug = tenantStore.slug;
+  watch(
+    () => tenantStore.slug,
+    (next) => {
+      if (next === previousSlug) return;
+      previousSlug = next;
+      menuStore.reset();
+      adsStore.reset();
+    },
+  );
+});

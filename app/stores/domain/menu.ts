@@ -78,5 +78,15 @@ export const useMenuStore = defineStore('menu', {
       const index = this.products.findIndex((entry) => entry.id === product.id);
       if (index >= 0) this.products[index] = product;
     },
+
+    /** Полный сброс tenant-scoped состояния (при смене тенанта, P2-2). */
+    reset(): void {
+      this.categories = [];
+      this.products = [];
+      this.modifierGroups = [];
+      this.loading = false;
+      this.error = null;
+      this.filters = defaultFilters();
+    },
   },
 });

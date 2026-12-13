@@ -8,7 +8,8 @@ import type { Product } from '../../../types/domains/menu';
 definePageMeta({ layout: 'admin', middleware: ['rbac'], rbac: ['tenant_owner', 'tenant_manager'] });
 
 const tenantStore = useTenantStore();
-const menu = useMenu(tenantStore.slug ?? '');
+// Getter, а не снимок: slug резолвится в момент вызова (P2-2).
+const menu = useMenu(computed(() => tenantStore.slug ?? ''));
 
 const columns: TableColumn[] = [
   { key: 'name', label: 'Товар' },

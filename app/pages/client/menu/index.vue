@@ -9,7 +9,8 @@ definePageMeta({ layout: 'client' });
 
 const tenantStore = useTenantStore();
 const tenantSlug = computed(() => tenantStore.slug ?? '');
-const menu = useMenu(tenantSlug.value);
+// Getter, а не снимок: slug резолвится в момент вызова (P2-2).
+const menu = useMenu(tenantSlug);
 
 // P2-1: данные грузятся на SSR — меню попадает в HTML (crawlable, без пустого flash).
 // На клиенте handler не повторяется: результат уже в payload.

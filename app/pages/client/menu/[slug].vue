@@ -7,7 +7,8 @@ definePageMeta({ layout: 'client' });
 
 const route = useRoute();
 const tenantStore = useTenantStore();
-const menu = useMenu(tenantStore.slug ?? '');
+// Getter, а не снимок: slug резолвится в момент вызова (P2-2).
+const menu = useMenu(computed(() => tenantStore.slug ?? ''));
 const slug = String(route.params['slug'] ?? '');
 
 // P2-1: товар рендерится на SSR — контент виден в HTML, а не после гидрации.

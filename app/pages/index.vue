@@ -28,7 +28,8 @@ definePageMeta({
 const tenantStore = useTenantStore();
 const tenant = computed(() => tenantStore.current);
 const tenantSlug = computed(() => tenantStore.slug);
-const menu = useMenu(tenantStore.slug ?? '');
+// Getter, а не снимок: при смене тенанта slug резолвится в момент вызова (P2-2).
+const menu = useMenu(computed(() => tenantStore.slug ?? ''));
 const featured = computed(() => menu.products.value.slice(0, 6));
 const loading = computed(() => menu.loading.value);
 

@@ -128,6 +128,12 @@ export const useAdsStore = defineStore('ads', {
         // Трекинг не должен ломать UI.
       }
     },
+
+    /** Сброс tenant-scoped состояния витрины (при смене тенанта, P2-2). */
+    reset(): void {
+      this.slotCampaigns = {};
+      this.seenImpressions = new Set();
+    },
   },
 });
 
