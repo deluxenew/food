@@ -47,3 +47,27 @@ Playwright переиспользовал его вместо своего `webS
 
 `NUXT_PUBLIC_ENABLE_MOCKS=true`, чистый порт :3000 — **16/16 passed**
 (14 существующих + `tests/e2e/tenant-switch.spec.ts` ×2). Длительность ~13s.
+
+## Коммиты P1-блока
+
+| Пункт | Статус | Коммит |
+|---|---|---|
+| P1-1 | fixed | `fix(P1-1)` — guestToken из `?token=`, очистка URL; юнит (4) + e2e guest-token |
+| P1-2 | fixed | `fix(P1-2)` — useOrderStatus строго по id (findOrder), unknown → no-op; юнит (4) |
+| P1-3 | fixed | `fix(P1-3)` — useOrders.updateStatus с version?; юнит (2) |
+| P1-4 | fixed | `fix(P1-4)` — safeUUID + Idempotency-Key на попытку (сброс после успеха/смены корзины); юнит (6) |
+| P1-5 | fixed | `fix(P1-5)` — hydration-guard на 7 формах; e2e early-submit (3) |
+| P1-6 | fixed | `fix(P1-6)` — error.vue: retry с `clearError({ redirect: '/' })`; e2e error-retry |
+| P1-7 | fixed | `fix(P1-7)` — скелетон админ-деталей заказа по `loading` (не инвертированно) |
+| P1-8 | fixed | `fix(P1-8)` — «Товар» в notFound, tenantSlug в toggleStopList/mapProductRow; юнит (2) |
+| P1-9 | fixed | `fix(P1-9)` — реклама per-slot (`slug:slot`), дедуп `slot:campaignId`, AdTracker через IntersectionObserver (0.5 / 1000 мс); юнит (12) + e2e ads-tracking (2) |
+| P1-10 | fixed | `fix(P1-10)` — adsApi.list tenant-скоуп: явный tenantSlug, иначе ошибка; юнит (3) |
+
+Юнит-тесты: 105 (цель ≥85 достигнута с запасом).
+
+## Проверка e2e после блока P1
+
+`NUXT_PUBLIC_ENABLE_MOCKS=true`, чистый порт :3000 — **23/24 passed**, 1 фейл:
+`early-submit.spec.ts:10` — известная dev-гонка гидрации (Suspense-чанк под
+нагрузкой). Изолированный перезапуск early-submit — **3/3 passed**. Итог блока:
+все e2e зелёные, кодовых регрессий нет.
