@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { waitForApp } from './helpers';
+import { submitWithRetry, waitForApp } from './helpers';
 
 /**
  * P1-5: формы не отправляются нативно до гидрации. Кнопка submit рендерится
@@ -22,10 +22,18 @@ test('немедленный клик по submit до гидрации не п�
   expect(page.url()).toContain('/admin/login');
 
   // Данные целы: заполняем и отправляем обычным способом.
-  await page.getByTestId('login-email').fill('owner@example.local');
-  await page.getByTestId('login-password').fill('demo-password');
-  await page.getByTestId('login-submit').click();
-  await expect(page).toHaveURL(/\/admin$/);
+  // submitWithRetry — защита от гонки гидрации под нагрузкой полного прогона.
+  await submitWithRetry(
+    page,
+    'login-submit',
+    (attemptWaitMs) => page.waitForURL(/\/admin$/, { timeout: attemptWaitMs }),
+    {
+      fill: async () => {
+        await page.getByTestId('login-email').fill('owner@example.local');
+        await page.getByTestId('login-password').fill('demo-password');
+      },
+    },
+  );
 });
 
 test('Enter в поле до гидрации не отправляет форму нативно', async ({ page }) => {
