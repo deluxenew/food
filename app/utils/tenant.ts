@@ -67,25 +67,32 @@ function readTenantFromQuery(query: TenantResolutionInput['query']): string | nu
  * пользователя → default. Зона 'admin': subdomain → тенант авторизованного
  * пользователя → ?tenant= → default — персонал не может переопределить свой
  * тенант query-параметром (иначе UI и публичные данные чужой точки утекают).
+ * Каждый кандидат проходит isValidTenantSlug: невалидный отбрасывается
+ * (переход к следующему источнику), чтобы мусор не попадал в X-Tenant-Slug.
  */
 export function resolveTenantSlug(input: TenantResolutionInput): string | null {
   const fromSubdomain = subdomainFromHostname(input.hostname);
-  if (fromSubdomain) {
+  if (fromSubdomain && isValidTenantSlug(fromSubdomain)) {
     return fromSubdomain;
   }
   const fromQuery = readTenantFromQuery(input.query);
+  const validQuery = fromQuery && isValidTenantSlug(fromQuery) ? fromQuery : null;
   const authenticated = input.authenticatedTenantSlug?.trim();
-  const authenticatedSlug = authenticated && authenticated.length > 0 ? authenticated : null;
+  const authenticatedSlug = authenticated && isValidTenantSlug(authenticated) ? authenticated : null;
   const fallback = input.defaultTenantSlug?.trim();
-  const fallbackSlug = fallback && fallback.length > 0 ? fallback : null;
+  const fallbackSlug = fallback && isValidTenantSlug(fallback) ? fallback : null;
 
   if ((input.area ?? 'client') === 'admin') {
-    return authenticatedSlug ?? fromQuery ?? fallbackSlug;
+    return authenticatedSlug ?? validQuery ?? fallbackSlug;
   }
-  return fromQuery ?? authenticatedSlug ?? fallbackSlug;
+  return validQuery ?? authenticatedSlug ?? fallbackSlug;
 }
 
-/** Валидный ли slug (для редиректов и валидаций). */
+/**
+ * Валидный ли slug: 2..63 символа, нижний регистр, цифры и дефисы,
+ * без ведущих/замыкающих дефисов. Переносы строк и мусор отбрасываются —
+ * slug уходит в заголовок X-Tenant-Slug.
+ */
 export function isValidTenantSlug(slug: string): boolean {
-  return /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/.test(slug);
+  return /^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$/.test(slug);
 }

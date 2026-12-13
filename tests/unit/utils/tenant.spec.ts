@@ -162,6 +162,8 @@ describe('isValidTenantSlug', () => {
   it('валидные slug', () => {
     expect(isValidTenantSlug('demo-shaurma')).toBe(true);
     expect(isValidTenantSlug('costroma-grill')).toBe(true);
+    expect(isValidTenantSlug('ab')).toBe(true);
+    expect(isValidTenantSlug('a'.padEnd(63, 'a'))).toBe(true);
   });
 
   it('невалидные slug', () => {
@@ -170,5 +172,32 @@ describe('isValidTenantSlug', () => {
     expect(isValidTenantSlug('DEMO')).toBe(false);
     expect(isValidTenantSlug('a')).toBe(false);
     expect(isValidTenantSlug('demo_shaurma')).toBe(false);
+    expect(isValidTenantSlug('-x-')).toBe(false);
+    expect(isValidTenantSlug('x\ny')).toBe(false);
+    expect(isValidTenantSlug('X_Y')).toBe(false);
+    expect(isValidTenantSlug('a'.padEnd(64, 'a'))).toBe(false);
+  });
+});
+
+describe('resolveTenantSlug — отбрасывание невалидных кандидатов', () => {
+  it('query с мусором игнорируется, берётся default', () => {
+    expect(
+      resolveTenantSlug({
+        hostname: 'localhost',
+        query: { tenant: 'x\ny' },
+        defaultTenantSlug: 'demo-shaurma',
+      }),
+    ).toBe('demo-shaurma');
+  });
+
+  it('сессионный slug с мусором игнорируется в admin-зоне', () => {
+    expect(
+      resolveTenantSlug({
+        hostname: 'localhost',
+        authenticatedTenantSlug: 'DEMO',
+        defaultTenantSlug: 'demo-shaurma',
+        area: 'admin',
+      }),
+    ).toBe('demo-shaurma');
   });
 });

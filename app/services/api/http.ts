@@ -10,6 +10,7 @@
 import type { ApiRequestOptions, QueryValue } from './types/request';
 import { isUnauthorized, refreshAccessToken, toApiError } from './interceptors';
 import { readSessionCookie, readTenantCookie } from './cookies';
+import { isValidTenantSlug } from '../../utils/tenant';
 
 function buildQuery(query?: Record<string, QueryValue>): string {
   if (!query) return '';
@@ -38,8 +39,10 @@ async function rawFetch<T>(path: string, options: ApiRequestOptions, token: stri
     headers.Authorization = `Bearer ${token}`;
   }
 
+  // Невалидный slug (мусор из query/cookie) в заголовок не ставим —
+  // backend сам вернёт ошибку контекста тенанта.
   const tenantSlug = options.tenantSlug ?? readTenantCookie();
-  if (tenantSlug) {
+  if (tenantSlug && isValidTenantSlug(tenantSlug)) {
     headers['X-Tenant-Slug'] = tenantSlug;
   }
 
