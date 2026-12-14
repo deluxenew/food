@@ -2,12 +2,12 @@
 
 import { apiFetch } from '../services/api/http';
 import { isMockMode } from '../services/mock/mockMode';
+import { logger } from '../utils/logger';
 
 export default defineNuxtPlugin(() => {
   const mock = isMockMode();
   if (import.meta.client) {
-     
-    console.info(`[api] mode: ${mock ? 'mock' : 'real API'}`);
+    logger.info(`[api] mode: ${mock ? 'mock' : 'real API'}`);
   }
   return {
     provide: {

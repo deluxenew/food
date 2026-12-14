@@ -4,6 +4,7 @@ import { defineStore } from 'pinia';
 import { notificationsApi } from '../../services/api/endpoints/notifications';
 import { isMockMode } from '../../services/mock/mockMode';
 import type { AppNotification } from '../../types/domains/notifications';
+import { logger } from '../../utils/logger';
 
 interface NotificationsState {
   items: AppNotification[];
@@ -27,7 +28,7 @@ export const useNotificationsStore = defineStore('notifications', {
         this.items = await notificationsApi.list(tenantSlug);
       } catch (error) {
         // Нет сессии/прав — тихо оставляем список пустым, без unhandled rejection.
-        console.warn('[notifications] не удалось загрузить:', error);
+        logger.warn('[notifications] не удалось загрузить:', error);
         this.items = [];
       } finally {
         this.loading = false;
