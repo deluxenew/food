@@ -1,20 +1,14 @@
-/** Плагин API: предоставляет единый клиент и логирует режим mock/real. */
+/**
+ * Плагин API: логирует режим mock/real один раз при инициализации (logger,
+ * dev-only). N9-7: мёртвый $api-провайдер удалён — потребители импортируют
+ * apiFetch/apiFetchList напрямую (composables/useApi.ts), $api нигде не используется.
+ */
 
-import { apiFetch } from '../services/api/http';
 import { isMockMode } from '../services/mock/mockMode';
 import { logger } from '../utils/logger';
 
 export default defineNuxtPlugin(() => {
-  const mock = isMockMode();
   if (import.meta.client) {
-    logger.info(`[api] mode: ${mock ? 'mock' : 'real API'}`);
+    logger.info(`[api] mode: ${isMockMode() ? 'mock' : 'real API'}`);
   }
-  return {
-    provide: {
-      api: {
-        fetch: apiFetch,
-        isMock: mock,
-      },
-    },
-  };
 });
