@@ -22,7 +22,8 @@ function saveOrderToken(orderId: string, token: string): void {
   }
 }
 
-function readOrderToken(orderId: string): string | null {
+/** Читает сохранённый гостевой токен заказа (нужен и realtime-слою: handshake /client). */
+export function readOrderToken(orderId: string): string | null {
   if (typeof localStorage === 'undefined') return null;
   try {
     return localStorage.getItem(tokenStorageKey(orderId));

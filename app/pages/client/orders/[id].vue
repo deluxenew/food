@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { useTenantStore } from '../../../stores/tenant';
 import { useOrders } from '../../../composables/domain/orders/useOrders';
+import { useRealtimeStore } from '../../../stores/realtime';
+import { useUiStore } from '../../../stores/ui';
 import { ORDER_STATUS_META } from '../../../composables/domain/orders/useOrderStatus';
 import { formatDateTime } from '../../../utils/dates';
+import { readOrderToken } from '../../../services/api/endpoints/orders';
 import OrderStatusTimeline from '../../../components/domain/orders/OrderStatusTimeline.vue';
 import type { Order } from '../../../types/domains/orders';
 
@@ -12,9 +15,17 @@ const route = useRoute();
 const router = useRouter();
 const tenantStore = useTenantStore();
 const orders = useOrders(tenantStore.slug ?? '');
+const realtime = useRealtimeStore();
+const uiStore = useUiStore();
 
 const order = ref<Order | null>(null);
 const loading = ref(true);
+/** Позиция в очереди кухни (realtime order:queue_position). */
+const queuePosition = ref<{ position: number; eta: number } | null>(null);
+let offRealtime: (() => void) | null = null;
+
+/** Статусы, после которых позиция в очереди больше не имеет смысла. */
+const QUEUE_DONE_STATUSES = new Set(['READY', 'DELIVERED', 'SERVED', 'COMPLETED', 'CANCELLED']);
 
 onMounted(async () => {
   if (!tenantStore.slug) {
@@ -24,7 +35,8 @@ onMounted(async () => {
   // Гостевой токен из ссылки (?token=...): работает на другом устройстве.
   const queryToken = route.query['token'];
   const guestToken = typeof queryToken === 'string' && queryToken.length > 0 ? queryToken : undefined;
-  order.value = await orders.loadById(String(route.params['id'] ?? ''), { guestToken });
+  const orderId = String(route.params['id'] ?? '');
+  order.value = await orders.loadById(orderId, { guestToken });
   loading.value = false;
   if (!order.value) {
     throw createError({ statusCode: 404, statusMessage: 'Заказ не найден' });
@@ -34,6 +46,45 @@ onMounted(async () => {
   if (guestToken) {
     void router.replace({ path: route.path });
   }
+
+  // Realtime-трекинг заказа (mock-режим: connectClientOrder — no-op).
+  const orderToken = guestToken ?? readOrderToken(orderId) ?? null;
+  realtime.connectClientOrder({ tenantSlug: tenantStore.slug, orderId, orderToken });
+  offRealtime = realtime.on((event, payload) => {
+    if (payload['orderId'] !== orderId) return;
+
+    if (event === 'order:queue_position') {
+      const position = typeof payload['position'] === 'number' ? payload['position'] : null;
+      const eta = typeof payload['eta'] === 'number' ? payload['eta'] : null;
+      if (position !== null && eta !== null) queuePosition.value = { position, eta };
+      return;
+    }
+
+    if (event === 'order:status_changed') {
+      const to = typeof payload['to'] === 'string' ? payload['to'] : null;
+      const orderNumber = typeof payload['orderNumber'] === 'number' ? payload['orderNumber'] : null;
+      // Проекция не несёт полный заказ — перечитываем через REST.
+      void orders.loadById(orderId).then((fresh) => {
+        if (fresh) order.value = fresh;
+      });
+      if (to !== null && QUEUE_DONE_STATUSES.has(to)) queuePosition.value = null;
+      if (to === 'READY') uiStore.addToast(`Заказ №${orderNumber ?? ''} готов!`, 'success');
+      return;
+    }
+
+    if (event === 'payment:paid') {
+      void orders.loadById(orderId).then((fresh) => {
+        if (fresh) order.value = fresh;
+      });
+      uiStore.addToast('Оплата получена', 'success');
+    }
+  });
+});
+
+onBeforeUnmount(() => {
+  offRealtime?.();
+  offRealtime = null;
+  realtime.disconnect(`client:${String(route.params['id'] ?? '')}`);
 });
 </script>
 
@@ -65,6 +116,10 @@ onMounted(async () => {
         <div class="flex justify-between">
           <dt class="text-ink-3">Способ</dt>
           <dd>{{ order.channel === 'delivery' ? 'Доставка' : 'Самовывоз' }}</dd>
+        </div>
+        <div v-if="queuePosition" class="flex justify-between" data-testid="order-queue-position">
+          <dt class="text-ink-3">Очередь</dt>
+          <dd>{{ queuePosition.position }}-я позиция · ~{{ queuePosition.eta }} мин</dd>
         </div>
         <div v-if="order.discount > 0" class="flex justify-between text-success">
           <dt>Скидка</dt>

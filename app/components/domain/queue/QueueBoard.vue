@@ -14,6 +14,7 @@
 
 <script setup lang="ts">
 import { useQueue } from '../../../composables/domain/queue/useQueue';
+import { useRealtimeStore } from '../../../stores/realtime';
 import { useUiStore } from '../../../stores/ui';
 import type { KitchenStation, QueueItem, QueueItemStatus } from '../../../types/domains/queue';
 
@@ -22,14 +23,35 @@ const props = defineProps<{
 }>();
 
 const queue = useQueue(props.tenantSlug);
+const realtime = useRealtimeStore();
 const uiStore = useUiStore();
 
 const items = computed(() => queue.items.value);
 const station = computed(() => queue.station.value);
 const loading = computed(() => queue.loading.value);
 
+let offRealtime: (() => void) | null = null;
+let reloadTimer: ReturnType<typeof setTimeout> | null = null;
+
 onMounted(() => {
   void queue.load();
+  // Realtime: queue:updated — доска обновляется без polling. Очередь может
+  // меняться пачками (несколько заказов за раз) — debounce 300ms, чтобы
+  // не спамить REST на серию событий. В mock-режиме сокета нет — событий не будет.
+  offRealtime = realtime.on((event) => {
+    if (event !== 'queue:updated') return;
+    if (reloadTimer) clearTimeout(reloadTimer);
+    reloadTimer = setTimeout(() => {
+      reloadTimer = null;
+      void queue.load();
+    }, 300);
+  });
+});
+
+onBeforeUnmount(() => {
+  offRealtime?.();
+  offRealtime = null;
+  if (reloadTimer) clearTimeout(reloadTimer);
 });
 
 function onStationSelect(next: KitchenStation | null): void {
