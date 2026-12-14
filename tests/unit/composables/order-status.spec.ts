@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { useOrdersStore } from '../../../app/stores/domain/orders';
-import { useOrderStatus } from '../../../app/composables/domain/orders/useOrderStatus';
+import { useOrderStatus, isQueueDoneStatus, isReadyStatus, normalizeOrderStatus } from '../../../app/composables/domain/orders/useOrderStatus';
 import type { Order } from '../../../app/types/domains/orders';
 
 const apiUpdateStatus = vi.fn();
@@ -99,5 +99,46 @@ describe('useOrderStatus — поиск строго по id (P1-2)', () => {
     await advance('a');
 
     expect(apiUpdateStatus).toHaveBeenCalledWith(SLUG, 'a', 'accepted', 3);
+  });
+});
+
+describe('normalizeOrderStatus / isQueueDoneStatus (N10): оба регистра', () => {
+  it('lowercase (фронтовый формат) нормализуется', () => {
+    expect(normalizeOrderStatus('ready')).toBe('ready');
+    expect(normalizeOrderStatus('completed')).toBe('completed');
+    expect(normalizeOrderStatus('cancelled')).toBe('cancelled');
+    expect(normalizeOrderStatus('cooking')).toBe('cooking');
+  });
+
+  it('UPPERCASE (backend order:status_changed.to) нормализуется', () => {
+    expect(normalizeOrderStatus('READY')).toBe('ready');
+    expect(normalizeOrderStatus('COMPLETED')).toBe('completed');
+    expect(normalizeOrderStatus('CANCELLED')).toBe('cancelled');
+    expect(normalizeOrderStatus('CONFIRMED')).toBe('accepted');
+  });
+
+  it('неизвестный статус / null → null', () => {
+    expect(normalizeOrderStatus('DELIVERED')).toBeNull();
+    expect(normalizeOrderStatus('SERVED')).toBeNull();
+    expect(normalizeOrderStatus('whatever')).toBeNull();
+    expect(normalizeOrderStatus(null)).toBeNull();
+  });
+
+  it('isQueueDoneStatus: терминальные в ОБА регистра, остальное — нет', () => {
+    expect(isQueueDoneStatus('ready')).toBe(true);
+    expect(isQueueDoneStatus('READY')).toBe(true);
+    expect(isQueueDoneStatus('completed')).toBe(true);
+    expect(isQueueDoneStatus('CANCELLED')).toBe(true);
+    expect(isQueueDoneStatus('cooking')).toBe(false);
+    expect(isQueueDoneStatus('COOKING')).toBe(false);
+    expect(isQueueDoneStatus('CONFIRMED')).toBe(false);
+    expect(isQueueDoneStatus(null)).toBe(false);
+  });
+
+  it('isReadyStatus: оба регистра, DELIVERED/SERVED не в контракте', () => {
+    expect(isReadyStatus('READY')).toBe(true);
+    expect(isReadyStatus('ready')).toBe(true);
+    expect(isReadyStatus('completed')).toBe(false);
+    expect(isReadyStatus(null)).toBe(false);
   });
 });

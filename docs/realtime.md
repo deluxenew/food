@@ -66,6 +66,18 @@ mock-режим — realtime полностью выключен). Страни�
 `hb:ack {seq}` с тем же seq (делает фабрика). 2 пропуска подряд →
 `error:heartbeat` + дисконнект сервера; socket.io переподключается сам.
 
+## Регистр статусов заказа (N10)
+
+Проекция `order:status_changed` шлёт `to` из backend pgEnum `order_status` —
+UPPERCASE: `CREATED | CONFIRMED | COOKING | READY | DELIVERING | COMPLETED |
+CANCELLED` (`backend/src/database/schema/tenant/orders.ts`). Формат фронтенда
+— lowercase. `normalizeOrderStatus()` (`app/composables/domain/orders/useOrderStatus.ts`)
+принимает ОБА регистра; backend `CONFIRMED` маппится в `accepted` (как
+`ORDER_STATUS_MAP` в mappers). `DELIVERED`/`SERVED` в контракте backend
+отсутствуют — не принимаются. Скрытие позиции очереди на
+`/client/orders/[id]` использует `isQueueDoneStatus`/`isReadyStatus`
+(терминальные: ready/completed/cancelled, оба регистра).
+
 ## Тесты
 
 - `tests/unit/services/socket-factory.spec.ts` — протокол фабрики

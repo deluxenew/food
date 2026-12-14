@@ -25,6 +25,37 @@ export const ORDER_STATUS_FLOW: readonly OrderStatus[] = [
 ];
 
 /**
+ * N10: нормализация статуса из realtime-проекций.
+ * Backend-проекция order:status_changed шлёт `to` из pgEnum order_status —
+ * UPPERCASE ('READY', 'CONFIRMED', ...); фронтенд-формат — lowercase.
+ * Принимаем ОБА регистра; backend CONFIRMED маппится в 'accepted'
+ * (см. ORDER_STATUS_MAP в services/api/mappers.ts). Неизвестный статус → null.
+ * DELIVERED/SERVED в контракте backend отсутствуют — не принимаются.
+ */
+const FRONTEND_STATUSES: ReadonlySet<string> = new Set(Object.keys(ORDER_STATUS_META));
+
+export function normalizeOrderStatus(status: string | null): OrderStatus | null {
+  if (status === null) return null;
+  const lower = status.trim().toLowerCase();
+  if (lower === 'confirmed') return 'accepted';
+  return FRONTEND_STATUSES.has(lower) ? (lower as OrderStatus) : null;
+}
+
+/** Терминальные статусы, после которых позиция в очереди не имеет смысла. */
+const QUEUE_DONE_STATUSES: ReadonlySet<OrderStatus> = new Set(['ready', 'completed', 'cancelled']);
+
+/** Терминальный ли статус (lowercase/uppercase — оба регистра). */
+export function isQueueDoneStatus(status: string | null): boolean {
+  const normalized = normalizeOrderStatus(status);
+  return normalized !== null && QUEUE_DONE_STATUSES.has(normalized);
+}
+
+/** Статус 'ready' (оба регистра) — для тоста «заказ готов». */
+export function isReadyStatus(status: string | null): boolean {
+  return normalizeOrderStatus(status) === 'ready';
+}
+
+/**
  * @param tenantSlug — ref/getter (N4): slug резолвится в момент вызова,
  * поэтому после смены тенанта не «залипает» старое значение.
  */

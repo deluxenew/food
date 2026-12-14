@@ -3,7 +3,7 @@ import { useTenantStore } from '../../../stores/tenant';
 import { useOrders } from '../../../composables/domain/orders/useOrders';
 import { useRealtimeStore } from '../../../stores/realtime';
 import { useUiStore } from '../../../stores/ui';
-import { ORDER_STATUS_META } from '../../../composables/domain/orders/useOrderStatus';
+import { ORDER_STATUS_META, isQueueDoneStatus, isReadyStatus } from '../../../composables/domain/orders/useOrderStatus';
 import { formatDateTime } from '../../../utils/dates';
 import { readOrderToken } from '../../../services/api/endpoints/orders';
 import OrderStatusTimeline from '../../../components/domain/orders/OrderStatusTimeline.vue';
@@ -23,9 +23,6 @@ const loading = ref(true);
 /** Позиция в очереди кухни (realtime order:queue_position). */
 const queuePosition = ref<{ position: number; eta: number } | null>(null);
 let offRealtime: (() => void) | null = null;
-
-/** Статусы, после которых позиция в очереди больше не имеет смысла. */
-const QUEUE_DONE_STATUSES = new Set(['READY', 'DELIVERED', 'SERVED', 'COMPLETED', 'CANCELLED']);
 
 onMounted(async () => {
   if (!tenantStore.slug) {
@@ -67,8 +64,9 @@ onMounted(async () => {
       void orders.loadById(orderId).then((fresh) => {
         if (fresh) order.value = fresh;
       });
-      if (to !== null && QUEUE_DONE_STATUSES.has(to)) queuePosition.value = null;
-      if (to === 'READY') uiStore.addToast(`Заказ №${orderNumber ?? ''} готов!`, 'success');
+      // N10: `to` нормализуется (backend UPPERCASE / frontend lowercase).
+      if (isQueueDoneStatus(to)) queuePosition.value = null;
+      if (isReadyStatus(to)) uiStore.addToast(`Заказ №${orderNumber ?? ''} готов!`, 'success');
       return;
     }
 
