@@ -51,6 +51,24 @@ export function checkoutSignature(items: CartItem[]): string {
   );
 }
 
+/**
+ * N9-5: целостность позиций корзины перед отправкой. Модификатор без
+ * modifierId/optionId (повреждённые persisted-данные) блокирует заказ —
+ * заказ НЕ отправляется, пользователь видит понятную ошибку.
+ */
+export type CartIntegrityResult = { ok: true } | { ok: false; error: string };
+
+export function validateCartIntegrity(items: CartItem[]): CartIntegrityResult {
+  for (const item of items) {
+    for (const modifier of item.modifiers) {
+      if (!modifier.modifierId || !modifier.optionId) {
+        return { ok: false, error: `Позиция «${item.name}» повреждена — удалите и добавьте заново` };
+      }
+    }
+  }
+  return { ok: true };
+}
+
 /** @param tenantSlug — ref/getter (N4): slug резолвится в момент вызова. */
 export function useCheckout(tenantSlug: MaybeRefOrGetter<string>) {
   const cart = useCartStore();
@@ -62,13 +80,18 @@ export function useCheckout(tenantSlug: MaybeRefOrGetter<string>) {
   let idempotencyKey: string | null = null;
   let lastSignature: string | null = null;
 
-  async function submit(values: CheckoutFormValues): Promise<{ order: Order | null; errors: CheckoutValidationResult['errors'] }> {
+  async function submit(values: CheckoutFormValues): Promise<{ order: Order | null; errors: CheckoutValidationResult['errors']; error?: string }> {
     if (cart.isEmpty) {
       return { order: null, errors: {} };
     }
     const validation = validateCheckout(cart.channel, values);
     if (!validation.valid) {
       return { order: null, errors: validation.errors };
+    }
+    // N9-5: повреждённые позиции блокируют отправку (без тихого дропа).
+    const integrity = validateCartIntegrity(cart.items);
+    if (!integrity.ok) {
+      return { order: null, errors: {}, error: integrity.error };
     }
     if (values.promoCode) {
       cart.applyPromoCode(values.promoCode);

@@ -16,8 +16,12 @@ export type PaymentStatus = 'pending' | 'paid' | 'refunded' | 'failed';
 /** Модификатор, зафиксированный в момент заказа. */
 export interface CartModifier {
   optionId: ID;
-  /** Id группы-модификатора (backend принимает пары modifierId/optionId). */
-  modifierId?: ID;
+  /**
+   * Id группы-модификатора (backend принимает пары modifierId/optionId).
+   * N9-5: обязателен — тихий дроп модификатора при отправке недопустим;
+   * повреждённые persisted-данные отбиваются валидацией checkout/mappers.
+   */
+  modifierId: ID;
   name: string;
   priceDelta: MoneyCents;
 }

@@ -3,8 +3,8 @@ import { createPinia, setActivePinia } from 'pinia';
 import { useCartStore } from '../../../app/stores/cart';
 import type { CartModifier } from '../../../app/types/domains/orders';
 
-const CHEESE: CartModifier = { optionId: 'mod-cheese', name: 'Сыр', priceDelta: 5000 };
-const SAUCE: CartModifier = { optionId: 'mod-sauce', name: 'Соус', priceDelta: 0 };
+const CHEESE: CartModifier = { modifierId: 'grp-cheese', optionId: 'mod-cheese', name: 'Сыр', priceDelta: 5000 };
+const SAUCE: CartModifier = { modifierId: 'grp-sauce', optionId: 'mod-sauce', name: 'Соус', priceDelta: 0 };
 
 describe('cart store', () => {
   beforeEach(() => {

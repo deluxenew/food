@@ -207,7 +207,7 @@ describe('orders', () => {
     expect(order.items[0]?.unitPrice).toBe(25_000);
   });
 
-  it('toCreateOrderBody: адрес только для доставки, модификаторы без modifierId отбрасываются', () => {
+  it('toCreateOrderBody: адрес только для доставки; модификатор без id — ошибка (N9-5)', () => {
     const items: CartItem[] = [
       {
         lineId: 'line-1',
@@ -219,7 +219,6 @@ describe('orders', () => {
         imageUrl: null,
         modifiers: [
           { modifierId: 'mod-1', optionId: 'opt-1', name: 'Соус', priceDelta: 3_000 },
-          { name: 'без id', priceDelta: 0 },
         ],
         note: 'без лука',
       },
@@ -233,6 +232,15 @@ describe('orders', () => {
 
     const deliveryBody = toCreateOrderBody(items, { channel: 'delivery', deliveryAddress: 'ул. Ленина, 1' });
     expect(deliveryBody.deliveryAddress).toEqual({ text: 'ул. Ленина, 1' });
+
+    // N9-5: тихий дроп запрещён — повреждённый модификатор бросает ошибку.
+    const corrupted: CartItem[] = [
+      {
+        ...items[0]!,
+        modifiers: [{ optionId: 'opt-2', name: 'без id', priceDelta: 0 } as CartItem['modifiers'][number]],
+      },
+    ];
+    expect(() => toCreateOrderBody(corrupted, pickup)).toThrow(/INVALID_MODIFIER/);
   });
 });
 

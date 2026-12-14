@@ -209,10 +209,14 @@ export function toCreateOrderBody(items: CartItem[], checkout: CheckoutRequest):
     items: items.map((item) => ({
       productId: item.productId,
       quantity: item.quantity,
-      // Backend принимает только ссылки modifierId/optionId.
-      modifiers: item.modifiers
-        .filter((modifier) => modifier.modifierId)
-        .map((modifier) => ({ modifierId: modifier.modifierId as string, optionId: modifier.optionId })),
+      // N9-5: строгий маппинг без тихого фильтра — модификатор без id
+      // это ошибка (повреждённые persisted-данные), а не молчаливый дроп.
+      modifiers: item.modifiers.map((modifier) => {
+        if (!modifier.modifierId || !modifier.optionId) {
+          throw new Error(`INVALID_MODIFIER: позиция «${item.name}» повреждена`);
+        }
+        return { modifierId: modifier.modifierId, optionId: modifier.optionId };
+      }),
       comment: item.note ?? undefined,
     })),
     comment: checkout.note,

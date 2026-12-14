@@ -14,7 +14,7 @@ const ordersBase: Order[] = [
     status: 'created',
     paymentStatus: 'pending',
     items: [
-      { productId: 'pr-1', name: 'Шаурма с курицей', quantity: 1, unitPrice: 40000, modifiers: [{ optionId: 'mgo-2', name: '35 см (большая)', priceDelta: 8000 }], note: null },
+      { productId: 'pr-1', name: 'Шаурма с курицей', quantity: 1, unitPrice: 40000, modifiers: [{ modifierId: 'mg-1', optionId: 'mgo-2', name: '35 см (большая)', priceDelta: 8000 }], note: null },
       { productId: 'pr-5', name: 'Кола 0.5', quantity: 1, unitPrice: 7000, modifiers: [], note: null },
     ],
     subtotal: 47000,
@@ -90,7 +90,7 @@ const ordersBase: Order[] = [
     status: 'delivering',
     paymentStatus: 'paid',
     items: [
-      { productId: 'pr-3', name: 'Шаурма vegetable', quantity: 1, unitPrice: 28000, modifiers: [{ optionId: 'mgo-7', name: 'Сыр', priceDelta: 5000 }], note: null },
+      { productId: 'pr-3', name: 'Шаурма vegetable', quantity: 1, unitPrice: 28000, modifiers: [{ modifierId: 'mg-3', optionId: 'mgo-7', name: 'Сыр', priceDelta: 5000 }], note: null },
       { productId: 'pr-7', name: 'Соус чесночный', quantity: 2, unitPrice: 4000, modifiers: [], note: null },
     ],
     subtotal: 36000,

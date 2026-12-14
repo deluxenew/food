@@ -35,6 +35,8 @@
 
     <PaymentMethodSelector v-model="values.paymentMethodId" :methods="paymentMethods" />
 
+    <p v-if="formError" class="text-sm text-danger" data-testid="checkout-error">{{ formError }}</p>
+
     <AppButton type="submit" :loading="loading" :disabled="!hydrated" data-testid="checkout-submit">
       Оформить заказ
     </AppButton>
@@ -72,6 +74,8 @@ const values = reactive<CheckoutFormValues>({
   note: '',
 });
 const errors = ref<Partial<Record<keyof CheckoutFormValues, string>>>({});
+/** N9-5: ошибка целостности корзины (повреждённый модификатор). */
+const formError = ref<string | null>(null);
 const loading = ref(false);
 /** До гидрации кнопка disabled — нативная отправка формы заблокирована. */
 const hydrated = ref(false);
@@ -90,6 +94,7 @@ async function onSubmit(): Promise<void> {
   try {
     const result = await checkout.submit(values);
     errors.value = result.errors;
+    formError.value = result.error ?? null;
     if (result.order) {
       // Сначала emit (редирект), потом очистка корзины — иначе очистка
       // размонтирует форму до emit и navigation потеряется.
