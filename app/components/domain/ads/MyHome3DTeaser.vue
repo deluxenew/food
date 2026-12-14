@@ -22,7 +22,7 @@
 
 <script setup lang="ts">
 import { useAdTracking } from '../../../composables/domain/ads/useAdTracking';
-import type { AdCampaign, AdCreative, AdSlotType } from '../../../types/domains/ads';
+import type { AdCampaign, AdSlotType } from '../../../types/domains/ads';
 
 const props = defineProps<{
   campaign: AdCampaign;
@@ -33,7 +33,9 @@ const props = defineProps<{
 
 const tracking = useAdTracking();
 
-const creative: AdCreative = props.campaign.creative;
+// N9-8: reactive — снимок props.campaign.creative устаревал при обновлении
+// кампании родителем; computed всегда даёт актуальный creative.
+const creative = computed(() => props.campaign.creative);
 const previewOpen = ref(false);
 
 // Lazy-компонент: Three.js-сцена будет подключена здесь позже.
