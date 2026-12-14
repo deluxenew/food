@@ -2,6 +2,7 @@
 
 import { defineStore } from 'pinia';
 import type { ID } from '../types/common';
+import { safeUUID } from '../utils/uuid';
 
 export type ToastType = 'info' | 'success' | 'warning' | 'danger';
 
@@ -18,8 +19,6 @@ interface UiState {
   mobileNavOpen: boolean;
 }
 
-let toastCounter = 0;
-
 export const useUiStore = defineStore('ui', {
   state: (): UiState => ({
     toasts: [],
@@ -29,8 +28,8 @@ export const useUiStore = defineStore('ui', {
 
   actions: {
     addToast(message: string, type: ToastType = 'info'): ID {
-      toastCounter += 1;
-      const id = `toast-${toastCounter}`;
+      // N9-3: id через safeUUID, без модульного счётчика.
+      const id = `toast-${safeUUID()}`;
       this.toasts.push({ id, message, type });
       return id;
     },
