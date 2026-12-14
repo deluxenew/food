@@ -37,7 +37,14 @@ test('гость оформляет заказ самовывозом', async ({
 
 test('доставка требует адрес и считает доставку', async ({ page }) => {
   await gotoReady(page, '/client/menu');
-  await page.getByTestId('add-to-cart').first().click();
+
+  // Клик до гидрации (dev-режим + параллельная нагрузка) может быть
+  // проигнорирован: кнопка есть в SSR, но обработчик Vue ещё не прикреплён.
+  // Повторяем, пока корзина реально не примет товар (cart-count → 1).
+  await expect(async () => {
+    await page.getByTestId('add-to-cart').first().click();
+    await expect(page.getByTestId('cart-count')).toHaveText('1');
+  }).toPass({ timeout: 30_000 });
 
   await gotoReady(page, '/client/cart');
   await page.getByTestId('channel-delivery').click();
