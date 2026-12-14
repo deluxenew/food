@@ -53,5 +53,13 @@ export const useDeliveryStore = defineStore('delivery', {
       const index = this.active.findIndex((item) => item.id === id);
       if (index >= 0) this.active[index] = updated;
     },
+
+    /** Полный сброс tenant-scoped состояния (при смене тенанта, N4). */
+    reset(): void {
+      this.couriers = [];
+      this.active = [];
+      this.loading = false;
+      this.error = null;
+    },
   },
 });

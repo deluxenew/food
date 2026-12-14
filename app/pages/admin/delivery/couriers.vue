@@ -7,7 +7,7 @@ import type { Courier } from '../../../types/domains/delivery';
 definePageMeta({ layout: 'admin', middleware: ['rbac'], rbac: ['tenant_owner', 'tenant_manager'] });
 
 const tenantStore = useTenantStore();
-const couriers = useCouriers(tenantStore.slug ?? '');
+const couriers = useCouriers(() => tenantStore.slug ?? '');
 
 const columns: TableColumn[] = [
   { key: 'name', label: 'Курьер' },

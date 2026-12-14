@@ -1,5 +1,6 @@
 /** Выручка и топ-товары + подготовка данных для графиков. */
 
+import { computed, toValue, type MaybeRefOrGetter } from 'vue';
 import { useAnalyticsStore } from '../../../stores/domain/analytics';
 import type { RevenuePoint } from '../../../types/domains/analytics';
 
@@ -13,7 +14,11 @@ export function normalizeSeries(points: RevenuePoint[]): { x: number; y: number 
   }));
 }
 
-export function useRevenueAnalytics(tenantSlug: string) {
+/**
+ * @param tenantSlug — ref/getter (N4): slug резолвится в момент вызова,
+ * поэтому после смены тенанта не «залипает» старое значение.
+ */
+export function useRevenueAnalytics(tenantSlug: MaybeRefOrGetter<string>) {
   const store = useAnalyticsStore();
 
   return {
@@ -22,7 +27,7 @@ export function useRevenueAnalytics(tenantSlug: string) {
     topProducts: computed(() => store.topProducts),
     funnel: computed(() => store.funnel),
     loading: computed(() => store.loading),
-    load: () => store.loadDashboard(tenantSlug),
+    load: () => store.loadDashboard(toValue(tenantSlug)),
     normalizeSeries,
   };
 }

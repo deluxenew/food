@@ -9,8 +9,8 @@ import OrderList from '../../components/domain/orders/OrderList.vue';
 definePageMeta({ layout: 'admin', middleware: ['rbac'], rbac: ['tenant_owner', 'tenant_manager'] });
 
 const tenantStore = useTenantStore();
-const metrics = useDashboardMetrics(tenantStore.slug ?? '');
-const orders = useOrders(tenantStore.slug ?? '');
+const metrics = useDashboardMetrics(() => tenantStore.slug ?? '');
+const orders = useOrders(() => tenantStore.slug ?? '');
 
 onMounted(() => {
   const slug = tenantStore.slug;

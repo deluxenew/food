@@ -12,7 +12,7 @@ definePageMeta({ layout: 'client' });
 
 const tenantStore = useTenantStore();
 const auth = useAuthStore();
-const orders = useOrders(tenantStore.slug ?? '');
+const orders = useOrders(() => tenantStore.slug ?? '');
 const myOrders = useMyOrders(() => tenantStore.slug ?? '');
 
 // Real backend: GET /orders доступен только персоналу — гость не тянет список.

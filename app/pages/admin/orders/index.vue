@@ -10,7 +10,7 @@ import type { OrderStatus } from '../../../types/domains/orders';
 definePageMeta({ layout: 'admin', middleware: ['rbac'], rbac: ['tenant_owner', 'tenant_manager'] });
 
 const tenantStore = useTenantStore();
-const orders = useOrders(tenantStore.slug ?? '');
+const orders = useOrders(() => tenantStore.slug ?? '');
 const realtime = useRealtimeStore();
 const uiStore = useUiStore();
 

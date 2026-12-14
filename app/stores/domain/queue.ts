@@ -62,5 +62,13 @@ export const useQueueStore = defineStore('queue', {
     setStation(station: KitchenStation | null): void {
       this.station = station;
     },
+
+    /** Полный сброс tenant-scoped состояния (при смене тенанта, N4). */
+    reset(): void {
+      this.items = [];
+      this.station = null;
+      this.loading = false;
+      this.error = null;
+    },
   },
 });

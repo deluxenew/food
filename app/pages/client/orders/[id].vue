@@ -14,7 +14,7 @@ definePageMeta({ layout: 'client' });
 const route = useRoute();
 const router = useRouter();
 const tenantStore = useTenantStore();
-const orders = useOrders(tenantStore.slug ?? '');
+const orders = useOrders(() => tenantStore.slug ?? '');
 const realtime = useRealtimeStore();
 const uiStore = useUiStore();
 

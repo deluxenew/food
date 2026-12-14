@@ -34,7 +34,8 @@ const featured = computed(() => menu.products.value.slice(0, 6));
 const loading = computed(() => menu.loading.value);
 
 // P2-1: «Популярное» грузится на SSR — витрина главной отдаётся с контентом.
-await useAsyncData(`home-featured:${tenantStore.slug}`, async () => {
+// N4: reactive key — при смене тенанта Nuxt перезагрузит данные под новым ключом.
+await useAsyncData(computed(() => `home-featured:${tenantStore.slug ?? ''}`), async () => {
   if (!tenantStore.slug) return false;
   await menu.loadAll();
   return true;

@@ -1,5 +1,6 @@
 /** Курьеры: список и статусы. */
 
+import { computed, toValue, type MaybeRefOrGetter } from 'vue';
 import { useDeliveryStore } from '../../../stores/domain/delivery';
 import type { Courier, CourierStatus } from '../../../types/domains/delivery';
 
@@ -9,11 +10,15 @@ export const COURIER_STATUS_META: Record<CourierStatus, { label: string; tone: '
   offline: { label: 'Не на смене', tone: 'neutral' },
 };
 
-export function useCouriers(tenantSlug: string) {
+/**
+ * @param tenantSlug — ref/getter (N4): slug резолвится в момент вызова,
+ * поэтому после смены тенанта не «залипает» старое значение.
+ */
+export function useCouriers(tenantSlug: MaybeRefOrGetter<string>) {
   const store = useDeliveryStore();
 
   async function load(): Promise<Courier[]> {
-    await store.load(tenantSlug);
+    await store.load(toValue(tenantSlug));
     return store.couriers;
   }
 

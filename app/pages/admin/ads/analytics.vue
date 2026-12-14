@@ -7,7 +7,7 @@ import AdFunnelChart from '../../../components/domain/analytics/AdFunnelChart.vu
 definePageMeta({ layout: 'admin', middleware: ['rbac'], rbac: ['tenant_owner', 'tenant_manager'] });
 
 const tenantStore = useTenantStore();
-const analytics = useRevenueAnalytics(tenantStore.slug ?? '');
+const analytics = useRevenueAnalytics(() => tenantStore.slug ?? '');
 
 onMounted(() => {
   if (tenantStore.slug) {

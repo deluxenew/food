@@ -6,7 +6,7 @@ import type { TableColumn } from '../../types/common';
 definePageMeta({ layout: 'admin', middleware: ['rbac'], rbac: ['tenant_owner', 'tenant_manager'] });
 
 const tenantStore = useTenantStore();
-const orders = useOrders(tenantStore.slug ?? '');
+const orders = useOrders(() => tenantStore.slug ?? '');
 
 const columns: TableColumn[] = [
   { key: 'name', label: 'Клиент' },

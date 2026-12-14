@@ -56,5 +56,17 @@ export const useAnalyticsStore = defineStore('analytics', {
         this.loading = false;
       }
     },
+
+    /**
+     * Сброс tenant-scoped состояния (при смене тенанта, N4).
+     * platformMetrics — платформенный, не сбрасываем.
+     */
+    reset(): void {
+      this.metrics = null;
+      this.revenue = [];
+      this.topProducts = [];
+      this.funnel = [];
+      this.loading = false;
+    },
   },
 });

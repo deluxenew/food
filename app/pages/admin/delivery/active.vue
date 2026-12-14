@@ -11,7 +11,7 @@ import type { DeliveryAssignment, DeliveryAssignmentStatus } from '../../../type
 definePageMeta({ layout: 'admin', middleware: ['rbac'], rbac: ['tenant_owner', 'tenant_manager'] });
 
 const tenantStore = useTenantStore();
-const delivery = useDelivery(tenantStore.slug ?? '');
+const delivery = useDelivery(() => tenantStore.slug ?? '');
 const uiStore = useUiStore();
 
 const columns: TableColumn[] = [

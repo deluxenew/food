@@ -9,7 +9,7 @@ import type { Payment } from '../../types/domains/payments';
 definePageMeta({ layout: 'admin', middleware: ['rbac'], rbac: ['tenant_owner', 'tenant_manager'] });
 
 const tenantStore = useTenantStore();
-const payments = usePayments(tenantStore.slug ?? '');
+const payments = usePayments(() => tenantStore.slug ?? '');
 
 const columns: TableColumn[] = [
   { key: 'createdAt', label: 'Когда' },

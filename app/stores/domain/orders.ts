@@ -84,5 +84,14 @@ export const useOrdersStore = defineStore('orders', {
     setStatusFilter(status: OrderStatus | null): void {
       this.statusFilter = status;
     },
+
+    /** Полный сброс tenant-scoped состояния (при смене тенанта, N4). */
+    reset(): void {
+      this.orders = [];
+      this.current = null;
+      this.loading = false;
+      this.error = null;
+      this.statusFilter = null;
+    },
   },
 });

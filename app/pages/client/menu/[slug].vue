@@ -12,7 +12,8 @@ const menu = useMenu(computed(() => tenantStore.slug ?? ''));
 const slug = String(route.params['slug'] ?? '');
 
 // P2-1: товар рендерится на SSR — контент виден в HTML, а не после гидрации.
-const { data: product } = await useAsyncData(`product:${tenantStore.slug}:${slug}`, () =>
+// N4: reactive key — при смене тенанта Nuxt перезагрузит товар под новым ключом.
+const { data: product } = await useAsyncData(computed(() => `product:${tenantStore.slug ?? ''}:${slug}`), () =>
   menu.loadProduct(slug),
 );
 

@@ -3,6 +3,7 @@
  * composable добавляет состояние store.
  */
 
+import { computed, toValue, type MaybeRefOrGetter } from 'vue';
 import { useMenuStore } from '../../../stores/domain/menu';
 import type { Product, ProductFilters } from '../../../types/domains/menu';
 
@@ -22,7 +23,11 @@ export function applyProductFilters(products: Product[], filters: Partial<Produc
   });
 }
 
-export function useProductFilters(tenantSlug: string) {
+/**
+ * @param tenantSlug — ref/getter (N4): slug резолвится в момент вызова,
+ * поэтому после смены тенанта не «залипает» старое значение.
+ */
+export function useProductFilters(tenantSlug: MaybeRefOrGetter<string>) {
   const store = useMenuStore();
 
   function setFilters(filters: Partial<ProductFilters>): void {
@@ -35,7 +40,7 @@ export function useProductFilters(tenantSlug: string) {
 
   /** Перезагрузить с текущими фильтрами. */
   async function apply(): Promise<void> {
-    await store.loadProducts(tenantSlug);
+    await store.loadProducts(toValue(tenantSlug));
   }
 
   return {

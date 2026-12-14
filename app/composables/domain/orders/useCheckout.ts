@@ -1,5 +1,6 @@
 /** Оформление заказа: валидация формы → создание заказа. */
 
+import { toValue, type MaybeRefOrGetter } from 'vue';
 import { useCartStore } from '../../../stores/cart';
 import { useOrdersStore } from '../../../stores/domain/orders';
 import { isPhone, isRequired } from '../../../utils/validators';
@@ -50,7 +51,8 @@ export function checkoutSignature(items: CartItem[]): string {
   );
 }
 
-export function useCheckout(tenantSlug: string) {
+/** @param tenantSlug — ref/getter (N4): slug резолвится в момент вызова. */
+export function useCheckout(tenantSlug: MaybeRefOrGetter<string>) {
   const cart = useCartStore();
   const orders = useOrdersStore();
 
@@ -85,7 +87,7 @@ export function useCheckout(tenantSlug: string) {
       paymentMethodId: values.paymentMethodId || undefined,
       note: values.note || undefined,
     };
-    const order = await orders.create(tenantSlug, [...cart.items], request, idempotencyKey);
+    const order = await orders.create(toValue(tenantSlug), [...cart.items], request, idempotencyKey);
     if (order) {
       // Успех: следующий заказ получает новый ключ.
       idempotencyKey = null;

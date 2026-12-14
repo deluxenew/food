@@ -5,7 +5,7 @@ import { useCategories } from '../../../composables/domain/menu/useCategories';
 definePageMeta({ layout: 'admin', middleware: ['rbac'], rbac: ['tenant_owner', 'tenant_manager'] });
 
 const tenantStore = useTenantStore();
-const categories = useCategories(tenantStore.slug ?? '');
+const categories = useCategories(() => tenantStore.slug ?? '');
 
 onMounted(() => {
   if (tenantStore.slug) {

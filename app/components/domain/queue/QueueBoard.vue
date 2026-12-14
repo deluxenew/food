@@ -22,7 +22,7 @@ const props = defineProps<{
   tenantSlug: string;
 }>();
 
-const queue = useQueue(props.tenantSlug);
+const queue = useQueue(() => props.tenantSlug);
 const realtime = useRealtimeStore();
 const uiStore = useUiStore();
 

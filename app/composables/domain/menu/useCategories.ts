@@ -1,13 +1,18 @@
 /** Категории меню. */
 
+import { computed, toValue, type MaybeRefOrGetter } from 'vue';
 import { useMenuStore } from '../../../stores/domain/menu';
 import type { Category } from '../../../types/domains/menu';
 
-export function useCategories(tenantSlug: string) {
+/**
+ * @param tenantSlug — ref/getter (N4): slug резолвится в момент вызова,
+ * поэтому после смены тенанта не «залипает» старое значение.
+ */
+export function useCategories(tenantSlug: MaybeRefOrGetter<string>) {
   const store = useMenuStore();
 
   async function load(): Promise<Category[]> {
-    await store.loadCategories(tenantSlug);
+    await store.loadCategories(toValue(tenantSlug));
     return store.categories;
   }
 

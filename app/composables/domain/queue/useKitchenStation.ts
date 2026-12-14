@@ -1,5 +1,6 @@
 /** Кухонные станции: метаданные и фильтр. */
 
+import { computed, toValue, type MaybeRefOrGetter } from 'vue';
 import { useQueueStore } from '../../../stores/domain/queue';
 import type { KitchenStation } from '../../../types/domains/queue';
 
@@ -12,7 +13,8 @@ export const STATION_META: Record<KitchenStation, { label: string }> = {
 
 export const STATIONS: readonly KitchenStation[] = ['grill', 'cold', 'cashier', 'delivery'];
 
-export function useKitchenStation(tenantSlug: string) {
+/** @param tenantSlug — ref/getter (N4): резолвится реактивно. */
+export function useKitchenStation(tenantSlug: MaybeRefOrGetter<string>) {
   const store = useQueueStore();
 
   function select(station: KitchenStation | null): void {
@@ -24,6 +26,6 @@ export function useKitchenStation(tenantSlug: string) {
     meta: STATION_META,
     active: computed(() => store.station),
     select,
-    tenantSlug,
+    tenantSlug: computed(() => toValue(tenantSlug)),
   };
 }

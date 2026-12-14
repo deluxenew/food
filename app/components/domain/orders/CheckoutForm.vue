@@ -56,8 +56,8 @@ const emit = defineEmits<{
 }>();
 
 const cart = useCart();
-const checkout = useCheckout(props.tenantSlug);
-const payments = usePayments(props.tenantSlug);
+const checkout = useCheckout(() => props.tenantSlug);
+const payments = usePayments(() => props.tenantSlug);
 
 const channel = computed(() => cart.channel.value);
 const setChannel = cart.setChannel;

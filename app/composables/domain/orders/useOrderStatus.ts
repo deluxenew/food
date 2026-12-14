@@ -1,5 +1,6 @@
 /** Метаданные статусов заказов + переходы. */
 
+import { toValue, type MaybeRefOrGetter } from 'vue';
 import { useOrdersStore } from '../../../stores/domain/orders';
 import type { OrderStatus } from '../../../types/domains/orders';
 import type { BadgeTone } from '../../../types/common';
@@ -23,7 +24,11 @@ export const ORDER_STATUS_FLOW: readonly OrderStatus[] = [
   'completed',
 ];
 
-export function useOrderStatus(tenantSlug: string) {
+/**
+ * @param tenantSlug — ref/getter (N4): slug резолвится в момент вызова,
+ * поэтому после смены тенанта не «залипает» старое значение.
+ */
+export function useOrderStatus(tenantSlug: MaybeRefOrGetter<string>) {
   const store = useOrdersStore();
 
   /** Строго заказ по id: current берём только если это он же (не чужой заказ). */
@@ -38,13 +43,13 @@ export function useOrderStatus(tenantSlug: string) {
     const currentIndex = ORDER_STATUS_FLOW.indexOf(order.status);
     if (currentIndex < 0 || currentIndex >= ORDER_STATUS_FLOW.length - 1) return;
     const next = ORDER_STATUS_FLOW[currentIndex + 1]!;
-    await store.updateStatus(tenantSlug, id, next, order.version);
+    await store.updateStatus(toValue(tenantSlug), id, next, order.version);
   }
 
   async function cancel(id: string): Promise<void> {
     const order = findOrder(id);
     if (!order) return;
-    await store.updateStatus(tenantSlug, id, 'cancelled', order.version);
+    await store.updateStatus(toValue(tenantSlug), id, 'cancelled', order.version);
   }
 
   return { meta: ORDER_STATUS_META, advance, cancel };

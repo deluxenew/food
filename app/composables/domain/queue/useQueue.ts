@@ -1,14 +1,19 @@
 /** Кухонная очередь. */
 
+import { computed, toValue, type MaybeRefOrGetter } from 'vue';
 import { useQueueStore } from '../../../stores/domain/queue';
 import type { KitchenStation, QueueItem, QueueItemStatus } from '../../../types/domains/queue';
 
-export function useQueue(tenantSlug: string) {
+/**
+ * @param tenantSlug — ref/getter (N4): slug резолвится в момент вызова,
+ * поэтому после смены тенанта не «залипает» старое значение.
+ */
+export function useQueue(tenantSlug: MaybeRefOrGetter<string>) {
   const store = useQueueStore();
 
   async function load(station?: KitchenStation): Promise<QueueItem[]> {
     if (station !== undefined) store.setStation(station);
-    await store.load(tenantSlug);
+    await store.load(toValue(tenantSlug));
     return store.items;
   }
 

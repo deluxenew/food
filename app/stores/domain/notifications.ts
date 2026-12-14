@@ -59,5 +59,11 @@ export const useNotificationsStore = defineStore('notifications', {
         item.read = true;
       }
     },
+
+    /** Сброс tenant-scoped состояния (при смене тенанта, N4). */
+    reset(): void {
+      this.items = [];
+      this.loading = false;
+    },
   },
 });

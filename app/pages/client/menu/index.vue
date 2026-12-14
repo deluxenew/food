@@ -14,7 +14,8 @@ const menu = useMenu(tenantSlug);
 
 // P2-1: данные грузятся на SSR — меню попадает в HTML (crawlable, без пустого flash).
 // На клиенте handler не повторяется: результат уже в payload.
-await useAsyncData(`menu:${tenantSlug.value}`, async () => {
+// N4: reactive key — при смене тенанта Nuxt перезагрузит меню под новым ключом.
+await useAsyncData(computed(() => `menu:${tenantSlug.value}`), async () => {
   if (!tenantSlug.value) return false;
   await menu.loadAll();
   return true;

@@ -70,5 +70,16 @@ export const usePaymentsStore = defineStore('payments', {
       const index = this.subscriptions.findIndex((item) => item.tenantSlug === tenantSlug);
       if (index >= 0) this.subscriptions[index] = updated;
     },
+
+    /**
+     * Сброс tenant-scoped состояния (при смене тенанта, N4): методы и платежи.
+     * Тарифы и подписки — платформенные данные, не зависят от тенанта.
+     */
+    reset(): void {
+      this.methods = [];
+      this.payments = [];
+      this.loading = false;
+      this.error = null;
+    },
   },
 });

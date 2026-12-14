@@ -7,7 +7,7 @@
  * ретрай с сохранённым гостевым токеном). К staff-списку не обращаемся.
  */
 
-import { ref } from 'vue';
+import { ref, toValue, type MaybeRefOrGetter } from 'vue';
 import { ordersApi } from '../../../services/api/endpoints/orders';
 import {
   readMyOrders,
@@ -15,13 +15,14 @@ import {
   type MyOrderRecord,
 } from '../../../services/orders/my-orders-registry';
 
-export function useMyOrders(tenantSlug: () => string) {
+/** @param tenantSlug — ref/getter (N4): slug резолвится в момент вызова. */
+export function useMyOrders(tenantSlug: MaybeRefOrGetter<string>) {
   const records = ref<MyOrderRecord[]>([]);
   const loading = ref(false);
 
   /** Читает реестр тенанта и обновляет статусы заказов (один за другим). */
   async function load(): Promise<MyOrderRecord[]> {
-    const slug = tenantSlug();
+    const slug = toValue(tenantSlug);
     if (!slug) return records.value;
     loading.value = true;
     records.value = readMyOrders(slug);
