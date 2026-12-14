@@ -4,6 +4,7 @@ import { useOrders } from '../../../composables/domain/orders/useOrders';
 import { useRealtimeStore } from '../../../stores/realtime';
 import { useUiStore } from '../../../stores/ui';
 import { ORDER_STATUS_FLOW, ORDER_STATUS_META } from '../../../composables/domain/orders/useOrderStatus';
+import { paginate } from '../../../utils/pagination';
 import OrderList from '../../../components/domain/orders/OrderList.vue';
 import type { OrderStatus } from '../../../types/domains/orders';
 
@@ -16,6 +17,11 @@ const uiStore = useUiStore();
 
 const statusFilter = ref<OrderStatus | null>(null);
 const statuses: OrderStatus[] = [...ORDER_STATUS_FLOW, 'cancelled'];
+
+/** N8: клиентская пагинация списка заказов — 20 на страницу. */
+const PAGE_SIZE = 20;
+const page = ref(1);
+const paged = computed(() => paginate(orders.orders.value, page.value, PAGE_SIZE));
 
 let offRealtime: (() => void) | null = null;
 let reloadTimer: ReturnType<typeof setTimeout> | null = null;
@@ -48,6 +54,8 @@ onBeforeUnmount(() => {
 
 async function onFilter(status: OrderStatus | null): Promise<void> {
   statusFilter.value = status;
+  // Смена фильтра — возвращаемся на первую страницу.
+  page.value = 1;
   if (tenantStore.slug) {
     await orders.load(status ?? undefined);
   }
@@ -81,6 +89,14 @@ async function onFilter(status: OrderStatus | null): Promise<void> {
       </button>
     </div>
 
-    <OrderList :orders="orders.orders.value" :loading="orders.loading.value" link-to="/admin/orders/" />
+    <OrderList :orders="paged.items" :loading="orders.loading.value" link-to="/admin/orders/" />
+
+    <!-- N8: пагинация (видна при >1 страницы; data-testid прокидывается в nav). -->
+    <AppPagination
+      v-model="page"
+      :page="paged.page"
+      :total-pages="paged.totalPages"
+      data-testid="orders-pagination"
+    />
   </div>
 </template>

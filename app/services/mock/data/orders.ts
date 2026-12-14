@@ -5,7 +5,7 @@ import type { Order } from '../../../types/domains/orders';
 const now = Date.now();
 const minutes = (m: number) => new Date(now - m * 60_000).toISOString();
 
-export const orders: Order[] = [
+const ordersBase: Order[] = [
   {
     id: 'ord-1',
     tenantSlug: 'demo-shaurma',
@@ -185,3 +185,60 @@ export const orders: Order[] = [
     updatedAt: minutes(8),
   },
 ];
+
+/**
+ * N8: фоллер-заказы — у demo-shaurma в списке ≥25 заказов (6 базовых + 20),
+ * чтобы пагинация админки (20 на страницу) была демонстрируема в mock/e2e.
+ * Статусы только completed/cancelled (история): кухня/очередь не затрагиваются.
+ * Детерминированы: номера 1036..1017, даты убывают, суммы согласованы.
+ */
+const FILLER_CUSTOMERS = [
+  { name: 'Алла', phone: '+79002223311' },
+  { name: 'Борис', phone: '+79004445522' },
+  { name: 'Вера', phone: '+79006667733' },
+  { name: 'Глеб', phone: '+79008889944' },
+] as const;
+
+const FILLER_PRODUCTS = [
+  { productId: 'pr-1', name: 'Шаурма с курицей', unitPrice: 32000 },
+  { productId: 'pr-2', name: 'Шаурма с говядиной острая', unitPrice: 38000 },
+  { productId: 'pr-4', name: 'Картофель фри', unitPrice: 12000 },
+  { productId: 'pr-6', name: 'Чай холодный', unitPrice: 6500 },
+] as const;
+
+function fillerOrder(index: number): Order {
+  const customer = FILLER_CUSTOMERS[index % FILLER_CUSTOMERS.length]!;
+  const product = FILLER_PRODUCTS[index % FILLER_PRODUCTS.length]!;
+  const quantity = (index % 2) + 1;
+  const cancelled = index % 3 === 2;
+  const subtotal = product.unitPrice * quantity;
+  return {
+    id: `ord-fill-${index + 1}`,
+    tenantSlug: 'demo-shaurma',
+    number: 1036 - index,
+    channel: 'pickup',
+    status: cancelled ? 'cancelled' : 'completed',
+    paymentStatus: cancelled ? 'refunded' : 'paid',
+    items: [
+      { productId: product.productId, name: product.name, quantity, unitPrice: product.unitPrice, modifiers: [], note: null },
+    ],
+    subtotal,
+    deliveryFee: 0,
+    discount: 0,
+    total: subtotal,
+    currency: 'RUB',
+    customerName: customer.name,
+    customerPhone: customer.phone,
+    deliveryAddress: null,
+    promoCode: null,
+    note: null,
+    courierId: null,
+    estimatedReadyAt: null,
+    createdAt: minutes(320 + index * 45),
+    updatedAt: minutes(300 + index * 45),
+  };
+}
+
+const fillerOrders: Order[] = Array.from({ length: 20 }, (_, index) => fillerOrder(index));
+
+export const orders: Order[] = [...ordersBase, ...fillerOrders];

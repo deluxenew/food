@@ -74,6 +74,10 @@ async function rawRequest<T>(path: string, options: ApiRequestOptions, token: st
     headers,
     timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     signal: options.signal,
+    // N8: идемпотентные GET — одна повторная попытка на сетевых ошибках/5xx
+    // (семантика ofetch retry). Мутации (POST/PATCH/DELETE) не ретраятся:
+    // повтор мог бы задвоить заказ/операцию.
+    retry: (options.method ?? 'GET') === 'GET' ? 1 : 0,
   });
 }
 

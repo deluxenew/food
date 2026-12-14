@@ -83,4 +83,18 @@ describe('http (P2-5)', () => {
     expect(result.items).toEqual([{ id: 'o1' }]);
     expect(result.meta).toEqual({});
   });
+
+  it('N8: GET — retry 1; мутации (POST/PATCH/DELETE) — retry 0', async () => {
+    await apiFetch('/orders');
+    expect(fetchMock.mock.calls[0]![1]).toMatchObject({ retry: 1 });
+
+    await apiFetch('/orders', { method: 'POST' });
+    expect(fetchMock.mock.calls[1]![1]).toMatchObject({ retry: 0 });
+
+    await apiFetch('/orders/o1', { method: 'PATCH' });
+    expect(fetchMock.mock.calls[2]![1]).toMatchObject({ retry: 0 });
+
+    await apiFetch('/orders/o1', { method: 'DELETE' });
+    expect(fetchMock.mock.calls[3]![1]).toMatchObject({ retry: 0 });
+  });
 });
