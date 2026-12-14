@@ -5,24 +5,43 @@ import type { MoneyCents } from '../types/common';
 const DEFAULT_LOCALE = 'ru-RU';
 const DEFAULT_CURRENCY = 'RUB';
 
+/**
+ * N9-2: кэш Intl.NumberFormat по ключу locale+currency+options.
+ * Повторные вызовы formatMoney/formatAmount не создают новые форматтеры.
+ */
+const formatterCache = new Map<string, Intl.NumberFormat>();
+
+function getFormatter(key: string, factory: () => Intl.NumberFormat): Intl.NumberFormat {
+  const cached = formatterCache.get(key);
+  if (cached) return cached;
+  const created = factory();
+  formatterCache.set(key, created);
+  return created;
+}
+
+/** Размер кэша форматтеров — для unit-тестов. */
+export function formatCacheSize(): number {
+  return formatterCache.size;
+}
+
 /** Форматирует копейки в строку вида "1 234,50 ₽". */
 export function formatMoney(
   cents: MoneyCents,
   currency: string = DEFAULT_CURRENCY,
   locale: string = DEFAULT_LOCALE,
 ): string {
-  return new Intl.NumberFormat(locale, {
+  return getFormatter(`currency:${locale}:${currency}`, () => new Intl.NumberFormat(locale, {
     style: 'currency',
     currency,
-  }).format(cents / 100);
+  })).format(cents / 100);
 }
 
 /** Форматирует копейки без символа валюты: "1 234,50". */
 export function formatAmount(cents: MoneyCents, locale: string = DEFAULT_LOCALE): string {
-  return new Intl.NumberFormat(locale, {
+  return getFormatter(`number:${locale}:dec2`, () => new Intl.NumberFormat(locale, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(cents / 100);
+  })).format(cents / 100);
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatAmount, formatMoney, percentDelta, percentOf, sumCents, toCents } from '../../../app/utils/money';
+import { formatAmount, formatCacheSize, formatMoney, percentDelta, percentOf, sumCents, toCents } from '../../../app/utils/money';
 
 function normalizeSpaces(value: string): string {
   return value.replace(/[\u00A0\u202F]/g, ' ');
@@ -53,5 +53,17 @@ describe('money utils', () => {
   it('formatMoney включает символ рубля', () => {
     expect(normalizeSpaces(formatMoney(25000))).toContain('250,00');
     expect(formatMoney(25000)).toContain('₽');
+  });
+
+  it('N9-2: форматтеры кэшируются — повторные вызовы не создают новых', () => {
+    formatMoney(1000);
+    formatAmount(1000);
+    const sizeAfterFirst = formatCacheSize();
+    formatMoney(2000);
+    formatAmount(2000);
+    formatMoney(3000, 'RUB', 'ru-RU'); // тот же ключ
+    expect(formatCacheSize()).toBe(sizeAfterFirst);
+    formatMoney(3000, 'USD'); // другой ключ → +1
+    expect(formatCacheSize()).toBe(sizeAfterFirst + 1);
   });
 });
