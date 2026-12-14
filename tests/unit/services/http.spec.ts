@@ -84,17 +84,26 @@ describe('http (P2-5)', () => {
     expect(result.meta).toEqual({});
   });
 
-  it('N8: GET — retry 1; мутации (POST/PATCH/DELETE) — retry 0', async () => {
+  it('N8+R3-1: GET — retry 1 + явный retryStatusCodes/retryDelay; мутации — retry 0', async () => {
     await apiFetch('/orders');
-    expect(fetchMock.mock.calls[0]![1]).toMatchObject({ retry: 1 });
+    expect(fetchMock.mock.calls[0]![1]).toMatchObject({
+      retry: 1,
+      retryStatusCodes: [408, 429, 500, 502, 503, 504],
+      retryDelay: 300,
+    });
 
     await apiFetch('/orders', { method: 'POST' });
     expect(fetchMock.mock.calls[1]![1]).toMatchObject({ retry: 0 });
+    // Мутации не несут retry-политику идемпотентных запросов.
+    expect(fetchMock.mock.calls[1]![1]).not.toHaveProperty('retryStatusCodes');
 
     await apiFetch('/orders/o1', { method: 'PATCH' });
     expect(fetchMock.mock.calls[2]![1]).toMatchObject({ retry: 0 });
 
     await apiFetch('/orders/o1', { method: 'DELETE' });
     expect(fetchMock.mock.calls[3]![1]).toMatchObject({ retry: 0 });
+
+    await apiFetch('/orders/o1', { method: 'HEAD' });
+    expect(fetchMock.mock.calls[4]![1]).toMatchObject({ retry: 1, retryDelay: 300 });
   });
 });

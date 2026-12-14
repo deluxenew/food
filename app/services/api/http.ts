@@ -19,6 +19,18 @@ import { safeUUID } from '../../utils/uuid';
 /** Таймаут запроса по умолчанию: не висим вечно на мёртвом backend. */
 const DEFAULT_TIMEOUT_MS = 15_000;
 
+/**
+ * R3-1: явная retry-политика идемпотентных запросов (GET/HEAD) — раньше
+ * полагались на дефолты ofetch (retry:1 ретраил ЛЮБЫЕ ошибки, включая
+ * 4xx/5xx-ответы). Явный retryStatusCodes ограничивает повторы сетевыми
+ * сбоями и временными 5xx; retryDelay — пауза между попытками.
+ * Мутации (POST/PATCH/PUT/DELETE) не ретраятся вовсе: повтор мог бы
+ * задвоить заказ/операцию.
+ */
+const IDEMPOTENT_RETRY_COUNT = 1;
+const RETRY_STATUS_CODES = [408, 429, 500, 502, 503, 504] as const;
+const RETRY_DELAY_MS = 300;
+
 function buildQuery(query?: Record<string, QueryValue>): string {
   if (!query) return '';
   const params = new URLSearchParams();
@@ -67,17 +79,25 @@ async function rawRequest<T>(path: string, options: ApiRequestOptions, token: st
     headers['X-Tenant-Slug'] = tenantSlug;
   }
 
+  // R3-1: ретраим только идемпотентные GET/HEAD и только по явному списку
+  // статусов; мутации — retry:0 (защита от двойного списания/дублей).
+  const method = options.method ?? 'GET';
+  const idempotent = method === 'GET' || method === 'HEAD';
+
   return $fetch<T>(`${path}${buildQuery(options.query)}`, {
     baseURL: config.public.apiBaseUrl || undefined,
-    method: options.method ?? 'GET',
+    method,
     body: options.body,
     headers,
     timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     signal: options.signal,
-    // N8: идемпотентные GET — одна повторная попытка на сетевых ошибках/5xx
-    // (семантика ofetch retry). Мутации (POST/PATCH/DELETE) не ретраятся:
-    // повтор мог бы задвоить заказ/операцию.
-    retry: (options.method ?? 'GET') === 'GET' ? 1 : 0,
+    ...(idempotent
+      ? {
+          retry: IDEMPOTENT_RETRY_COUNT,
+          retryStatusCodes: [...RETRY_STATUS_CODES],
+          retryDelay: RETRY_DELAY_MS,
+        }
+      : { retry: 0 }),
   });
 }
 
