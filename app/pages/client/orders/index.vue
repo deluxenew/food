@@ -33,6 +33,24 @@ onMounted(() => {
     void orders.load();
   }
 });
+
+// R3-4: смена тенанта — перезагружаем список под новый тенант. Плагин
+// tenant-reset (P2-2/N4) успевает очистить стор до этого watch; client-real
+// перечитывает локальный реестр нового тенанта, иначе — список заказов.
+// Пустой slug пропускаем: без тенанта middleware редиректит на /tenant-required.
+watch(
+  () => tenantStore.slug,
+  (slug, prev) => {
+    if (!slug || slug === prev) return;
+    if (isClientReal.value) {
+      void myOrders.load();
+      return;
+    }
+    if (!needsAuth.value) {
+      void orders.load();
+    }
+  },
+);
 </script>
 
 <template>

@@ -84,6 +84,23 @@ onBeforeUnmount(() => {
   offRealtime = null;
   realtime.disconnect(`client:${String(route.params['id'] ?? '')}`);
 });
+
+// R3-4: смена тенанта — заказ привязан к старому тенанту, под новым он не
+// найдётся (getById с чужим slug → 404). Не показываем чужие данные:
+// редиректим на список заказов нового тенанта.
+// Через router напрямую (не navigateTo): watch срабатывает, пока навигация
+// переключателя ещё выполняет middleware, а navigateTo в таком контексте
+// («in middleware») только ВОЗВРАЩАЕТ цель, не выполняя push. router.replace
+// вытесняет навигацию переключателя (vue-router отменяет её по pendingLocation).
+watch(
+  () => tenantStore.slug,
+  (slug, prev) => {
+    if (!slug || slug === prev) return;
+    void router.replace('/client/orders').catch(() => {
+      // NavigationFailure (отменена/редирекнт) — ожидаемо, глотаем.
+    });
+  },
+);
 </script>
 
 <template>

@@ -59,3 +59,27 @@ test('R3-3: переключатель пишет ?tenant= в URL, тенант 
   await page.waitForURL(/\/client\/cart/);
   await expect(page.getByTestId('tenant-name')).toContainText('Кострома Гриль');
 });
+
+test('R3-4: /client/orders перезагружает список при смене тенанта; деталь редиректит на список', async ({ page }) => {
+  await gotoReady(page, '/client/orders');
+  // demo-shaurma: 26 mock-заказов.
+  await expect(page.getByTestId('order-card')).toHaveCount(26);
+
+  await page.getByTestId('tenant-switch').selectOption('costroma-grill');
+  await expect(page).toHaveURL(/tenant=costroma-grill/);
+  // Список перезагружен под новый тенант: у costroma-grill 1 заказ.
+  await expect(page.getByTestId('order-card')).toHaveCount(1);
+
+  // Деталь заказа под новым тенантом.
+  await page.getByTestId('order-card').first().click();
+  await page.waitForURL(/\/client\/orders\/ord-/);
+  await expect(page.getByTestId('order-detail')).toBeVisible();
+
+  // Смена тенанта на детали — редирект на список (заказ принадлежит старому
+  // тенанту; под новым он не находится и чужие данные не показываем).
+  await page.getByTestId('tenant-switch').selectOption('demo-shaurma');
+  await page.waitForURL(/\/client\/orders\/?$/);
+  await expect(page.getByTestId('order-detail')).toHaveCount(0);
+  // Список перезагружен под demo-shaurma.
+  await expect(page.getByTestId('order-card')).toHaveCount(26);
+});
