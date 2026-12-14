@@ -3,8 +3,9 @@ import { gotoReady, waitForApp } from './helpers';
 
 /**
  * N5: tenant-контекст — cookie sp_tenant_slug держит выбранный тенант между
- * переходами (?tenant= не нужно тащить в каждую ссылку), mock-переключатель
- * (data-testid="tenant-switch") меняет тенант «живым» образом без перезагрузки.
+ * переходами (?tenant= не нужно тащить в каждую ссылку). Mock-переключатель
+ * (data-testid="tenant-switch") с R3-3 меняет тенант через URL (?tenant= в
+ * query — middleware грузит тенант), страница без полной перезагрузки.
  * Mock-режим: default — demo-shaurma, второй тенант — costroma-grill.
  */
 
@@ -30,7 +31,8 @@ test('mock-переключатель меняет тенант «живым» �
   // Опции подгружаются в onMounted (mock-реестр тенантов).
   await expect(switcher.locator('option')).toHaveCount(2);
 
-  // «Живое» переключение: без перезагрузки страницы, только store + cookie.
+  // R3-3: переключение идёт через URL (?tenant=) — middleware обновляет
+  // store + cookie; страница не перезагружается, витрина перезагружается.
   await switcher.selectOption('costroma-grill');
   await expect(page.getByTestId('tenant-name')).toContainText('Кострома Гриль');
   // Reactive-ключ useAsyncData перезагружает витрину под новый тенант (N4).
@@ -39,5 +41,21 @@ test('mock-переключатель меняет тенант «живым» �
   // Cookie держит тенант через полную перезагрузку.
   await page.reload();
   await waitForApp(page);
+  await expect(page.getByTestId('tenant-name')).toContainText('Кострома Гриль');
+});
+
+test('R3-3: переключатель пишет ?tenant= в URL, тенант переживает навигацию хедера', async ({ page }) => {
+  await gotoReady(page, '/client/menu?tenant=demo-shaurma');
+  await expect(page.getByTestId('tenant-name')).toContainText('Демо Шаурма');
+
+  await page.getByTestId('tenant-switch').selectOption('costroma-grill');
+
+  // R3-3: смена — через навигацию, query содержит новый тенант.
+  await expect(page).toHaveURL(/tenant=costroma-grill/);
+  await expect(page.getByTestId('tenant-name')).toContainText('Кострома Гриль');
+
+  // Навигация по хедеру без query — тенант остаётся из cookie.
+  await page.getByTestId('cart-link').click();
+  await page.waitForURL(/\/client\/cart/);
   await expect(page.getByTestId('tenant-name')).toContainText('Кострома Гриль');
 });

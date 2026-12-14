@@ -24,14 +24,18 @@
  * В real-режиме компонент не рендерится ничего — тенант резолвится из
  * subdomain/cookie/query (docs/tenant-resolution.md).
  *
- * Переключение «живое»: обновляет tenant store и cookie sp_tenant_slug;
- * reactive-ключи useAsyncData (N4) перезагружают данные под новым тенантом.
+ * R3-3: переключение идёт ЧЕРЕЗ URL — ?tenant=<slug> в query текущей страницы.
+ * Глобальный tenant-middleware делает loadBySlug(slug) (store + cookie
+ * sp_tenant_slug), reactive-ключи useAsyncData перезагружают данные под
+ * новым тенантом. URL остаётся честным источником контекста: reload/шаринг
+ * ссылки сохраняют выбранный тенант.
  */
 import { useTenantStore } from '../../stores/tenant';
 import { tenantsApi } from '../../services/api/endpoints/tenants';
 import { isMockMode } from '../../services/mock/mockMode';
 import type { Tenant } from '../../types/domains/tenant';
 
+const route = useRoute();
 const tenantStore = useTenantStore();
 const mockMode = isMockMode();
 const tenants = ref<Tenant[]>([]);
@@ -49,6 +53,8 @@ onMounted(async () => {
 async function onSwitch(event: Event): Promise<void> {
   const slug = (event.target as HTMLSelectElement).value;
   if (!slug || slug === tenantStore.slug) return;
-  await tenantStore.loadBySlug(slug);
+  // R3-3: смена через навигацию (middleware подхватит ?tenant= и обновит
+  // store + cookie). Прямой loadBySlug здесь не нужен — URL-резолв единый.
+  await navigateTo({ path: route.path, query: { ...route.query, tenant: slug } });
 }
 </script>
