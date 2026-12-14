@@ -81,11 +81,18 @@ async function rawRequest<T>(path: string, options: ApiRequestOptions, token: st
  * Общий поток: сессия из cookie → запрос → 401 на клиенте с refresh-локом →
  * повтор с новым токеном или нормализованная ошибка.
  * На сервере 401 не ретраится (refresh загрязнил бы cookies) — сразу ошибка.
+ *
+ * Проактивный refresh: sp_session истёк (accessToken пустой), sp_refresh жив —
+ * refresh выполняется ДО запроса, чтобы запрос не уходил без токена.
  */
 async function withRefresh<T>(run: (token: string | null) => Promise<T>): Promise<T> {
-  const session = readSessionCookie();
+  let session = readSessionCookie();
+  if (session && !session.accessToken && session.refreshToken && import.meta.client) {
+    const refreshed = await refreshAccessToken(session.refreshToken);
+    if (refreshed) session = refreshed;
+  }
   try {
-    return await run(session?.accessToken ?? null);
+    return await run(session?.accessToken || null);
   } catch (error) {
     if (isUnauthorized(error) && session?.refreshToken && import.meta.client) {
       const refreshed = await refreshAccessToken(session.refreshToken);

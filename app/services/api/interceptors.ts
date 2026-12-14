@@ -3,6 +3,8 @@
 import type { ApiError } from '../../types/common';
 import type { AuthSession } from '../../types/domains/auth';
 import { readSessionCookie, writeSessionCookie } from './cookies';
+import { isMockMode } from '../mock/mockMode';
+import { authRepository } from '../mock/repositories/authRepository';
 
 /** TTL access-токена (совпадает с backend: 15 минут) — для expiresAt, т.к. backend не отдаёт expiresIn. */
 const ACCESS_TTL_MS = 15 * 60 * 1000;
@@ -32,9 +34,9 @@ let inFlightRefresh: Promise<AuthSession | null> | null = null;
 
 /**
  * Реальный refresh: POST /auth/refresh {refreshToken} → {accessToken, refreshToken}.
- * Только client (refresh на SSR загрязнит cookies между запросами). Результат
- * объединяется с user существующей сессии и обновляет cookie sp_session/sp_refresh.
- * Null при неудаче.
+ * Только client (refresh на SSR загрязнит cookies между запросами). user берётся
+ * из сессии (живёт в sp_refresh и переживает истечение sp_session); fake-синтез
+ * пустого пользователя убран — без user refresh не выполняется. Null при неудаче.
  */
 export function refreshAccessToken(refreshToken: string): Promise<AuthSession | null> {
   if (inFlightRefresh) return inFlightRefresh;
@@ -49,8 +51,19 @@ async function doRefresh(refreshToken: string): Promise<AuthSession | null> {
   if (!import.meta.client) return null;
 
   const session = readSessionCookie();
-  const token = session?.refreshToken ?? refreshToken;
+  const token = session?.refreshToken || refreshToken;
   if (!token) return null;
+
+  // Mock-режим: refresh из мок-репозитория (реестр sessionStorage), без сети.
+  if (isMockMode()) {
+    try {
+      const next = await authRepository.refresh(token);
+      writeSessionCookie(next);
+      return next;
+    } catch {
+      return null;
+    }
+  }
 
   const config = useRuntimeConfig();
   try {
@@ -64,11 +77,13 @@ async function doRefresh(refreshToken: string): Promise<AuthSession | null> {
     );
     const tokens = body?.data;
     if (!tokens?.accessToken) return null;
+    // user — из sp_refresh (там он живёт 7 дней); без него сессия невосстановима.
+    const user = session?.user;
+    if (!user) return null;
     const next: AuthSession = {
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken ?? token,
-      // user берём из текущей сессии (backend refresh его не возвращает).
-      user: session?.user ?? ({ id: '', name: '', email: '', role: 'client', tenantSlug: null, avatarUrl: null, createdAt: new Date().toISOString() }),
+      user,
       expiresAt: new Date(Date.now() + ACCESS_TTL_MS).toISOString(),
     };
     writeSessionCookie(next);

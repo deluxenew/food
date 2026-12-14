@@ -120,7 +120,10 @@ function realtimeOrigin(): string | null {
 /** Auth для /staff и /platform: accessToken из cookie-сессии (свежий при retry). */
 function sessionTokenAuth(): Record<string, unknown> | null {
   const session = readSessionCookie();
-  return session ? { token: session.accessToken } : null;
+  // Пустой accessToken — access истёк: не открываем сокет, open() сделает
+  // проактивный refresh и пересозвоёт open (buildAuth перечитает cookie).
+  if (!session || !session.accessToken) return null;
+  return { token: session.accessToken };
 }
 
 export const useRealtimeStore = defineStore('realtime', {
@@ -178,7 +181,9 @@ export const useRealtimeStore = defineStore('realtime', {
         cursorKey: `sp_rt_seq_client_${orderId}`,
         buildAuth: () => {
           const session = readSessionCookie();
-          if (session && session.user.role === 'client') return { token: session.accessToken };
+          if (session && session.accessToken && session.user.role === 'client') {
+            return { token: session.accessToken };
+          }
           if (orderToken) return { tenantSlug, orderId, orderToken };
           return null;
         },
@@ -221,6 +226,30 @@ export const useRealtimeStore = defineStore('realtime', {
       scopeParams.set(key, params);
 
       const auth = params.buildAuth();
+      // N1-6: access истёк (buildAuth не дал токена), но refresh-cookie жив —
+      // refresh ПЕРЕД открытием сокета, иначе handshake уйдёт с пустым токеном
+      // и сервер ответит error:auth (лишний round-trip). Один попыточный retry:
+      // после refresh open() пересозывается со свежим токеном.
+      if (!auth && import.meta.client && !refreshInFlight) {
+        const session = readSessionCookie();
+        if (session?.refreshToken) {
+          refreshInFlight = true;
+          this.status[key] = 'connecting';
+          void refreshAccessToken(session.refreshToken)
+            .then((refreshed) => {
+              if (refreshed) {
+                this.open(key, params);
+              } else {
+                this.status[key] = 'error';
+                this.lastError = 'REALTIME_AUTH';
+              }
+            })
+            .finally(() => {
+              refreshInFlight = false;
+            });
+          return;
+        }
+      }
       if (!auth) {
         this.status[key] = 'error';
         this.lastError = 'REALTIME_NO_AUTH';

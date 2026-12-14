@@ -3,9 +3,13 @@
  * Вынесены из http.ts, чтобы interceptors.ts мог работать с cookies без
  * цикличной зависимости на http.ts, а stores/plugins имели единую точку.
  *
- * Хранение разделено:
- *  - sp_session: accessToken + user + expiresAt, maxAge = TTL access-токена (15 мин);
- *  - sp_refresh: refreshToken, maxAge = 7 дней.
+ * Хранение разделено так, чтобы истечение access-токена не роняло сессию:
+ *  - sp_session: accessToken + expiresAt, maxAge = TTL access-токена (15 мин);
+ *  - sp_refresh: refreshToken + user, maxAge = 7 дней (долгоживущая часть).
+ * user живёт в sp_refresh: когда sp_session истекает (15 мин) и cookie
+ * исчезает, readSessionCookie по sp_refresh всё равно отдаёт сессию
+ * (accessToken пустой) — refresh прозрачно выдаёт новый access, пользователь
+ * не теряет данные профиля/роли.
  * Наружный интерфейс AuthSession не изменился — собираем/разбираем две cookie.
  *
  * Ограничение: cookie не httpOnly (SSR/Nuxt читает их сам), refresh-токен
@@ -24,11 +28,16 @@ const ACCESS_MAX_AGE = 60 * 15;
 /** Максимальная жизнь refresh-токена (7 дней). */
 const REFRESH_MAX_AGE = 60 * 60 * 24 * 7;
 
-/** Тело sp_session (без refresh-токена). */
+/** Тело sp_session: только access-часть (user и refresh — в sp_refresh). */
 interface SessionCookieBody {
   accessToken: string;
-  user: AuthUser;
   expiresAt: string;
+}
+
+/** Тело sp_refresh: refresh-токен + user (переживает истечение sp_session). */
+interface RefreshCookieBody {
+  refreshToken: string;
+  user: AuthUser;
 }
 
 /**
@@ -43,23 +52,29 @@ function baseCookieOptions(): { sameSite: 'lax'; path: '/'; secure: boolean } {
   };
 }
 
-/** Читает сессию из cookie (SSR + client). Возвращает null при недоступности. */
+/**
+ * Читает сессию из cookie (SSR + client). Сессия ЖИВА, пока есть sp_refresh:
+ * при истёкшем sp_session accessToken возвращается пустым (refresh выдаст новый).
+ * Null — если нет ни одной cookie или в sp_refresh нет токена/user.
+ */
 export function readSessionCookie(): AuthSession | null {
   try {
     const body = useCookie<SessionCookieBody | null>(SESSION_COOKIE, {
       default: () => null,
       ...baseCookieOptions(),
     }).value;
-    const refreshToken = useCookie<string | null>(REFRESH_COOKIE, {
+    const refreshBody = useCookie<RefreshCookieBody | null>(REFRESH_COOKIE, {
       default: () => null,
       ...baseCookieOptions(),
     }).value;
-    if (!body?.accessToken || !refreshToken) return null;
+    const refreshToken = refreshBody?.refreshToken;
+    if (!refreshToken || !refreshBody?.user) return null;
     return {
-      accessToken: body.accessToken,
+      // sp_session мог истечь (maxAge 15 мин) — access пустой, refresh жив.
+      accessToken: body?.accessToken ?? '',
       refreshToken,
-      user: body.user,
-      expiresAt: body.expiresAt,
+      user: refreshBody.user,
+      expiresAt: body?.expiresAt ?? '',
     };
   } catch {
     return null;
@@ -68,19 +83,22 @@ export function readSessionCookie(): AuthSession | null {
 
 /** Записывает/очищает cookie-сессию (session=null → удаление обеих cookie). */
 export function writeSessionCookie(session: AuthSession | null): void {
-  const body: SessionCookieBody | null = session
-    ? { accessToken: session.accessToken, user: session.user, expiresAt: session.expiresAt }
+  const sessionBody: SessionCookieBody | null = session
+    ? { accessToken: session.accessToken, expiresAt: session.expiresAt }
+    : null;
+  const refreshBody: RefreshCookieBody | null = session
+    ? { refreshToken: session.refreshToken, user: session.user }
     : null;
   useCookie<SessionCookieBody | null>(SESSION_COOKIE, {
     default: () => null,
     maxAge: session ? ACCESS_MAX_AGE : 0,
     ...baseCookieOptions(),
-  }).value = body;
-  useCookie<string | null>(REFRESH_COOKIE, {
+  }).value = sessionBody;
+  useCookie<RefreshCookieBody | null>(REFRESH_COOKIE, {
     default: () => null,
     maxAge: session ? REFRESH_MAX_AGE : 0,
     ...baseCookieOptions(),
-  }).value = session?.refreshToken ?? null;
+  }).value = refreshBody;
 }
 
 /** Читает tenant-slug из cookie. */

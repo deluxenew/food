@@ -17,6 +17,11 @@ import { simulateLatency } from '../mockMode';
  */
 const CLIENTS_KEY = 'mock-clients';
 const RESET_TOKENS_KEY = 'mock-reset-tokens';
+/** Выданные refresh-токены (для mock-refresh): ротация при каждом refresh. */
+const REFRESH_TOKENS_KEY = 'mock-refresh-tokens';
+
+/** TTL access-токена мока (совпадает с backend и cookies.ts: 15 минут). */
+const MOCK_ACCESS_TTL_MS = 15 * 60_000;
 
 interface MockClient {
   id: string;
@@ -31,6 +36,11 @@ interface MockResetToken {
   token: string;
   identifier: string;
   createdAt: number;
+}
+
+interface MockRefreshToken {
+  token: string;
+  user: AuthUser;
 }
 
 function readJson<T>(key: string): T[] {
@@ -68,12 +78,22 @@ function clientToUser(client: MockClient): AuthUser {
   return user;
 }
 
+/** Регистрирует refresh-токен в реестре (sessionStorage) и возвращает его. */
+function registerRefreshToken(user: AuthUser): string {
+  const token = `mock-refresh-${user.id}-${Date.now().toString(36)}`;
+  const tokens = readJson<MockRefreshToken>(REFRESH_TOKENS_KEY);
+  tokens.push({ token, user });
+  writeJson(REFRESH_TOKENS_KEY, tokens);
+  return token;
+}
+
 function sessionFor(user: AuthUser): AuthSession {
   return {
     accessToken: `mock-access-${user.id}`,
-    refreshToken: `mock-refresh-${user.id}`,
+    refreshToken: registerRefreshToken(user),
     user,
-    expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+    // TTL access-токена как у backend/cookies: 15 минут (было 1 час — расходилось).
+    expiresAt: new Date(Date.now() + MOCK_ACCESS_TTL_MS).toISOString(),
   };
 }
 
@@ -192,7 +212,34 @@ export const authRepository = {
     return buildUser('demo@demo-shaurma.local', 'tenant_owner', 'Demo Owner');
   },
 
+  /**
+   * Mock-refresh: выдаёт свежий access по известному refresh-токену.
+   * Ротация: старый refresh-токен гасится, новый регистрируется (семантика backend).
+   * Бросает REFRESH_TOKEN_INVALID для неизвестного/погашенного токена.
+   */
+  async refresh(refreshToken: string): Promise<AuthSession> {
+    await simulateLatency(50);
+    const tokens = readJson<MockRefreshToken>(REFRESH_TOKENS_KEY);
+    const found = tokens.find((t) => t.token === refreshToken);
+    if (!found) {
+      throw new Error('REFRESH_TOKEN_INVALID');
+    }
+    writeJson(
+      REFRESH_TOKENS_KEY,
+      tokens.filter((t) => t.token !== refreshToken),
+    );
+    const user = found.user;
+    return {
+      accessToken: `mock-access-${user.id}`,
+      refreshToken: registerRefreshToken(user),
+      user,
+      expiresAt: new Date(Date.now() + MOCK_ACCESS_TTL_MS).toISOString(),
+    };
+  },
+
   async logout(): Promise<void> {
     await simulateLatency(50);
+    // Mock: logout гасит реестр refresh-токенов (семантика backend revoke-family).
+    writeJson(REFRESH_TOKENS_KEY, []);
   },
 };

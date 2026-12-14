@@ -6,12 +6,19 @@
 
 | Cookie | Содержимое | maxAge |
 | --- | --- | --- |
-| `sp_session` | `accessToken` + `user` + `expiresAt` | 15 минут (TTL access-токена) |
-| `sp_refresh` | `refreshToken` | 7 дней |
+| `sp_session` | `accessToken` + `expiresAt` | 15 минут (TTL access-токена) |
+| `sp_refresh` | `refreshToken` + `user` | 7 дней |
 | `sp_tenant_slug` | tenant-slug для `X-Tenant-Slug` | сессия браузера |
 
 Опции: `sameSite: 'lax'`, `path: '/'`, `secure: true` только в production
 (`import.meta.env.PROD`) — в dev по http secure-флаг ломает сессию.
+
+Разделение тел cookie сделано осознанно: `sp_session` истечает через 15 минут,
+и если держать `user` в нём, пользователь после истечения access-токена
+«рассыпается» (роль/профиль пропадают до следующего refresh). `user` живёт в
+`sp_refresh` (7 дней): `readSessionCookie()` по нему отдаёт сессию даже с
+пустым `accessToken`, а `withRefresh`/realtime делают проактивный refresh до
+первого запроса/сокета — истечение access прозрачно для пользователя.
 
 ## Модель угроз
 
@@ -34,7 +41,7 @@
 1. Backend выдаёт refresh-токен только через `Set-Cookie: refresh_token=...;
    HttpOnly; Secure; SameSite=Strict; Path=/auth` — JS его не читает.
 2. Frontend-запросы к `/auth/*` идут с `credentials: 'include'`; тело сессии
-   (`sp_session`) хранит только accessToken+user (как сейчас).
+   (`sp_session`) хранит только accessToken+expiresAt, user — в `sp_refresh`.
 3. Refresh на клиенте: `fetch('/auth/refresh', { credentials: 'include' })`
    без тела; backend берёт токен из cookie.
 4. После миграции удалить cookie `sp_refresh` и её хелперы.
