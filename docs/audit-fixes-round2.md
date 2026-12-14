@@ -29,7 +29,12 @@
 | N9-9 | fixed | `dbd8cfe` — `TenantSlug`-алиас (AuthUser/Tenant/резолвер); `adSessionId` SSR-ветка — safeUUID() per-call вместо общей константы; статус P3-7c в round-1 отчёте исправлен на fixed | юнит ads-session-id (1) |
 | N10 | fixed | `2aad388` — нормализация регистра `to` (`normalizeOrderStatus`, оба регистра; CONFIRMED→accepted); DELIVERED/SERVED удалены (нет в backend pgEnum); `docs/realtime.md` | юнит order-status (9, +5); e2e guest-token + client-order-flow (3) |
 
-Итог: **10 пунктов + 9 подпунктов — все fixed, 0 не воспроизведено, 0 deferred** (backend-требования — в `docs/api-contracts.md` TODO #1–#5 и `docs/security.md`, новых не появилось).
+Итог раунда 2: **N1–N10 (+9 подпунктов N9) — все fixed, ни один не помечен
+«не воспроизведено»** (backend-требования — в `docs/api-contracts.md`
+TODO #1–#5 и `docs/security.md`, новых не появилось). Формулировка «0 deferred»
+из первоначальной версии этой строки снята: она обобщала объём раунда 2 на
+весь аудит. Остатки, найденные ревизией раунда 2 (R3-1…R3-6), закрыты в
+раунде 3 — см. `docs/audit-fixes-round3.md`.
 
 ## Ручной чек-лист (результаты)
 
