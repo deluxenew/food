@@ -8,6 +8,7 @@ import type {
   PasswordResetRequestResult,
   RegisterRequest,
 } from '../../../types/domains/auth';
+import { readSessionCookie } from '../../api/cookies';
 import { simulateLatency } from '../mockMode';
 
 /**
@@ -213,9 +214,19 @@ export const authRepository = {
     return { message: 'Пароль обновлён. Войдите с новым паролем.' };
   },
 
+  /**
+   * N9-4: me() читает сессию из cookie (user живёт в sp_refresh и переживает
+   * истечение sp_session). Нет сессии → ошибка 401, а не «вечный» demo-owner.
+   */
   async me(): Promise<AuthUser> {
     await simulateLatency(50);
-    return buildUser('demo@demo-shaurma.local', 'tenant_owner', 'Demo Owner');
+    const session = readSessionCookie();
+    if (!session) {
+      const error = new Error('UNAUTHORIZED');
+      (error as Error & { status?: number }).status = 401;
+      throw error;
+    }
+    return session.user;
   },
 
   /**
