@@ -13,6 +13,17 @@ describe('money utils', () => {
     expect(toCents('abc')).toBe(0);
   });
 
+  it('toCents(N9-1): строковый разбор без float-умножения', () => {
+    expect(toCents('250.00')).toBe(25000);
+    expect(toCents('0.01')).toBe(1);
+    expect(toCents('1.005')).toBe(101); // half-up по третьей цифре
+    expect(toCents('-5')).toBe(-500);
+    expect(toCents('')).toBe(0);
+    expect(toCents(Number.NaN)).toBe(0);
+    expect(toCents(Number.POSITIVE_INFINITY)).toBe(0);
+    expect(toCents('1e3')).toBe(0); // экспонента не принимается
+  });
+
   it('toCents округляет до копеек', () => {
     expect(toCents(9.999)).toBe(1000);
     expect(toCents(1.0049)).toBe(100);

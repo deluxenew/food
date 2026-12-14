@@ -25,13 +25,36 @@ export function formatAmount(cents: MoneyCents, locale: string = DEFAULT_LOCALE)
   }).format(cents / 100);
 }
 
-/** Конвертирует "12.34" / 12.34 в копейки (integer, с округлением). */
+/**
+ * Конвертирует "12.34" / 12.34 в копейки (integer).
+ * N9-1: без float-умножения — строковый разбор знаков:
+ * дробная часть дополняется до 2 разрядов, третья цифра округляется half-up.
+ * Числовой вход проходит через toFixed(2) (строковый разбор).
+ */
+const DECIMAL_RE = /^-?\d+([.,]\d+)?$/;
+
 export function toCents(value: string | number): MoneyCents {
-  const numeric = typeof value === 'string' ? Number(value.replace(',', '.')) : value;
-  if (!Number.isFinite(numeric)) {
-    return 0;
+  let normalized: string;
+  if (typeof value === 'number') {
+    normalized = Number.isFinite(value) ? value.toFixed(2) : '0';
+  } else {
+    normalized = value.trim();
+    if (!DECIMAL_RE.test(normalized)) return 0;
   }
-  return Math.round(numeric * 100);
+
+  const negative = normalized.startsWith('-');
+  const body = negative ? normalized.slice(1) : normalized;
+  const separatorIndex = body.search(/[.,]/);
+  const integerDigits = separatorIndex === -1 ? body : body.slice(0, separatorIndex);
+  const fractionDigits = separatorIndex === -1 ? '' : body.slice(separatorIndex + 1);
+
+  const fraction2 = (fractionDigits + '00').slice(0, 2);
+  const thirdDigit = fractionDigits.charAt(2);
+  let cents = Number(integerDigits) * 100 + Number(fraction2);
+  if (thirdDigit >= '5') {
+    cents += 1;
+  }
+  return negative ? -cents : cents;
 }
 
 /** Складывает список сумм в копейках. */
