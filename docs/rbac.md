@@ -31,5 +31,7 @@
 
 ## Mock-правило входа
 
-`admin@…` → `platform_admin`; любой другой email → `tenant_owner`
-(привязан к `demo-shaurma`). Пароль любой непустой.
+`app/services/mock/repositories/authRepository.ts` (префикс email):
+`admin@…` → `platform_admin`; `manager@…` → `tenant_manager` (операционка,
+настройки read-only); любой другой email → `tenant_owner` (привязан к
+`demo-shaurma`). Пароль любой непустой. Демо-учётки — в README.md.
