@@ -22,6 +22,10 @@ test('платформенный админ видит список тенант
   await loginAsPlatformAdmin(page);
   await expect(page.getByTestId('platform-brand')).toBeVisible();
   await expect(page.getByTestId('platform-nav-tenants')).toBeVisible();
+  // Колонки статистики 30д маппятся из backend (mapTenantSummary) и видны в таблице.
+  await expect(page.getByTestId('tenant-table')).toContainText('Заказы (30д)');
+  await expect(page.getByTestId('tenant-table')).toContainText('Выручка (30д)');
+  await expect(page.getByTestId('tenant-table')).toContainText('1240');
 });
 
 test('платформенный админ проходит по разделам', async ({ page }) => {

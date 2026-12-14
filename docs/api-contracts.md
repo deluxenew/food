@@ -43,7 +43,7 @@
 |---|---|
 | `GET /tenant/info` | публичная инфа точки (`BackendTenantInfo`) |
 | `PATCH /tenant/settings` | настройки точки (TODO #5 — см. ниже) |
-| `GET /platform/tenants?pageSize=100` | список тенантов (SUPER_ADMIN) |
+| `GET /platform/tenants?pageSize=100` | список тенантов (SUPER_ADMIN); строки несут `ordersCount30d` (number) и `revenue30d` (строка рублей) — живая агрегация последних 30 дней без отменённых заказов; `mapTenantSummary` → `TenantSummary` |
 | `GET /platform/tenants/:id` | один тенант |
 | `PATCH /platform/tenants/:id/status` | `{ status }` — активация/блокировка |
 | `PATCH /platform/tenants/:id/plan` | `{ plan: FREE\|BASIC\|BUSINESS\|PREMIUM }` |
@@ -115,6 +115,28 @@
 ### Платформа — аудит (`endpoints/platform.ts`)
 
 - `GET /platform/audit?limit=100` — журнал аудита (`BackendAuditRow[]`).
+
+### Realtime (socket.io, `app/services/realtime/` + `app/stores/realtime.ts`)
+
+Контракт — `backend/docs/realtime.md`; frontend-слой реализован (этапы 2–3 плана
+верификации). Кратко:
+
+- **Скоупы**: `/staff` (tenant_owner/manager, staff-JWT), `/platform`
+  (platform_admin, JWT), `/client` (гость `{tenantSlug, orderId, orderToken}`
+  или CUSTOMER-JWT). Origin — из `apiBaseUrl` (без пути `/api/v1`).
+- **Heartbeat**: сервер шлёт `hb:ping {seq}` каждые 15 с — фабрика обязана
+  ответить `hb:ack {seq}` (иначе сервер кикнет после 2 пропусков).
+- **Resync**: все live-пayload'ы несут `sequence`; стор запоминает максимум
+  (localStorage: `sp_rt_seq_staff`, `sp_rt_seq_platform`,
+  `sp_rt_seq_client_<orderId>`) и после реконнекта шлёт `sync:resume {sequence}`.
+  Курсор staff сбрасывается при смене тенанта.
+- **error:auth**: сокет закрывается окончательно, стор пробует
+  `POST /auth/refresh` и один ретрай со свежим токеном.
+- **Consumers**: `client/orders/[id].vue` (`order:status_changed`,
+  `order:queue_position`, `payment:paid`), `QueueBoard.vue` (`queue:updated`,
+  debounce 300 мс), `admin/orders/index.vue` (`order:created`, debounce 500 мс).
+- Mock-режим: realtime полностью выключен (`plugins/realtime.client.ts` +
+  no-op в действиях стора).
 
 ## Что нужно от backend в первую очередь
 

@@ -400,7 +400,20 @@ describe('tenants', () => {
     expect(tenant.deliveryZones).toEqual([]);
     const summary = mapTenantSummary(rowFixture);
     expect(summary.slug).toBe('demo-shaurma');
+    // Статистика опциональна (старый backend) — фолбэк нулём.
     expect(summary.ordersCount30d).toBe(0);
+    expect(summary.revenue30d).toBe(0);
+  });
+
+  it('mapTenantSummary: статистика 30d из backend (revenue — строка рублей → копейки)', () => {
+    const summary = mapTenantSummary({ ...rowFixture, ordersCount30d: 12, revenue30d: '750.00' });
+    expect(summary.ordersCount30d).toBe(12);
+    expect(summary.revenue30d).toBe(75_000);
+  });
+
+  it('mapTenantSummary: revenue без копеек и пустая строка → 0', () => {
+    expect(mapTenantSummary({ ...rowFixture, revenue30d: '12' }).revenue30d).toBe(1_200);
+    expect(mapTenantSummary({ ...rowFixture, revenue30d: '' }).revenue30d).toBe(0);
   });
 });
 

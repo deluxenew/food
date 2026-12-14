@@ -205,6 +205,9 @@ export interface BackendTenantRow {
   status: string;
   phone?: string | null;
   createdAt: string;
+  /** Статистика 30d из GET /platform/tenants (этап 1 backend); revenue — строка рублей. */
+  ordersCount30d?: number;
+  revenue30d?: string;
 }
 
 export interface BackendSubscriptionRow {

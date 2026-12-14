@@ -545,9 +545,10 @@ export function mapTenantSummary(row: BackendTenantRow): TenantSummary {
     name: row.name,
     status: mapTenantStatus(row.status),
     planId: row.plan,
-    // Статистика 30d backend в списке не отдаёт.
-    ordersCount30d: 0,
-    revenue30d: 0,
+    // Статистика 30d приходит из backend (GET /platform/tenants); revenue —
+    // строка рублей ("750.00") → копейки. Фолбэк нулём — на случай старого backend.
+    ordersCount30d: typeof row.ordersCount30d === 'number' ? row.ordersCount30d : 0,
+    revenue30d: mapMoney(row.revenue30d),
     createdAt: mapDate(row.createdAt),
   };
 }
