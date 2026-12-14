@@ -5,8 +5,10 @@
  * (mock-мутация репозитория; real-режим — TODO PATCH /tenant/settings).
  */
 import { useTenantStore } from '../../../stores/tenant';
+import { useAuthStore } from '../../../stores/auth';
 import { useUiStore } from '../../../stores/ui';
 import { tenantsApi } from '../../../services/api/endpoints/tenants';
+import { hasPermission } from '../../../utils/permissions';
 import {
   DAY_SHORT_LABELS,
   emptySettingsForm,
@@ -22,9 +24,19 @@ import { safeUUID } from '../../../utils/uuid';
 definePageMeta({ layout: 'admin', middleware: ['rbac'], rbac: ['tenant_owner', 'tenant_manager'] });
 
 const tenantStore = useTenantStore();
+const authStore = useAuthStore();
 const uiStore = useUiStore();
+authStore.hydrate();
+
 const tenant = computed(() => tenantStore.current);
 const tenantSlug = computed(() => tenantStore.slug);
+
+/**
+ * N7: редактирование настроек — только tenant:settings (tenant_owner).
+ * tenant_manager видит страницу в read-only: controls отключены нативно
+ * через fieldset[disabled], onSave защищён guard'ом (двойной рубеж).
+ */
+const canEdit = computed(() => hasPermission(authStore.role, 'tenant:settings'));
 
 /** До гидрации кнопка disabled — нативная отправка формы заблокирована (P1-5). */
 const hydrated = ref(false);
@@ -75,6 +87,12 @@ function removeZone(index: number): void {
 }
 
 async function onSave(): Promise<void> {
+  // N7 guard: UI-блокировка fieldset обходима через devtools — API-вызов
+  // без права tenant:settings не допускаем даже на этом рубеже.
+  if (!canEdit.value) {
+    saveError.value = 'Настройки доступны только для чтения (роль без tenant:settings)';
+    return;
+  }
   const slug = tenantSlug.value;
   if (!slug) {
     saveError.value = 'Тенант не выбран';
@@ -113,7 +131,16 @@ async function onSave(): Promise<void> {
 
     <p v-if="!tenant" class="text-sm text-ink-3">Загрузка тенанта…</p>
 
-    <template v-if="tenant">
+    <!-- N7: read-only-баннер для роли без tenant:settings (tenant_manager). -->
+    <p
+      v-if="tenant && !canEdit"
+      class="rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink-2"
+      data-testid="settings-readonly"
+    >
+      Режим только для чтения: настройки редактирует владелец тенанта.
+    </p>
+
+    <fieldset v-if="tenant" :disabled="!canEdit" class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
       <!-- ============================ Брендинг ============================ -->
       <section class="card flex flex-col gap-3 p-4" data-testid="settings-branding">
         <h2 class="text-sm font-semibold text-ink-1">Брендинг</h2>
@@ -205,6 +232,6 @@ async function onSave(): Promise<void> {
         <span v-if="saveSuccess" class="text-sm text-success" data-testid="settings-success">Настройки сохранены</span>
         <span v-if="saveError" class="text-sm text-danger" data-testid="settings-error">{{ saveError }}</span>
       </div>
-    </template>
+    </fieldset>
   </div>
 </template>

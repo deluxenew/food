@@ -99,7 +99,8 @@ function sessionFor(user: AuthUser): AuthSession {
 
 /**
  * Mock-правило персонала: email, начинающийся с "admin@", получает роль
- * platform_admin; иначе — tenant_owner (привязан к demo-shaurma).
+ * platform_admin; "manager@" — tenant_manager (N7: read-only-rol для e2e
+ * настроек); иначе — tenant_owner (привязан к demo-shaurma).
  * Клиенты ищутся среди зарегистрированных (sessionStorage), пароль сверяется.
  */
 export const authRepository = {
@@ -132,7 +133,12 @@ export const authRepository = {
     if (!email) {
       throw new Error('EMAIL_REQUIRED');
     }
-    const role: AuthUser['role'] = email.startsWith('admin@') ? 'platform_admin' : 'tenant_owner';
+    // N7: manager@ → tenant_manager (read-only в настройках), admin@ → platform_admin.
+    const role: AuthUser['role'] = email.startsWith('admin@')
+      ? 'platform_admin'
+      : email.startsWith('manager@')
+        ? 'tenant_manager'
+        : 'tenant_owner';
     return sessionFor(buildUser(email, role));
   },
 
