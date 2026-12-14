@@ -63,7 +63,11 @@ export default defineNuxtPlugin(() => {
   sync();
 
   // Смена роли (логин/логаут/смена сессии) — пересинхронизация.
-  watch(() => auth.role, sync);
+  // flush: 'post' обязателен: useCookie пишет document.cookie отложенно
+  // (внутренний watcher в pre-фазе флаша), а watch на auth.role без flush
+  // отработал бы в той же pre-фазе РАНЬШЕ записи cookie (job id меньше) —
+  // при логине connectStaff получил бы REALTIME_NO_AUTH, сессия ещё не в cookie.
+  watch(() => auth.role, sync, { flush: 'post' });
   // Смена тенанта — reconnect /staff с новым slug (курсор сбросится в сторе).
   watch(resolveTenantSlug, (slug) => {
     if (slug && isStaffRole()) realtime.connectStaff(slug);
