@@ -158,6 +158,98 @@ describe('resolveTenantSlug — зона admin (изоляция чужой ад
   });
 });
 
+describe('resolveTenantSlug — cookie sp_tenant_slug (N5)', () => {
+  it('client: cookie важнее сессионного тенанта', () => {
+    expect(
+      resolveTenantSlug({
+        hostname: 'localhost',
+        cookieTenantSlug: 'costroma-grill',
+        authenticatedTenantSlug: 'demo-shaurma',
+        defaultTenantSlug: 'other',
+      }),
+    ).toBe('costroma-grill');
+  });
+
+  it('client: ?tenant= важнее cookie', () => {
+    expect(
+      resolveTenantSlug({
+        hostname: 'localhost',
+        query: { tenant: 'demo-shaurma' },
+        cookieTenantSlug: 'costroma-grill',
+        defaultTenantSlug: 'other',
+      }),
+    ).toBe('demo-shaurma');
+  });
+
+  it('client: subdomain важнее cookie', () => {
+    expect(
+      resolveTenantSlug({
+        hostname: 'demo.example.com',
+        cookieTenantSlug: 'costroma-grill',
+        defaultTenantSlug: 'other',
+      }),
+    ).toBe('demo');
+  });
+
+  it('client: невалидный cookie отбрасывается — переход к сессии', () => {
+    expect(
+      resolveTenantSlug({
+        hostname: 'localhost',
+        cookieTenantSlug: 'DEMO',
+        authenticatedTenantSlug: 'my-grill',
+        defaultTenantSlug: 'demo-shaurma',
+      }),
+    ).toBe('my-grill');
+  });
+
+  it('client: cookie важнее env-default', () => {
+    expect(
+      resolveTenantSlug({
+        hostname: 'localhost',
+        cookieTenantSlug: 'costroma-grill',
+        defaultTenantSlug: 'demo-shaurma',
+      }),
+    ).toBe('costroma-grill');
+  });
+
+  it('admin: сессионный тенант важнее cookie', () => {
+    expect(
+      resolveTenantSlug({
+        hostname: 'localhost',
+        cookieTenantSlug: 'costroma-grill',
+        authenticatedTenantSlug: 'demo-shaurma',
+        defaultTenantSlug: 'other',
+        area: 'admin',
+      }),
+    ).toBe('demo-shaurma');
+  });
+
+  it('admin: ?tenant= гостя важнее cookie', () => {
+    expect(
+      resolveTenantSlug({
+        hostname: 'localhost',
+        query: { tenant: 'demo-shaurma' },
+        cookieTenantSlug: 'costroma-grill',
+        authenticatedTenantSlug: null,
+        defaultTenantSlug: 'other',
+        area: 'admin',
+      }),
+    ).toBe('demo-shaurma');
+  });
+
+  it('admin: cookie важнее env-default (когда нет сессии и query)', () => {
+    expect(
+      resolveTenantSlug({
+        hostname: 'localhost',
+        cookieTenantSlug: 'costroma-grill',
+        authenticatedTenantSlug: null,
+        defaultTenantSlug: 'demo-shaurma',
+        area: 'admin',
+      }),
+    ).toBe('costroma-grill');
+  });
+});
+
 describe('isValidTenantSlug', () => {
   it('валидные slug', () => {
     expect(isValidTenantSlug('demo-shaurma')).toBe(true);

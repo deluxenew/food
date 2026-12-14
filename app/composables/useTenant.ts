@@ -4,6 +4,7 @@ import { useAuthStore } from '../stores/auth';
 import { useTenantStore } from '../stores/tenant';
 import { resolveTenantSlug, type TenantArea } from '../utils/tenant';
 import { currentHostname } from '../utils/hostname';
+import { readTenantCookie } from '../services/api/cookies';
 import type { Tenant } from '../types/domains/tenant';
 
 export function useTenant() {
@@ -21,6 +22,7 @@ export function useTenant() {
       hostname: currentHostname(),
       query,
       defaultTenantSlug: config.public.defaultTenantSlug,
+      cookieTenantSlug: readTenantCookie(),
       authenticatedTenantSlug: authStore.user?.tenantSlug ?? null,
       area,
     });

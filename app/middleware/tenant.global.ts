@@ -8,6 +8,7 @@ import { useAuthStore } from '../stores/auth';
 import { useTenantStore } from '../stores/tenant';
 import { resolveTenantSlug, type TenantArea } from '../utils/tenant';
 import { currentHostname } from '../utils/hostname';
+import { readTenantCookie } from '../services/api/cookies';
 
 export default defineNuxtRouteMiddleware(async (to) => {
   // Платформенная зона и сама страница ошибки тенанта не требуют тенанта.
@@ -37,6 +38,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
     hostname: currentHostname(),
     query: { tenant: queryTenant },
     defaultTenantSlug: config.public.defaultTenantSlug,
+    cookieTenantSlug: readTenantCookie(),
     authenticatedTenantSlug: authenticatedSlug,
     area,
   });

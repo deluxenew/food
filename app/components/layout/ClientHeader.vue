@@ -12,6 +12,7 @@
       </nav>
 
       <div class="flex items-center gap-2">
+        <TenantQuickSwitch />
         <ClientOnly>
           <NuxtLink
             v-if="!auth.isAuthenticated"
@@ -52,6 +53,7 @@
 import { useCart } from '../../composables/useCart';
 import { useTheme } from '../../composables/useTheme';
 import { useAuthStore } from '../../stores/auth';
+import TenantQuickSwitch from './TenantQuickSwitch.vue';
 
 const cart = useCart();
 const theme = useTheme();

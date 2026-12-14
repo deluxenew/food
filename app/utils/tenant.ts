@@ -21,6 +21,11 @@ export interface TenantResolutionInput {
   /** Строка query или объект параметров. */
   query?: string | URLSearchParams | Record<string, string | undefined>;
   defaultTenantSlug?: string;
+  /**
+   * Тенант из cookie sp_tenant_slug (N5): последний выбранный тенант живёт
+   * между переходами — ?tenant= не нужно тащить в каждую ссылку.
+   */
+  cookieTenantSlug?: string | null;
   /** Тенант аутентифицированного пользователя (побеждает default из env). */
   authenticatedTenantSlug?: string | null;
   /**
@@ -63,10 +68,11 @@ function readTenantFromQuery(query: TenantResolutionInput['query']): string | nu
 }
 
 /**
- * Резолвер. Зона 'client': subdomain → ?tenant= → тенант авторизованного
- * пользователя → default. Зона 'admin': subdomain → тенант авторизованного
- * пользователя → ?tenant= → default — персонал не может переопределить свой
- * тенант query-параметром (иначе UI и публичные данные чужой точки утекают).
+ * Резолвер. Зона 'client': subdomain → ?tenant= → cookie (последний выбранный
+ * тенант, N5) → тенант авторизованного пользователя → default.
+ * Зона 'admin': subdomain → тенант авторизованного пользователя → ?tenant= →
+ * cookie → default — персонал не может переопределить свой тенант
+ * query-параметром (иначе UI и публичные данные чужой точки утекают).
  * Каждый кандидат проходит isValidTenantSlug: невалидный отбрасывается
  * (переход к следующему источнику), чтобы мусор не попадал в X-Tenant-Slug.
  */
@@ -77,15 +83,17 @@ export function resolveTenantSlug(input: TenantResolutionInput): string | null {
   }
   const fromQuery = readTenantFromQuery(input.query);
   const validQuery = fromQuery && isValidTenantSlug(fromQuery) ? fromQuery : null;
+  const fromCookie = input.cookieTenantSlug?.trim();
+  const cookieSlug = fromCookie && isValidTenantSlug(fromCookie) ? fromCookie : null;
   const authenticated = input.authenticatedTenantSlug?.trim();
   const authenticatedSlug = authenticated && isValidTenantSlug(authenticated) ? authenticated : null;
   const fallback = input.defaultTenantSlug?.trim();
   const fallbackSlug = fallback && isValidTenantSlug(fallback) ? fallback : null;
 
   if ((input.area ?? 'client') === 'admin') {
-    return authenticatedSlug ?? validQuery ?? fallbackSlug;
+    return authenticatedSlug ?? validQuery ?? cookieSlug ?? fallbackSlug;
   }
-  return validQuery ?? authenticatedSlug ?? fallbackSlug;
+  return validQuery ?? cookieSlug ?? authenticatedSlug ?? fallbackSlug;
 }
 
 /**
