@@ -1,4 +1,4 @@
-import type { ID, ISODateTime, MoneyCents } from '../common';
+import type { ID, ISODateTime, MoneyCents, TenantSlug } from '../common';
 
 export type TenantStatus = 'active' | 'pending' | 'suspended' | 'archived';
 
@@ -31,7 +31,7 @@ export interface DeliveryZone {
 
 export interface Tenant {
   id: ID;
-  slug: ID;
+  slug: TenantSlug;
   name: string;
   status: TenantStatus;
   subdomain: string | null;
@@ -47,7 +47,7 @@ export interface Tenant {
 /** Укорочленная запись для списков в платформенной админке. */
 export interface TenantSummary {
   id: ID;
-  slug: ID;
+  slug: TenantSlug;
   name: string;
   status: TenantStatus;
   planId: ID;

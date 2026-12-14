@@ -3,6 +3,8 @@
  * Чистые функции без Nuxt-контекста, чтобы покрывать их юнит-тестами.
  */
 
+import type { TenantSlug } from '../types/common';
+
 export const RESERVED_SUBDOMAINS = new Set([
   'www',
   'app',
@@ -20,14 +22,14 @@ export interface TenantResolutionInput {
   hostname: string;
   /** Строка query или объект параметров. */
   query?: string | URLSearchParams | Record<string, string | undefined>;
-  defaultTenantSlug?: string;
+  defaultTenantSlug?: TenantSlug;
   /**
    * Тенант из cookie sp_tenant_slug (N5): последний выбранный тенант живёт
    * между переходами — ?tenant= не нужно тащить в каждую ссылку.
    */
-  cookieTenantSlug?: string | null;
+  cookieTenantSlug?: TenantSlug | null;
   /** Тенант аутентифицированного пользователя (побеждает default из env). */
-  authenticatedTenantSlug?: string | null;
+  authenticatedTenantSlug?: TenantSlug | null;
   /**
    * Зона резолва. 'client' — гость свободен (?tenant= выше сессии);
    * 'admin' — сессионный тенант персонала выше ?tenant= (нельзя открыть чужую админку).
@@ -76,7 +78,7 @@ function readTenantFromQuery(query: TenantResolutionInput['query']): string | nu
  * Каждый кандидат проходит isValidTenantSlug: невалидный отбрасывается
  * (переход к следующему источнику), чтобы мусор не попадал в X-Tenant-Slug.
  */
-export function resolveTenantSlug(input: TenantResolutionInput): string | null {
+export function resolveTenantSlug(input: TenantResolutionInput): TenantSlug | null {
   const fromSubdomain = subdomainFromHostname(input.hostname);
   if (fromSubdomain && isValidTenantSlug(fromSubdomain)) {
     return fromSubdomain;

@@ -2,6 +2,9 @@
 
 export type ID = string;
 
+/** Tenant-slug: семантический алиас string (N9-9), брендинг доменных полей. */
+export type TenantSlug = string;
+
 /** Дата-время в ISO 8601 (UTC). */
 export type ISODateTime = string;
 

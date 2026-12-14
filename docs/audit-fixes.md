@@ -46,7 +46,7 @@ P3-6 юнит-тесты, P3-7 полировка (7a промокоды, 7b lin
 | P3-6 | fixed | `dd44481` — юнит mappers/interceptors/http (+52) | mappers (36), interceptors (10), http-headers (6) |
 | P3-7a | fixed | `e64f7ad` — PROMO_RATES в orderRepository | юнит order-repository-promo (2) |
 | P3-7b | fixed | `bb627f2` — lineId safeUUID, reconcileLineIds удалён | юнит cart.spec (+1) |
-| P3-7c | **не воспроизведено** | — | adsApi.adSessionId SSR `'ssr-fallback'` уже реализован |
+| P3-7c | fixed (round 2) | N9-9: SSR-ветка adSessionId — safeUUID() per-call (коммит см. docs/audit-fixes-round2.md) | юнит ads-session-id (1) |
 | rbac e2e | добавлено | `7ea9dec` — client/platform_admin → 403 на /admin | e2e rbac-client-blocked (2) |
 
 Итог: **31 fixed, 1 не воспроизведено, 0 deferred** (backend-требования

@@ -1,4 +1,4 @@
-import type { ID, ISODateTime } from '../common';
+import type { ID, ISODateTime, TenantSlug } from '../common';
 
 export type UserRole = 'client' | 'tenant_owner' | 'tenant_manager' | 'platform_admin';
 
@@ -8,7 +8,7 @@ export interface AuthUser {
   email: string;
   role: UserRole;
   /** Тенант, к которому привязан пользователь (null — платформенный админ). */
-  tenantSlug: ID | null;
+  tenantSlug: TenantSlug | null;
   avatarUrl: string | null;
   createdAt: ISODateTime;
 }
@@ -34,7 +34,7 @@ export interface RegisterRequest {
   name: string;
   email: string;
   password: string;
-  tenantSlug?: ID;
+  tenantSlug?: TenantSlug;
 }
 
 /** Регистрация клиента витрины: связка email + телефон + пароль (backend customer-register). */

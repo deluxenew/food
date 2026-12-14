@@ -24,10 +24,12 @@ function adSessionId(): string {
       localStorage.setItem(SESSION_STORAGE_KEY, generated);
       return generated;
     } catch {
-      return 'ssr-fallback';
+      return safeUUID();
     }
   }
-  return 'ssr-fallback';
+  // N9-9: SSR-ветка — уникальная safeUUID() на вызов вместо общей константы
+  // 'ssr-fallback' (общая константа склеивала sessionId всех SSR-гостей).
+  return safeUUID();
 }
 
 export const adsApi = {
