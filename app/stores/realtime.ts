@@ -51,6 +51,16 @@ let listeners: RealtimeListener[] = [];
 /** In-flight refresh: параллельные error:auth не спамлят /auth/refresh. */
 let refreshInFlight = false;
 
+/**
+ * N2: счётчик auth-ретраев на скоуп (вне reactive state — служебный, не UI).
+ * Ограничивает цикл «error:auth → refresh → reconnect → error:auth» жёстким
+ * капом: если сервер повторно отбивает handshake даже со свежим токеном,
+ * бесконечный refresh-шторм останавливается. Сброс — при успешном connect
+ * и при disconnect (сознательное переподключение начинается с чистого листа).
+ */
+const AUTH_RETRY_CAP = 2;
+const authRetries = new Map<string, number>();
+
 const STAFF_TENANT_KEY = 'sp_rt_staff_tenant';
 
 /** Курсор staff/platform: один на скоуп. Клиентский — см. cursorKey connectClientOrder. */
@@ -198,6 +208,7 @@ export const useRealtimeStore = defineStore('realtime', {
         sockets.delete(key);
       }
       scopeParams.delete(key);
+      authRetries.delete(key); // N2: сознательное переподключение — с чистого листа
       this.status[key] = 'idle';
     },
 
@@ -272,6 +283,7 @@ export const useRealtimeStore = defineStore('realtime', {
           onConnected: () => {
             this.status[key] = 'connected';
             this.lastError = null;
+            authRetries.delete(key); // N2: успешный connect — счётчик обнулён
           },
           onDisconnected: () => {
             // Socket.io сам переподключится; статус — idle до reconnect.
@@ -329,6 +341,8 @@ export const useRealtimeStore = defineStore('realtime', {
     /**
      * error:auth: закрываем сокет окончательно (авто-reconnect с тем же
      * протухшим токеном бессмысленен), пробуем refresh и один ретрай.
+     * N2: не более AUTH_RETRY_CAP ретраев на скоуп — если сервер снова
+     * отбивает handshake со свежим токеном, refresh-шторм останавливается.
      */
     async handleAuthFailure(key: string): Promise<void> {
       this.status[key] = 'error';
@@ -339,6 +353,15 @@ export const useRealtimeStore = defineStore('realtime', {
         sockets.delete(key);
       }
       if (refreshInFlight) return;
+      const attempts = (authRetries.get(key) ?? 0) + 1;
+      if (attempts > AUTH_RETRY_CAP) {
+        // Кап исчерпан: не refresh'им, ждём сознательного переподключения
+        // (disconnect/connect сбрасывают счётчик).
+        authRetries.delete(key);
+        this.lastError = 'REALTIME_AUTH_CAP';
+        return;
+      }
+      authRetries.set(key, attempts);
       const session = readSessionCookie();
       if (!session?.refreshToken) return; // гость — refresh нечем сделать
       refreshInFlight = true;
