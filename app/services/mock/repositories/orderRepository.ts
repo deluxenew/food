@@ -1,5 +1,6 @@
 /** Mock-репозиторий заказов. */
 
+import type { ApiListResult } from '../../api/types/request';
 import type {
   CartItem,
   CheckoutRequest,
@@ -16,6 +17,13 @@ function nextNumber(tenantSlug: string): number {
   return max + 1;
 }
 
+/** R3-2: параметры постраничного списка (mock slice + meta). */
+export interface ListPageParams {
+  status?: OrderStatus;
+  page?: number;
+  pageSize?: number;
+}
+
 export const orderRepository = {
   async list(tenantSlug: string, status?: OrderStatus): Promise<Order[]> {
     await simulateLatency(80);
@@ -23,6 +31,34 @@ export const orderRepository = {
       .filter((order) => order.tenantSlug === tenantSlug)
       .filter((order) => (status ? order.status === status : true))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  },
+
+  /**
+   * R3-2: server-driven пагинация — slice текущей страницы + meta
+   * {page, pageSize, total, totalPages, hasMore}. Сортировка как у list
+   * (свежие сверху), страница клампится в [1, totalPages].
+   */
+  async listPage(tenantSlug: string, params: ListPageParams = {}): Promise<ApiListResult<Order>> {
+    await simulateLatency(80);
+    const pageSize = Math.max(1, Math.floor(params.pageSize ?? 20));
+    const filtered = orders
+      .filter((order) => order.tenantSlug === tenantSlug)
+      .filter((order) => (params.status ? order.status === params.status : true))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const total = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const page = Math.min(Math.max(1, Math.floor(params.page ?? 1)), totalPages);
+    const start = (page - 1) * pageSize;
+    return {
+      items: filtered.slice(start, start + pageSize),
+      meta: {
+        page,
+        pageSize,
+        total,
+        totalPages,
+        hasMore: page < totalPages,
+      },
+    };
   },
 
   async getById(tenantSlug: string, id: string): Promise<Order> {

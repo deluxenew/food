@@ -2,6 +2,7 @@
 
 import { computed, toValue, type MaybeRefOrGetter } from 'vue';
 import { useOrdersStore } from '../../../stores/domain/orders';
+import type { ListMeta } from '../../../services/api/types/request';
 import type { Order, OrderStatus } from '../../../types/domains/orders';
 
 /**
@@ -16,6 +17,12 @@ export function useOrders(tenantSlug: MaybeRefOrGetter<string>) {
     return store.orders;
   }
 
+  /** R3-2: одна страница списка (server-driven пагинация) + meta в store. */
+  async function loadPage(opts: { page?: number; status?: OrderStatus } = {}): Promise<Order[]> {
+    await store.loadPage(toValue(tenantSlug), opts);
+    return store.orders;
+  }
+
   async function loadById(id: string, opts?: { guestToken?: string }): Promise<Order | null> {
     return store.loadById(toValue(tenantSlug), id, opts);
   }
@@ -26,7 +33,10 @@ export function useOrders(tenantSlug: MaybeRefOrGetter<string>) {
     current: computed(() => store.current),
     loading: computed(() => store.loading),
     error: computed(() => store.error),
+    page: computed(() => store.page),
+    meta: computed(() => store.meta as ListMeta | null),
     load,
+    loadPage,
     loadById,
     updateStatus: (id: string, status: OrderStatus, version?: number) =>
       store.updateStatus(toValue(tenantSlug), id, status, version),

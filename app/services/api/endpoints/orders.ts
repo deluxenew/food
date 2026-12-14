@@ -3,6 +3,7 @@
 import { apiFetch, apiFetchList } from '../http';
 import { mapOrder, toCreateOrderBody, toOrderStatus } from '../mappers';
 import type { BackendOrderResponse } from '../backend-types';
+import type { ApiListResult } from '../types/request';
 import { isMockMode } from '../../mock/mockMode';
 import { orderRepository } from '../../mock/repositories/orderRepository';
 import type { CartItem, CheckoutRequest, Order, OrderStatus } from '../../../types/domains/orders';
@@ -41,6 +42,10 @@ function errorStatus(error: unknown): number | undefined {
 
 export const ordersApi = {
   /**
+   * Полный список (все страницы подряд) — для потребителей, явным образом
+   * которым нужен весь список: клиентские /orders, admin/dashboard,
+   * admin/customers. Для списков с UI-пагинацией используйте listPage.
+   *
    * P2-5: список ходит по страницам backend (раньше тихо обрезался на 100).
    * Останавливается на hasMore=false или страховочном потолке страниц.
    */
@@ -58,6 +63,32 @@ export const ordersApi = {
       if (meta.hasMore !== true) break;
     }
     return orders;
+  },
+
+  /**
+   * R3-2: server-driven пагинация — ОДИН запрос страницы.
+   * meta нормализуется: backend может не отдавать totalPages — считаем из
+   * total/pageSize; total может отсутствовать — тогда totalPages берётся из
+   * meta как есть (минимум 1).
+   */
+  async listPage(
+    tenantSlug: string,
+    params: { status?: OrderStatus; page?: number; pageSize?: number } = {},
+  ): Promise<ApiListResult<Order>> {
+    const page = params.page ?? 1;
+    const pageSize = params.pageSize ?? 20;
+    if (isMockMode()) return orderRepository.listPage(tenantSlug, { ...params, page, pageSize });
+    const { items, meta } = await apiFetchList<BackendOrderResponse>('/orders', {
+      tenantSlug,
+      query: { status: params.status ? toOrderStatus(params.status) : undefined, page, pageSize },
+    });
+    const totalPages =
+      meta.totalPages ??
+      (meta.total !== undefined ? Math.max(1, Math.ceil(meta.total / pageSize)) : undefined);
+    return {
+      items: items.map((row) => mapOrder(row, tenantSlug)),
+      meta: { ...meta, page: meta.page ?? page, pageSize: meta.pageSize ?? pageSize, totalPages },
+    };
   },
 
   async getById(tenantSlug: string, id: string, opts?: { guestToken?: string }): Promise<Order> {

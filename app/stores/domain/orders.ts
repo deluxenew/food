@@ -3,6 +3,7 @@
 import { defineStore } from 'pinia';
 import { ordersApi } from '../../services/api/endpoints/orders';
 import { upsertMyOrder } from '../../services/orders/my-orders-registry';
+import type { ListMeta } from '../../services/api/types/request';
 import type { CartItem, CheckoutRequest, Order, OrderStatus } from '../../types/domains/orders';
 
 interface OrdersState {
@@ -11,6 +12,10 @@ interface OrdersState {
   loading: boolean;
   error: string | null;
   statusFilter: OrderStatus | null;
+  /** R3-2: server-driven пагинация — текущая страница/размер + meta ответа. */
+  page: number;
+  pageSize: number;
+  meta: ListMeta | null;
 }
 
 export const useOrdersStore = defineStore('orders', {
@@ -20,6 +25,9 @@ export const useOrdersStore = defineStore('orders', {
     loading: false,
     error: null,
     statusFilter: null,
+    page: 1,
+    pageSize: 20,
+    meta: null,
   }),
 
   actions: {
@@ -28,6 +36,35 @@ export const useOrdersStore = defineStore('orders', {
       this.error = null;
       try {
         this.orders = await ordersApi.list(tenantSlug, status ?? this.statusFilter ?? undefined);
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'ORDERS_LOAD_FAILED';
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    /**
+     * R3-2: загружает ОДНУ страницу списка (server-driven пагинация).
+     * meta из ответа становится состоянием (total/totalPages/hasMore) —
+     * UI-пагинация рисует кнопки без знания размера выборки.
+     */
+    async loadPage(
+      tenantSlug: string,
+      opts: { page?: number; status?: OrderStatus } = {},
+    ): Promise<void> {
+      this.loading = true;
+      this.error = null;
+      const page = opts.page ?? this.page;
+      const status = opts.status ?? this.statusFilter ?? undefined;
+      try {
+        const { items, meta } = await ordersApi.listPage(tenantSlug, {
+          status,
+          page,
+          pageSize: this.pageSize,
+        });
+        this.orders = items;
+        this.meta = meta;
+        this.page = meta.page ?? page;
       } catch (error) {
         this.error = error instanceof Error ? error.message : 'ORDERS_LOAD_FAILED';
       } finally {
@@ -92,6 +129,8 @@ export const useOrdersStore = defineStore('orders', {
       this.loading = false;
       this.error = null;
       this.statusFilter = null;
+      this.page = 1;
+      this.meta = null;
     },
   },
 });

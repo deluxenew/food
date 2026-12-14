@@ -10,7 +10,8 @@
 
 - База: `NUXT_PUBLIC_API_BASE_URL` (например `http://localhost:4000/api/v1`).
 - Конверт успеха: `{ data: T }`; списки — `{ data: T[], meta }`
-  (`apiFetchList` возвращает `{ items, meta }`; `meta.hasMore` — курсор пагинации).
+  (`apiFetchList` возвращает `{ items, meta }`; `meta` — пагинация:
+  `page/pageSize/total/totalPages?/hasMore`; `hasMore` — курсор пагинации).
 - Конверт ошибки: `{ error: { code, message, details, requestId } }` →
   нормализуется в `ApiError` (`toApiError`).
 - Заголовки на каждый запрос: `X-Request-ID` (уникальный UUID, трассировка),
@@ -61,7 +62,8 @@
 
 | Метод и путь | Заметки |
 |---|---|
-| `GET /orders?status=&page=&pageSize=100` | staff; frontend ходит по страницам (`meta.hasMore`), потолок 50 страниц |
+| `GET /orders?status=&page=&pageSize=100` | staff; полный список (`ordersApi.list`) ходит по страницам (`meta.hasMore`), потолок 50 страниц |
+| `GET /orders?status=&page=&pageSize=20` | staff; **одна страница** (`ordersApi.listPage`, R3-2 — server-driven пагинация админки): один запрос, `meta {page,pageSize,total,totalPages?,hasMore}`; backend может не отдавать `totalPages` — frontend считает из `total/pageSize`. Mock: `orderRepository.listPage` (slice + та же meta) |
 | `GET /orders/:id` | гость: `?token=<customerAccessToken>`; при 403 frontend ретраит с токеном из localStorage `sp_order_token_<id>` |
 | `POST /orders` | обязателен `Idempotency-Key`; ответ может нести `customerAccessToken` |
 | `POST /orders/:id/cancel` | `{ version }` — оптимистичная блокировка |

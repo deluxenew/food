@@ -23,6 +23,8 @@ export interface ListMeta {
   page?: number;
   pageSize?: number;
   total?: number;
+  /** Всего страниц (R3-2: серверная пагинация; backend может не отдавать). */
+  totalPages?: number;
   hasMore?: boolean;
 }
 
