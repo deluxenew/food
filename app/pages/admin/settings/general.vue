@@ -58,7 +58,10 @@ watch(
     if (!value) return;
     Object.assign(form, settingsFormFromTenant(value));
     fieldErrors.value = {};
+    // Оба баннера сбрасываются при перезагрузке тенанта: иначе stale-успех/
+    // stale-ошибка живут над новой формой.
     saveSuccess.value = false;
+    saveError.value = null;
   },
   { immediate: true },
 );
@@ -80,6 +83,9 @@ async function onSave(): Promise<void> {
   const errors = validateSettingsForm(form);
   fieldErrors.value = errors;
   if (Object.keys(errors).length > 0) {
+    // Успех предыдущего сохранения сбрасываем: иначе stale-успех-баннер
+    // сосуществует с ошибкой валидации (e2e admin-settings).
+    saveSuccess.value = false;
     saveError.value = 'Проверьте настройки: есть ошибки в форме';
     return;
   }
