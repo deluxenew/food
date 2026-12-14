@@ -35,8 +35,12 @@ onMounted(() => {
 
       <div class="border-t border-line pt-3">
         <p class="mb-2 text-sm text-ink-3">Тема интерфейса</p>
-        <button type="button" class="btn btn-secondary btn-sm" @click="theme.toggle()">
-          Переключить ({{ theme.mode.value === 'dark' ? 'тёмная' : 'светлая' }})
+        <button type="button" class="btn btn-secondary btn-sm" aria-label="Переключить тему" @click="theme.toggle()">
+          <!-- Подпись зависит от сохранённой темы (cookie) — только клиент, иначе hydration mismatch. -->
+          <ClientOnly>
+            <span>Переключить ({{ theme.mode.value === 'dark' ? 'тёмная' : 'светлая' }})</span>
+            <template #fallback><span aria-hidden="true">Переключить</span></template>
+          </ClientOnly>
         </button>
       </div>
     </div>
