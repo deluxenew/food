@@ -67,16 +67,16 @@
 | `PATCH /admin/menu/categories/:id` | partial-тело (full проходит) → строка |
 | `DELETE /admin/menu/categories/:id` | `{ id, deleted }`; категория с товарами → 409 |
 | `GET /admin/menu/products` | список `BackendAdminProductRow[]` |
-| `POST /admin/menu/products` | `{ categoryId, name, slug, description?, priceKopecks, oldPriceKopecks, imageUrl?, isAvailable, sortOrder, tags }` → 201, строка |
+| `POST /admin/menu/products` | `{ categoryId, name, slug, description?, priceKopecks, oldPriceKopecks, imageUrl?, preparationTimeMin, weightGrams, calories, isAvailable, sortOrder, tags }` → 201, строка; `oldPriceKopecks ≤ priceKopecks` → 422; дубль slug → 409 `{slug}` |
 | `PATCH /admin/menu/products/:id` | partial-тело → строка |
 | `DELETE /admin/menu/products/:id` | `{ id, deleted }` |
 | `PUT /admin/menu/products/:id/availability` | `{ isAvailable }` (стоп-лист = инверсия доступности) |
-| `POST /admin/menu/uploads` | multipart `file` → `{ url }` (backend отдаёт 413 на превышение лимита) |
-| `POST /admin/menu/products/:id/modifiers` | `{ name, isRequired, maxSelect }` → строка группы |
-| `PATCH /admin/menu/modifiers/:id` | `{ name?, isRequired?, maxSelect? }` → строка группы |
+| `POST /admin/menu/uploads` | multipart `file` → `{ url }` (абсолютный, `API_PUBLIC_URL`); 413 — превышение лимита; 415 — magic-bytes не соответствуют mimetype |
+| `POST /admin/menu/products/:id/modifiers` | `{ name, isRequired, maxSelect }` → **агрегат** `{...modifier, options: []}` |
+| `PATCH /admin/menu/modifiers/:id` | `{ name?, isRequired?, maxSelect?, sortOrder? }` → агрегат `{...modifier, options: [...]}`; `maxSelect` ниже числа дефолтных опций → 422 `{modifierId, maxSelect, defaults}` |
 | `DELETE /admin/menu/modifiers/:id` | `{ id, deleted }` |
-| `POST /admin/menu/modifiers/:id/options` | `{ name, priceDeltaKopecks, isDefault }` → строка |
-| `PATCH /admin/menu/modifiers/:id/options/:optionId` | partial-тело → строка |
+| `POST /admin/menu/modifiers/:id/options` | `{ name, priceDeltaKopecks, isDefault, sortOrder? }` → агрегат `{...modifier, options: [...]}` (включая новую); лимит дефолтов → 422 |
+| `PATCH /admin/menu/modifiers/:id/options/:optionId` | partial-тело → агрегат `{...modifier, options: [...]}`; лимит дефолтов → 422 |
 | `DELETE /admin/menu/modifiers/:id/options/:optionId` | `{ id, deleted }` |
 
 - После **любой** мутации frontend вызывает `invalidateMenuCache(tenantSlug)` —
