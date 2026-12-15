@@ -111,9 +111,15 @@ export function toApiError(error: unknown): ApiError {
     const status = candidate.statusCode ?? candidate.status ?? candidate.response?.status;
     // Конверт ошибки backend: {error:{code,message,details,requestId}}.
     const envelope = candidate.data?.error;
+    let message = envelope?.message ?? candidate.data?.message ?? candidate.message ?? 'Неизвестная ошибка';
+    // 403 от guard'ов Nest приходит английским дефолтом («Forbidden resource») —
+    // показываем пользователю читаемую русскую причину.
+    if (status === 403 && /^[A-Za-z]/.test(message)) {
+      message = 'Недостаточно прав для выполнения действия';
+    }
     return {
       code: envelope?.code ?? candidate.data?.code ?? (status ? `HTTP_${status}` : 'UNKNOWN_ERROR'),
-      message: envelope?.message ?? candidate.data?.message ?? candidate.message ?? 'Неизвестная ошибка',
+      message,
       status,
       details: envelope?.details ?? candidate.data?.details,
     };

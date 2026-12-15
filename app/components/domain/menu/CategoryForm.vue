@@ -16,6 +16,9 @@
         error="Только a-z, 0-9, дефисы; длина 2–100"
         @update:model-value="slugTouched = true"
       />
+      <span v-if="autoSlugEmpty" class="text-xs text-ink-3" data-testid="category-slug-hint">
+        Название не транслитерируется в slug — заполните поле вручную (латиница, минимум 2 символа).
+      </span>
     </div>
 
     <label class="flex flex-col gap-1 text-sm">
@@ -79,6 +82,9 @@ const isActive = ref(props.category?.isActive ?? true);
 const slugTouched = ref(Boolean(props.category));
 const validationError = ref<string | null>(null);
 
+/** Имя введено, но авто-slug пуст (например, «Ы» → '' — короче 2 символов). */
+const autoSlugEmpty = computed(() => !slugTouched.value && !slug.value && name.value.trim().length > 0);
+
 function onNameInput(_value: string): void {
   if (!slugTouched.value) {
     slug.value = slugify(name.value);
@@ -94,8 +100,18 @@ function onSubmit(): void {
     validationError.value = 'Укажите название категории';
     return;
   }
+  if (trimmedName.length > 200) {
+    validationError.value = 'Название — не длиннее 200 символов';
+    return;
+  }
   if (!isValidMenuSlug(trimmedSlug)) {
     validationError.value = 'Slug должен быть 2–100 символов: латиница, цифры, дефисы';
+    return;
+  }
+
+  const trimmedDescription = description.value.trim();
+  if (trimmedDescription.length > 1000) {
+    validationError.value = 'Описание — не длиннее 1000 символов';
     return;
   }
 
@@ -104,7 +120,7 @@ function onSubmit(): void {
   emit('submit', {
     name: trimmedName,
     slug: trimmedSlug,
-    description: description.value.trim() || null,
+    description: trimmedDescription || null,
     sortOrder: Number.isFinite(sortOrder) ? sortOrder : 0,
     isActive: isActive.value,
   });

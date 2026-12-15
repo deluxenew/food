@@ -14,8 +14,8 @@ const ordersBase: Order[] = [
     status: 'created',
     paymentStatus: 'pending',
     items: [
-      { productId: 'pr-1', name: 'Chicken Shawarma', quantity: 1, unitPrice: 40000, modifiers: [{ modifierId: 'mg-1', optionId: 'mgo-2', name: '35 cm (large)', priceDelta: 8000 }], note: null },
-      { productId: 'pr-5', name: 'Cola 0.5', quantity: 1, unitPrice: 7000, modifiers: [], note: null },
+      { productId: 'pr-1', name: 'Шаурма с курицей', quantity: 1, unitPrice: 40000, modifiers: [{ modifierId: 'mg-1', optionId: 'mgo-2', name: '35 см (большая)', priceDelta: 8000 }], note: null },
+      { productId: 'pr-5', name: 'Кола 0.5', quantity: 1, unitPrice: 7000, modifiers: [], note: null },
     ],
     subtotal: 47000,
     deliveryFee: 0,
@@ -40,7 +40,7 @@ const ordersBase: Order[] = [
     status: 'cooking',
     paymentStatus: 'paid',
     items: [
-      { productId: 'pr-2', name: 'Spicy Beef Shawarma', quantity: 2, unitPrice: 38000, modifiers: [], note: null },
+      { productId: 'pr-2', name: 'Шаурма с говядиной острая', quantity: 2, unitPrice: 38000, modifiers: [], note: null },
     ],
     subtotal: 76000,
     deliveryFee: 0,
@@ -65,7 +65,7 @@ const ordersBase: Order[] = [
     status: 'ready',
     paymentStatus: 'paid',
     items: [
-      { productId: 'pr-8', name: 'Hearty Combo', quantity: 1, unitPrice: 45000, modifiers: [], note: null },
+      { productId: 'pr-8', name: 'Комбо «Сытное»', quantity: 1, unitPrice: 45000, modifiers: [], note: null },
     ],
     subtotal: 45000,
     deliveryFee: 0,
@@ -90,8 +90,8 @@ const ordersBase: Order[] = [
     status: 'delivering',
     paymentStatus: 'paid',
     items: [
-      { productId: 'pr-3', name: 'Vegetarian Shawarma', quantity: 1, unitPrice: 28000, modifiers: [{ modifierId: 'mg-3', optionId: 'mgo-7', name: 'Cheese', priceDelta: 5000 }], note: null },
-      { productId: 'pr-7', name: 'Garlic Sauce', quantity: 2, unitPrice: 4000, modifiers: [], note: null },
+      { productId: 'pr-3', name: 'Шаурма vegetable', quantity: 1, unitPrice: 28000, modifiers: [{ modifierId: 'mg-3', optionId: 'mgo-7', name: 'Сыр', priceDelta: 5000 }], note: null },
+      { productId: 'pr-7', name: 'Соус чесночный', quantity: 2, unitPrice: 4000, modifiers: [], note: null },
     ],
     subtotal: 36000,
     deliveryFee: 15000,
@@ -116,8 +116,8 @@ const ordersBase: Order[] = [
     status: 'completed',
     paymentStatus: 'paid',
     items: [
-      { productId: 'pr-1', name: 'Chicken Shawarma', quantity: 1, unitPrice: 32000, modifiers: [], note: null },
-      { productId: 'pr-6', name: 'Iced Tea', quantity: 1, unitPrice: 6500, modifiers: [], note: null },
+      { productId: 'pr-1', name: 'Шаурма с курицей', quantity: 1, unitPrice: 32000, modifiers: [], note: null },
+      { productId: 'pr-6', name: 'Чай холодный', quantity: 1, unitPrice: 6500, modifiers: [], note: null },
     ],
     subtotal: 38500,
     deliveryFee: 0,
@@ -142,7 +142,7 @@ const ordersBase: Order[] = [
     status: 'cancelled',
     paymentStatus: 'refunded',
     items: [
-      { productId: 'pr-4', name: 'French Fries', quantity: 2, unitPrice: 12000, modifiers: [], note: null },
+      { productId: 'pr-4', name: 'Картофель фри', quantity: 2, unitPrice: 12000, modifiers: [], note: null },
     ],
     subtotal: 24000,
     deliveryFee: 0,
@@ -167,7 +167,7 @@ const ordersBase: Order[] = [
     status: 'accepted',
     paymentStatus: 'pending',
     items: [
-      { productId: 'pr-10', name: 'Grilled Chicken Shawarma', quantity: 1, unitPrice: 35000, modifiers: [], note: null },
+      { productId: 'pr-10', name: 'Гриль-шаурма с курицей', quantity: 1, unitPrice: 35000, modifiers: [], note: null },
     ],
     subtotal: 35000,
     deliveryFee: 0,
@@ -200,10 +200,10 @@ const FILLER_CUSTOMERS = [
 ] as const;
 
 const FILLER_PRODUCTS = [
-  { productId: 'pr-1', name: 'Chicken Shawarma', unitPrice: 32000 },
-  { productId: 'pr-2', name: 'Spicy Beef Shawarma', unitPrice: 38000 },
-  { productId: 'pr-4', name: 'French Fries', unitPrice: 12000 },
-  { productId: 'pr-6', name: 'Iced Tea', unitPrice: 6500 },
+  { productId: 'pr-1', name: 'Шаурма с курицей', unitPrice: 32000 },
+  { productId: 'pr-2', name: 'Шаурма с говядиной острая', unitPrice: 38000 },
+  { productId: 'pr-4', name: 'Картофель фри', unitPrice: 12000 },
+  { productId: 'pr-6', name: 'Чай холодный', unitPrice: 6500 },
 ] as const;
 
 function fillerOrder(index: number): Order {

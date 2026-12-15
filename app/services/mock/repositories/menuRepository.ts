@@ -76,12 +76,17 @@ function assertOldPrice(priceCents: number, oldPriceCents: number | null): void 
   }
 }
 
+/* Чтения возвращают КОПИИ объектов (parity с HTTP): backend всегда отдаёт
+ * новый граф объектов через JSON, и реактивность Vue зависит от этого —
+ * in-place-мутация плюс те же ссылки означают, что прокси кэшируются,
+ * prop не меняется и компонент не перерисовывается (ста́лый DOM). */
 export const menuRepository = {
   async getCategories(tenantSlug: string): Promise<Category[]> {
     await simulateLatency(60);
     return categories
       .filter((category) => category.tenantSlug === tenantSlug && category.isActive)
-      .sort((a, b) => a.sortOrder - b.sortOrder);
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((category) => ({ ...category }));
   },
 
   async getProducts(tenantSlug: string, filters?: Partial<ProductFilters>): Promise<Product[]> {
@@ -89,7 +94,8 @@ export const menuRepository = {
     return products
       .filter((product) => product.tenantSlug === tenantSlug)
       .filter((product) => applyFilters(product, filters))
-      .sort((a, b) => a.sortOrder - b.sortOrder);
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((product) => ({ ...product }));
   },
 
   async getProductBySlug(tenantSlug: string, slug: string): Promise<Product> {
@@ -100,17 +106,22 @@ export const menuRepository = {
     if (!product) {
       throw new MockNotFoundError(`product:${slug}`);
     }
-    return product;
+    return { ...product };
   },
 
   async getModifierGroups(tenantSlug: string): Promise<ModifierGroup[]> {
     await simulateLatency(40);
-    return modifierGroups.filter((group) => group.tenantSlug === tenantSlug);
+    return modifierGroups
+      .filter((group) => group.tenantSlug === tenantSlug)
+      .map((group) => ({ ...group }));
   },
 
   async getProductWithModifiers(tenantSlug: string, slug: string): Promise<Product & { modifierGroups: ModifierGroup[] }> {
     const product = await this.getProductBySlug(tenantSlug, slug);
-    return { ...product, modifierGroups: findModifierGroups(product.modifierGroupIds) };
+    return {
+      ...product,
+      modifierGroups: findModifierGroups(product.modifierGroupIds).map((group) => ({ ...group })),
+    };
   },
 
   async toggleStopList(productId: string, isStopList: boolean): Promise<Product> {
@@ -131,7 +142,8 @@ export const menuRepository = {
     await simulateLatency(60);
     return categories
       .filter((category) => category.tenantSlug === tenantSlug)
-      .sort((a, b) => a.sortOrder - b.sortOrder);
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((category) => ({ ...category }));
   },
 
   async createCategory(tenantSlug: string, payload: CategoryPayload): Promise<Category> {
@@ -193,7 +205,24 @@ export const menuRepository = {
     await simulateLatency(90);
     return products
       .filter((product) => product.tenantSlug === tenantSlug)
-      .sort((a, b) => a.sortOrder - b.sortOrder);
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((product) => ({ ...product }));
+  },
+
+  /**
+   * Деталь товара с группами модификаторов (parity с backend
+   * GET /admin/menu/products/:id) — источник админ-списка групп.
+   */
+  async adminGetProduct(tenantSlug: string, id: string): Promise<Product & { modifierGroups: ModifierGroup[] }> {
+    await simulateLatency(60);
+    const product = products.find((item) => item.id === id && item.tenantSlug === tenantSlug);
+    if (!product) {
+      throw new MockNotFoundError(`product:${id}`);
+    }
+    return {
+      ...product,
+      modifierGroups: findModifierGroups(product.modifierGroupIds).map((group) => ({ ...group })),
+    };
   },
 
   async createProduct(tenantSlug: string, payload: ProductPayload): Promise<Product> {
@@ -214,6 +243,10 @@ export const menuRepository = {
       description: payload.description ?? null,
       imageUrl: payload.imageUrl ?? null,
       basePrice: payload.priceCents,
+      oldPrice: payload.oldPriceCents,
+      preparationTimeMin: payload.preparationTimeMin,
+      weightGrams: payload.weightGrams,
+      calories: payload.calories,
       isActive: payload.isAvailable,
       isStopList: !payload.isAvailable,
       sortOrder: payload.sortOrder,
@@ -242,6 +275,10 @@ export const menuRepository = {
     product.description = payload.description ?? null;
     product.imageUrl = payload.imageUrl ?? null;
     product.basePrice = payload.priceCents;
+    product.oldPrice = payload.oldPriceCents;
+    product.preparationTimeMin = payload.preparationTimeMin;
+    product.weightGrams = payload.weightGrams;
+    product.calories = payload.calories;
     product.isActive = payload.isAvailable;
     product.isStopList = !payload.isAvailable;
     product.sortOrder = payload.sortOrder;
@@ -257,7 +294,14 @@ export const menuRepository = {
     if (index < 0) {
       throw new MockNotFoundError(`product:${id}`);
     }
+    // Каскад: группы модификаторов товара удаляются вместе с товаром (parity backend).
+    const removedIds = new Set(products[index]!.modifierGroupIds);
     products.splice(index, 1);
+    if (removedIds.size > 0) {
+      for (let i = modifierGroups.length - 1; i >= 0; i -= 1) {
+        if (removedIds.has(modifierGroups[i]!.id)) modifierGroups.splice(i, 1);
+      }
+    }
     persist();
     return { id, deleted: true };
   },
@@ -279,6 +323,8 @@ export const menuRepository = {
       options: [],
     };
     modifierGroups.push(group);
+    product.modifierGroupIds.push(group.id);
+    product.updatedAt = new Date().toISOString();
     persist();
     return { ...group };
   },
@@ -288,6 +334,11 @@ export const menuRepository = {
     const group = modifierGroups.find((item) => item.id === modifierId);
     if (!group) {
       throw new MockNotFoundError(`modifier:${modifierId}`);
+    }
+    // Инвариант backend (B2): дефолтных опций не может быть больше maxSelect.
+    const defaults = group.options.filter((option) => option.isDefault).length;
+    if (defaults > payload.maxSelect) {
+      throw new Error(`Дефолтных опций ${defaults} — не может быть больше maxSelect (${payload.maxSelect})`);
     }
     group.name = payload.name;
     group.required = payload.isRequired;
@@ -305,6 +356,11 @@ export const menuRepository = {
       throw new MockNotFoundError(`modifier:${modifierId}`);
     }
     modifierGroups.splice(index, 1);
+    // Разрыв связи с товарами (parity: группы принадлежат товару).
+    for (const product of products) {
+      const pos = product.modifierGroupIds.indexOf(modifierId);
+      if (pos >= 0) product.modifierGroupIds.splice(pos, 1);
+    }
     persist();
     return { id: modifierId, deleted: true };
   },

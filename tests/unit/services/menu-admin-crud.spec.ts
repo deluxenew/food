@@ -74,6 +74,9 @@ describe('admin products (mock)', () => {
       priceCents: 25_000,
       oldPriceCents: null,
       imageUrl: null,
+      preparationTimeMin: 10,
+      weightGrams: null,
+      calories: null,
       isAvailable: true,
       sortOrder: 50,
       tags: ['hit'],
@@ -89,6 +92,9 @@ describe('admin products (mock)', () => {
       priceCents: 30_000,
       oldPriceCents: null,
       imageUrl: null,
+      preparationTimeMin: 10,
+      weightGrams: null,
+      calories: null,
       isAvailable: false,
       sortOrder: 50,
       tags: [],
@@ -111,6 +117,9 @@ describe('admin products (mock)', () => {
         priceCents: 10_000,
         oldPriceCents: null,
         imageUrl: null,
+        preparationTimeMin: 10,
+        weightGrams: null,
+        calories: null,
         isAvailable: true,
         sortOrder: 0,
         tags: [],
@@ -128,6 +137,9 @@ describe('admin products (mock)', () => {
         priceCents: 10_000,
         oldPriceCents: 20_000,
         imageUrl: null,
+        preparationTimeMin: 10,
+        weightGrams: null,
+        calories: null,
         isAvailable: true,
         sortOrder: 0,
         tags: [],
@@ -146,6 +158,9 @@ describe('admin modifiers (mock)', () => {
       priceCents: 20_000,
       oldPriceCents: null,
       imageUrl: null,
+      preparationTimeMin: 10,
+      weightGrams: null,
+      calories: null,
       isAvailable: true,
       sortOrder: 60,
       tags: [],
@@ -189,6 +204,9 @@ describe('admin modifiers (mock)', () => {
       priceCents: 10_000,
       oldPriceCents: null,
       imageUrl: null,
+      preparationTimeMin: 10,
+      weightGrams: null,
+      calories: null,
       isAvailable: true,
       sortOrder: 70,
       tags: [],
@@ -201,5 +219,65 @@ describe('admin modifiers (mock)', () => {
 
     await menuRepository.deleteModifier(group.id);
     await menuRepository.deleteProduct(SLUG, product.id);
+  });
+
+  it('maxSelect ниже числа дефолтов → ошибка при обновлении (инвариант backend B2)', async () => {
+    const product = await menuRepository.createProduct(SLUG, {
+      categoryId: 'cat-1',
+      name: 'Invariant Carrier',
+      slug: 'invariant-carrier',
+      description: null,
+      priceCents: 15_000,
+      oldPriceCents: null,
+      imageUrl: null,
+      preparationTimeMin: 10,
+      weightGrams: null,
+      calories: null,
+      isAvailable: true,
+      sortOrder: 80,
+      tags: [],
+    });
+    const group = await menuRepository.createModifier(product.id, { name: 'Two Defaults', isRequired: false, maxSelect: 2 });
+    await menuRepository.createOption(group.id, { name: 'Default A', priceDeltaCents: 0, isDefault: true });
+    await menuRepository.createOption(group.id, { name: 'Default B', priceDeltaCents: 0, isDefault: true });
+
+    await expect(
+      menuRepository.updateModifier(group.id, { name: 'Two Defaults', isRequired: false, maxSelect: 1 }),
+    ).rejects.toThrow(/Дефолтных опций 2 — не может быть больше maxSelect \(1\)/);
+
+    await menuRepository.deleteModifier(group.id);
+    await menuRepository.deleteProduct(SLUG, product.id);
+  });
+
+  it('adminGetProduct возвращает товар с группами модификаторов', async () => {
+    const product = await menuRepository.createProduct(SLUG, {
+      categoryId: 'cat-1',
+      name: 'Detail Carrier',
+      slug: 'detail-carrier',
+      description: null,
+      priceCents: 12_000,
+      oldPriceCents: null,
+      imageUrl: null,
+      preparationTimeMin: 8,
+      weightGrams: 250,
+      calories: 400,
+      isAvailable: true,
+      sortOrder: 90,
+      tags: [],
+    });
+    const group = await menuRepository.createModifier(product.id, { name: 'Drinks', isRequired: true, maxSelect: 1 });
+    await menuRepository.createOption(group.id, { name: 'Cola', priceDeltaCents: 3_000, isDefault: true });
+
+    const detail = await menuRepository.adminGetProduct(SLUG, product.id);
+    expect(detail.id).toBe(product.id);
+    expect(detail.preparationTimeMin).toBe(8);
+    expect(detail.weightGrams).toBe(250);
+    expect(detail.calories).toBe(400);
+    expect(detail.modifierGroups.map((item) => item.id)).toContain(group.id);
+
+    await menuRepository.deleteModifier(group.id);
+    await menuRepository.deleteProduct(SLUG, product.id);
+
+    await expect(menuRepository.adminGetProduct(SLUG, product.id)).rejects.toThrow();
   });
 });

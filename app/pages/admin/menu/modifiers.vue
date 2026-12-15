@@ -107,6 +107,15 @@ async function onOptionSubmit(): Promise<void> {
     optionError.value = 'Укажите название опции';
     return;
   }
+  if (trimmedName.length > 100) {
+    optionError.value = 'Название — не длиннее 100 символов';
+    return;
+  }
+  const priceRaw = optionPriceInput.value.trim();
+  if (priceRaw && !/^-?\d+([.,]\d+)?$/.test(priceRaw)) {
+    optionError.value = 'Наценка — число, например 50 или 50.00';
+    return;
+  }
   const payload: ModifierOptionPayload = {
     name: trimmedName,
     priceDeltaCents: optionPriceInput.value.trim() ? toCents(optionPriceInput.value) : 0,

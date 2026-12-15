@@ -128,7 +128,7 @@ export interface BackendAdminModifierRow {
   isRequired: boolean;
   maxSelect: number;
   sortOrder: number;
-  /** Только в GET /admin/menu/products/:id; в мутациях отсутствует. */
+  /** В агрегатах мутаций и в GET /admin/menu/products/:id (у нового модификатора — []). */
   options?: BackendAdminModifierOptionRow[];
 }
 
@@ -150,6 +150,11 @@ export interface BackendAdminProductRow {
   sortOrder: number;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Деталь товара (GET /admin/menu/products/:id): строка + модификаторы с опциями. */
+export interface BackendAdminProductDetailRow extends BackendAdminProductRow {
+  modifiers: BackendAdminModifierRow[];
 }
 
 export interface BackendAdminCategoryRow {

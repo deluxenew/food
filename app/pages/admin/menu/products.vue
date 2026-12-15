@@ -27,6 +27,7 @@ const columns: TableColumn[] = [
   { key: 'name', label: 'Товар' },
   { key: 'category', label: 'Категория' },
   { key: 'price', label: 'Цена' },
+  { key: 'characteristics', label: 'Характеристики' },
   { key: 'status', label: 'Stop-list' },
   { key: 'actions', label: 'Действия' },
 ];
@@ -43,6 +44,14 @@ const rows = computed<Array<Record<string, unknown>>>(() =>
 
 function categoryLabel(categoryId: string): string {
   return admin.categories.value.find((category) => category.id === categoryId)?.name ?? '—';
+}
+
+/** «15 мин · 300 г · 500 ккал» — только заполненные величины. */
+function characteristics(product: Product): string {
+  const parts: string[] = [`${product.preparationTimeMin} мин`];
+  if (product.weightGrams !== null) parts.push(`${product.weightGrams} г`);
+  if (product.calories !== null) parts.push(`${product.calories} ккал`);
+  return parts.join(' · ');
 }
 
 function openCreate(): void {
@@ -91,6 +100,9 @@ async function onDelete(): Promise<void> {
     <AppTable :columns="columns" :rows="rows" row-key="id" data-testid="products-table">
       <template #cell-price="{ value }">
         <AppMoney :amount="Number(value ?? 0)" />
+      </template>
+      <template #cell-characteristics="{ row }">
+        {{ characteristics(row['product'] as Product) }}
       </template>
       <template #cell-category="{ value }">
         {{ categoryLabel(String(value ?? '')) }}

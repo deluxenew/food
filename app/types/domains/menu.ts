@@ -39,6 +39,14 @@ export interface Product {
   description: string | null;
   imageUrl: string | null;
   basePrice: MoneyCents;
+  /** Старая цена (скидка); null — нет акции. */
+  oldPrice: MoneyCents | null;
+  /** Время приготовления в минутах (backend: 1–180, дефолт 10). */
+  preparationTimeMin: number;
+  /** Вес в граммах; null — не указан. */
+  weightGrams: number | null;
+  /** Калорийность; null — не указана. */
+  calories: number | null;
   isActive: boolean;
   /** Stop-list: товар скрыт с витрины, но остаётся в системе. */
   isStopList: boolean;
@@ -81,6 +89,12 @@ export interface ProductPayload {
   priceCents: MoneyCents;
   oldPriceCents: MoneyCents | null;
   imageUrl: string | null;
+  /** Время приготовления, минуты (1–180, дефолт 10). */
+  preparationTimeMin: number;
+  /** Вес, граммы (положительное целое или null). */
+  weightGrams: number | null;
+  /** Калорийность (положительное целое или null). */
+  calories: number | null;
   isAvailable: boolean;
   sortOrder: number;
   tags: string[];

@@ -8,6 +8,7 @@ import {
   mapAddressText,
   mapAdminCategoryRow,
   mapAdminModifierRow,
+  mapAdminProductDetailRow,
   mapAdminProductRow,
   mapAuditAction,
   mapAuthUser,
@@ -52,6 +53,7 @@ import type {
   BackendAdRow,
   BackendAdminCategoryRow,
   BackendAdminModifierRow,
+  BackendAdminProductDetailRow,
   BackendAdminProductRow,
   BackendCourierRow,
   BackendDeliveryRow,
@@ -271,6 +273,10 @@ describe('menu', () => {
     expect(products[0]?.categoryId).toBe('cat-1');
     expect(products[0]?.basePrice).toBe(25_000);
     expect(products[0]?.modifierGroupIds).toEqual(['mod-1']);
+    expect(products[0]?.oldPrice).toBeNull();
+    expect(products[0]?.preparationTimeMin).toBe(10);
+    expect(products[0]?.weightGrams).toBe(350);
+    expect(products[0]?.calories).toBe(600);
   });
 
   it('mapProductRow: priceKopecks как есть, недоступность → stop-list', () => {
@@ -318,6 +324,10 @@ describe('menu', () => {
     expect(product.basePrice).toBe(25_000);
     expect(product.isStopList).toBe(true);
     expect(product.tags).toEqual(['hit']);
+    expect(product.preparationTimeMin).toBe(10);
+    expect(product.weightGrams).toBe(300);
+    expect(product.calories).toBe(500);
+    expect(product.oldPrice).toBeNull();
 
     const modifierRow: BackendAdminModifierRow = {
       id: 'mod-9',
@@ -332,6 +342,51 @@ describe('menu', () => {
     expect(modifier.selectionType).toBe('single');
     expect(modifier.options[0]?.priceDelta).toBe(5_000);
     expect(modifier.options[0]?.isDefault).toBe(true);
+  });
+
+  it('mapAdminProductDetailRow: товар + группы модификаторов с опциями', () => {
+    const detailRow: BackendAdminProductDetailRow = {
+      id: 'prod-9',
+      categoryId: 'cat-1',
+      name: 'Test',
+      slug: 'test',
+      description: null,
+      priceKopecks: 25_000,
+      oldPriceKopecks: 30_000,
+      imageUrl: null,
+      isAvailable: true,
+      preparationTimeMin: 15,
+      weightGrams: null,
+      calories: null,
+      tags: [],
+      sortOrder: 0,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-02T00:00:00.000Z',
+      modifiers: [
+        {
+          id: 'mod-9',
+          productId: 'prod-9',
+          name: 'Toppings',
+          isRequired: false,
+          maxSelect: 2,
+          sortOrder: 0,
+          options: [
+            { id: 'opt-9', name: 'Cheese', priceDeltaKopecks: 5_000, isDefault: true, sortOrder: 0 },
+            { id: 'opt-10', name: 'Bacon', priceDeltaKopecks: 7_000, isDefault: false, sortOrder: 1 },
+          ],
+        },
+      ],
+    };
+    const detail = mapAdminProductDetailRow(detailRow, 'demo-shaurma');
+    expect(detail.modifierGroupIds).toEqual(['mod-9']);
+    expect(detail.modifierGroups).toHaveLength(1);
+    expect(detail.modifierGroups[0]?.options).toHaveLength(2);
+    expect(detail.modifierGroups[0]?.selectionType).toBe('multiple');
+    expect(detail.modifierGroups[0]?.options[0]?.priceDelta).toBe(5_000);
+    expect(detail.oldPrice).toBe(30_000);
+    expect(detail.weightGrams).toBeNull();
+    expect(detail.calories).toBeNull();
+    expect(detail.preparationTimeMin).toBe(15);
   });
 
   it('payloadToBody: копейки → kopecks-поля, null description/image → undefined', () => {
@@ -352,11 +407,21 @@ describe('menu', () => {
       priceCents: 25_000,
       oldPriceCents: null,
       imageUrl: null,
+      preparationTimeMin: 12,
+      weightGrams: 350,
+      calories: 600,
       isAvailable: true,
       sortOrder: 1,
       tags: ['hit'],
     });
-    expect(productBody).toMatchObject({ priceKopecks: 25_000, oldPriceKopecks: null, imageUrl: undefined });
+    expect(productBody).toMatchObject({
+      priceKopecks: 25_000,
+      oldPriceKopecks: null,
+      imageUrl: undefined,
+      preparationTimeMin: 12,
+      weightGrams: 350,
+      calories: 600,
+    });
 
     expect(modifierPayloadToBody({ name: 'Size', isRequired: true, maxSelect: 1 })).toEqual({
       name: 'Size',

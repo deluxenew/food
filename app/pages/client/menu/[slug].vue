@@ -14,12 +14,15 @@ const slug = String(route.params['slug'] ?? '');
 
 // P2-1: товар рендерится на SSR — контент виден в HTML, а не после гидрации.
 // N4: reactive key — при смене тенанта Nuxt перезагрузит товар под новым ключом.
-// Mock-режим: кэш payload игнорируется (см. client/menu/index.vue); на сервере
-// не 404-им, иначе свежесозданный товар отдаст error-page вместо гидрации.
+// Payload-кэш НЕ игнорируем даже в mock-режиме: при гидрации initial-fetch
+// откладывается до onBeforeMount (Nuxt asyncData), а await резолвится раньше —
+// с sync-проверкой «не найден» это гарантированный 404 на существующий товар
+// (data === undefined до завершения отложенного fetch). SSR выполняется на
+// каждый request, поэтому payload всегда свежий. На сервере в mock-режиме не
+// 404-им, иначе товар, которого нет в модульных данных, отдаст error-page.
 const mockMode = isMockMode();
 const { data: product } = await useAsyncData(computed(() => `product:${tenantStore.slug ?? ''}:${slug}`), () =>
   menu.loadProduct(slug),
-  { getCachedData: mockMode ? () => undefined : undefined },
 );
 
 if (!product.value && !(import.meta.server && mockMode)) {

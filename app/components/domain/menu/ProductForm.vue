@@ -17,20 +17,26 @@
       />
     </div>
 
-    <AppInput
-      v-model="slug"
-      label="Slug (латиница, дефисы)"
-      placeholder="shaurma-kurka"
-      test-id="product-slug"
-      error="Только a-z, 0-9, дефисы; длина 2–100"
-      @update:model-value="slugTouched = true"
-    />
+    <div class="flex flex-col gap-1">
+      <AppInput
+        v-model="slug"
+        label="Slug (латиница, дефисы)"
+        placeholder="shaurma-kurka"
+        test-id="product-slug"
+        error="Только a-z, 0-9, дефисы; длина 2–100"
+        @update:model-value="slugTouched = true"
+      />
+      <span v-if="autoSlugEmpty" class="text-xs text-ink-3" data-testid="product-slug-hint">
+        Название не транслитерируется в slug — заполните поле вручную (латиница, минимум 2 символа).
+      </span>
+    </div>
 
     <label class="flex flex-col gap-1 text-sm">
       <span class="font-medium text-ink-2">Описание</span>
       <textarea
         v-model="description"
         rows="2"
+        maxlength="2000"
         data-testid="product-description"
         class="rounded-lg border border-line bg-surface px-3 py-2 text-ink-1 outline-none focus:border-brand"
       />
@@ -55,9 +61,23 @@
     </div>
 
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      <AppInput v-model="sortOrderInput" label="Сортировка" type="number" test-id="product-sort-order" />
-      <AppInput v-model="tagsInput" label="Теги (через запятую)" test-id="product-tags" />
+      <AppInput
+        v-model="prepTimeInput"
+        label="Время приготовления, мин"
+        type="number"
+        min="1"
+        max="180"
+        data-testid="product-prep-time"
+      />
+      <AppInput v-model="weightInput" label="Вес, г" type="number" min="1" data-testid="product-weight" />
     </div>
+
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <AppInput v-model="caloriesInput" label="Калорийность, ккал" type="number" min="1" data-testid="product-calories" />
+      <AppInput v-model="sortOrderInput" label="Сортировка" type="number" test-id="product-sort-order" />
+    </div>
+
+    <AppInput v-model="tagsInput" label="Теги (через запятую, максимум 20)" test-id="product-tags" />
 
     <label class="flex items-center gap-2 text-sm text-ink-2">
       <input v-model="isAvailable" type="checkbox" data-testid="product-available" />
@@ -85,6 +105,16 @@
 import { isValidMenuSlug, slugify } from '../../../utils/slugify';
 import { formatAmount, toCents } from '../../../utils/money';
 import type { Category, Product, ProductPayload } from '../../../types/domains/menu';
+
+/* Лимиты mirror'ятся с backend DTO (menu.dto.ts): name ≤200, description ≤2000,
+ * prepTime 1–180, weight/calories — положительные целые, tags ≤20 × ≤50. */
+const NAME_MAX = 200;
+const DESCRIPTION_MAX = 2000;
+const PREP_TIME_MIN = 1;
+const PREP_TIME_MAX = 180;
+const TAGS_MAX = 20;
+const TAG_MAX = 50;
+const PREP_TIME_DEFAULT = 10;
 
 const props = withDefaults(
   defineProps<{
@@ -114,8 +144,10 @@ watch(
 const slug = ref(props.product?.slug ?? '');
 const description = ref(props.product?.description ?? '');
 const priceInput = ref(props.product ? formatAmount(props.product.basePrice) : '');
-// Доменный Product не хранит старую цену — при редактировании поле пустое.
-const oldPriceInput = ref('');
+const oldPriceInput = ref(props.product?.oldPrice ? formatAmount(props.product.oldPrice) : '');
+const prepTimeInput = ref(String(props.product?.preparationTimeMin ?? PREP_TIME_DEFAULT));
+const weightInput = ref(props.product?.weightGrams !== null && props.product?.weightGrams !== undefined ? String(props.product.weightGrams) : '');
+const caloriesInput = ref(props.product?.calories !== null && props.product?.calories !== undefined ? String(props.product.calories) : '');
 const sortOrderInput = ref(String(props.product?.sortOrder ?? 0));
 const tagsInput = ref((props.product?.tags ?? []).join(', '));
 const isAvailable = ref(props.product ? !props.product.isStopList : true);
@@ -126,11 +158,25 @@ const categoryOptions = computed(() =>
   props.categories.map((category) => ({ value: category.id, label: category.name })),
 );
 
+/** Имя введено, но авто-slug пуст (например, «Ы» → '' — короче 2 символов). */
+const autoSlugEmpty = computed(() => !slugTouched.value && !slug.value && name.value.trim().length > 0);
+
 /** Slug авто из названия, пока пользователь не правил его вручную. */
 function onNameInput(_value: string): void {
   if (!slugTouched.value) {
     slug.value = slugify(name.value);
   }
+}
+
+/** Пустое значение опционального поля → null; нецелое/≤0 → ошибка-строка. */
+function parseOptionalPositiveInt(raw: string, fieldName: string): { value: number | null } | { error: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { value: null };
+  const parsed = Number(trimmed);
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    return { error: `${fieldName} должно быть положительным целым числом (или пустым)` };
+  }
+  return { value: parsed };
 }
 
 function onSubmit(): void {
@@ -142,12 +188,22 @@ function onSubmit(): void {
     validationError.value = 'Укажите название товара';
     return;
   }
+  if (trimmedName.length > NAME_MAX) {
+    validationError.value = `Название — не длиннее ${NAME_MAX} символов`;
+    return;
+  }
   if (!categoryId.value) {
     validationError.value = 'Выберите категорию';
     return;
   }
   if (!isValidMenuSlug(trimmedSlug)) {
     validationError.value = 'Slug должен быть 2–100 символов: латиница, цифры, дефисы';
+    return;
+  }
+
+  const trimmedDescription = description.value.trim();
+  if (trimmedDescription.length > DESCRIPTION_MAX) {
+    validationError.value = `Описание — не длиннее ${DESCRIPTION_MAX} символов`;
     return;
   }
 
@@ -163,20 +219,48 @@ function onSubmit(): void {
     return;
   }
 
+  const prepTime = Number.parseInt(prepTimeInput.value, 10);
+  if (!Number.isFinite(prepTime) || prepTime < PREP_TIME_MIN || prepTime > PREP_TIME_MAX) {
+    validationError.value = `Время приготовления — целое от ${PREP_TIME_MIN} до ${PREP_TIME_MAX} минут`;
+    return;
+  }
+
+  const weightResult = parseOptionalPositiveInt(weightInput.value, 'Вес');
+  if ('error' in weightResult) {
+    validationError.value = weightResult.error;
+    return;
+  }
+  const caloriesResult = parseOptionalPositiveInt(caloriesInput.value, 'Калорийность');
+  if ('error' in caloriesResult) {
+    validationError.value = caloriesResult.error;
+    return;
+  }
+
   const sortOrder = Number.parseInt(sortOrderInput.value, 10);
   const tags = tagsInput.value
     .split(',')
     .map((tag) => tag.trim())
     .filter(Boolean);
+  if (tags.length > TAGS_MAX) {
+    validationError.value = `Тегов — не больше ${TAGS_MAX}`;
+    return;
+  }
+  if (tags.some((tag) => tag.length > TAG_MAX)) {
+    validationError.value = `Каждый тег — не длиннее ${TAG_MAX} символов`;
+    return;
+  }
 
   emit('submit', {
     categoryId: categoryId.value,
     name: trimmedName,
     slug: trimmedSlug,
-    description: description.value.trim() || null,
+    description: trimmedDescription || null,
     priceCents,
     oldPriceCents,
     imageUrl: props.product?.imageUrl ?? null,
+    preparationTimeMin: prepTime,
+    weightGrams: weightResult.value,
+    calories: caloriesResult.value,
     isAvailable: isAvailable.value,
     sortOrder: Number.isFinite(sortOrder) ? sortOrder : 0,
     tags,

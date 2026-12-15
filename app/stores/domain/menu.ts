@@ -148,13 +148,31 @@ export const useMenuStore = defineStore('menu', {
       }
     },
 
-    /** Перезагрузка всех трёх списков после админ-мутации. */
+    /**
+     * Админ-список групп модификаторов собирается из деталей каждого товара
+     * (GET /admin/menu/products/:id): витрина GET /menu не показывает
+     * stop-list, а админка обязана видеть группы и скрытых товаров.
+     */
+    async adminLoadProductModifiers(tenantSlug: string): Promise<void> {
+      this.loading = true;
+      try {
+        const details = await Promise.all(this.products.map((product) => menuApi.adminGetProduct(tenantSlug, product.id)));
+        const groups = new Map<string, ModifierGroup>();
+        for (const detail of details) {
+          for (const group of detail.modifierGroups) groups.set(group.id, group);
+        }
+        this.modifierGroups = [...groups.values()];
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'MENU_MODIFIERS_FAILED';
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    /** Перезагрузка данных после админ-мутации: сначала списки, затем группы. */
     async adminReload(tenantSlug: string): Promise<void> {
-      await Promise.all([
-        this.loadAdminCategories(tenantSlug),
-        this.loadAdminProducts(tenantSlug),
-        this.loadModifierGroups(tenantSlug),
-      ]);
+      await Promise.all([this.loadAdminCategories(tenantSlug), this.loadAdminProducts(tenantSlug)]);
+      await this.adminLoadProductModifiers(tenantSlug);
     },
 
     async adminCreateCategory(tenantSlug: string, payload: CategoryPayload): Promise<boolean> {

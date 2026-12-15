@@ -10,6 +10,7 @@ import {
   flattenPublicMenu,
   mapAdminCategoryRow,
   mapAdminModifierRow,
+  mapAdminProductDetailRow,
   mapAdminProductRow,
   mapMenuCategory,
   mapProductRow,
@@ -17,7 +18,13 @@ import {
   modifierPayloadToBody,
   productPayloadToBody,
 } from '../mappers';
-import type { BackendAdminCategoryRow, BackendAdminModifierRow, BackendAdminProductRow, BackendMenuCategory } from '../backend-types';
+import type {
+  BackendAdminCategoryRow,
+  BackendAdminModifierRow,
+  BackendAdminProductDetailRow,
+  BackendAdminProductRow,
+  BackendMenuCategory,
+} from '../backend-types';
 import { isMockMode } from '../../mock/mockMode';
 import { menuRepository } from '../../mock/repositories/menuRepository';
 import type {
@@ -193,6 +200,17 @@ export const menuApi = {
     if (isMockMode()) return menuRepository.adminListProducts(tenantSlug);
     const rows = await apiFetch<BackendAdminProductRow[]>('/admin/menu/products', { tenantSlug });
     return rows.map((row) => mapAdminProductRow(row, tenantSlug));
+  },
+
+  /**
+   * Деталь товара с модификаторами (GET /admin/menu/products/:id). Источник
+   * админ-списка групп модификаторов: витрина (GET /menu) не отдаёт товары
+   * stop-list, поэтому их группы пришлось бы собрать именно отсюда.
+   */
+  async adminGetProduct(tenantSlug: string, id: string): Promise<ProductWithModifiers> {
+    if (isMockMode()) return menuRepository.adminGetProduct(tenantSlug, id);
+    const row = await apiFetch<BackendAdminProductDetailRow>(`/admin/menu/products/${encodeURIComponent(id)}`, { tenantSlug });
+    return mapAdminProductDetailRow(row, tenantSlug);
   },
 
   async adminCreateProduct(tenantSlug: string, payload: ProductPayload): Promise<Product> {

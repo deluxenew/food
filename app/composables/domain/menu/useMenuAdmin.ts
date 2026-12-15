@@ -31,8 +31,9 @@ export function useMenuAdmin(tenantSlug: MaybeRefOrGetter<string>) {
     await Promise.all([
       store.loadAdminCategories(slug),
       store.loadAdminProducts(slug),
-      store.loadModifierGroups(slug),
     ]);
+    // Группы модификаторов — после товаров (собираются из их деталей).
+    await store.adminLoadProductModifiers(slug);
   }
 
   return {

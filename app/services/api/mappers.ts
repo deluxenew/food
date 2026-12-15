@@ -48,6 +48,7 @@ import type {
   BackendAdRow,
   BackendAdminCategoryRow,
   BackendAdminModifierRow,
+  BackendAdminProductDetailRow,
   BackendAdminProductRow,
   BackendAuthUser,
   BackendAuditRow,
@@ -271,6 +272,10 @@ export function mapMenuProduct(
     description: product.description,
     imageUrl: product.imageUrl,
     basePrice: mapMoney(product.price),
+    oldPrice: product.oldPrice ? mapMoney(product.oldPrice) : null,
+    preparationTimeMin: product.preparationTimeMin,
+    weightGrams: product.weightGrams ?? null,
+    calories: product.calories ?? null,
     isActive: true,
     isStopList: false,
     sortOrder: 0,
@@ -311,6 +316,7 @@ export function flattenPublicMenu(
 export function mapProductRow(row: Record<string, unknown>, tenantSlug: string): Product {
   const priceKopecks = typeof row['priceKopecks'] === 'number' ? row['priceKopecks'] : 0;
   const isAvailable = row['isAvailable'] !== false;
+  const oldPriceKopecks = row['oldPriceKopecks'];
   return {
     id: String(row['id']),
     tenantSlug,
@@ -321,6 +327,10 @@ export function mapProductRow(row: Record<string, unknown>, tenantSlug: string):
     imageUrl: (row['imageUrl'] as string | null) ?? null,
     // priceKopecks уже в копейках — конвертация не нужна.
     basePrice: priceKopecks,
+    oldPrice: typeof oldPriceKopecks === 'number' ? oldPriceKopecks : null,
+    preparationTimeMin: typeof row['preparationTimeMin'] === 'number' ? row['preparationTimeMin'] : 10,
+    weightGrams: typeof row['weightGrams'] === 'number' ? row['weightGrams'] : null,
+    calories: typeof row['calories'] === 'number' ? row['calories'] : null,
     isActive: isAvailable,
     isStopList: !isAvailable,
     sortOrder: typeof row['sortOrder'] === 'number' ? row['sortOrder'] : 0,
@@ -355,12 +365,29 @@ export function mapAdminProductRow(row: BackendAdminProductRow, tenantSlug: stri
     description: row.description ?? null,
     imageUrl: row.imageUrl ?? null,
     basePrice: row.priceKopecks,
+    oldPrice: row.oldPriceKopecks ?? null,
+    preparationTimeMin: row.preparationTimeMin,
+    weightGrams: row.weightGrams ?? null,
+    calories: row.calories ?? null,
     isActive: row.isAvailable !== false,
     isStopList: row.isAvailable === false,
     sortOrder: row.sortOrder ?? 0,
     modifierGroupIds: [],
     tags: Array.isArray(row.tags) ? row.tags : [],
     updatedAt: mapDate(row.updatedAt),
+  };
+}
+
+/**
+ * Деталь товара (GET /admin/menu/products/:id) → ProductWithModifiers.
+ * Админ-список модификаторов строится из деталей всех товаров: витрина
+ * (GET /menu) не показывает stop-list, а админка обязана видеть все группы.
+ */
+export function mapAdminProductDetailRow(row: BackendAdminProductDetailRow, tenantSlug: string): ProductWithModifiers {
+  return {
+    ...mapAdminProductRow(row, tenantSlug),
+    modifierGroupIds: row.modifiers.map((modifier) => modifier.id),
+    modifierGroups: row.modifiers.map((modifier) => mapAdminModifierRow(modifier, tenantSlug)),
   };
 }
 
@@ -406,6 +433,9 @@ export function productPayloadToBody(payload: ProductPayload): Record<string, un
     priceKopecks: payload.priceCents,
     oldPriceKopecks: payload.oldPriceCents,
     imageUrl: payload.imageUrl ?? undefined,
+    preparationTimeMin: payload.preparationTimeMin,
+    weightGrams: payload.weightGrams,
+    calories: payload.calories,
     isAvailable: payload.isAvailable,
     sortOrder: payload.sortOrder,
     tags: payload.tags,
