@@ -32,17 +32,17 @@ export function revenueSeries(tenantSlug: string, days = 30): RevenuePoint[] {
 export function topProducts(tenantSlug: string): TopProduct[] {
   if (tenantSlug === 'costroma-grill') {
     return [
-      { productId: 'pr-10', name: 'Гриль-шаурма с курицей', quantitySold: 210, revenue: 7_350_000 },
-      { productId: 'pr-12', name: 'Комбо «Гриль»', quantitySold: 96, revenue: 3_744_000 },
-      { productId: 'pr-11', name: 'Компот', quantitySold: 88, revenue: 484_000 },
+      { productId: 'pr-10', name: 'Grilled Chicken Shawarma', quantitySold: 210, revenue: 7_350_000 },
+      { productId: 'pr-12', name: 'Grill Combo', quantitySold: 96, revenue: 3_744_000 },
+      { productId: 'pr-11', name: 'Fruit Compot', quantitySold: 88, revenue: 484_000 },
     ];
   }
   return [
-    { productId: 'pr-1', name: 'Шаурма с курицей', quantitySold: 812, revenue: 25_984_000 },
-    { productId: 'pr-2', name: 'Шаурма с говядиной острая', quantitySold: 540, revenue: 20_520_000 },
-    { productId: 'pr-8', name: 'Комбо «Сытное»', quantitySold: 322, revenue: 14_490_000 },
-    { productId: 'pr-3', name: 'Шаурма vegetable', quantitySold: 210, revenue: 5_880_000 },
-    { productId: 'pr-4', name: 'Картофель фри', quantitySold: 188, revenue: 2_256_000 },
+    { productId: 'pr-1', name: 'Chicken Shawarma', quantitySold: 812, revenue: 25_984_000 },
+    { productId: 'pr-2', name: 'Spicy Beef Shawarma', quantitySold: 540, revenue: 20_520_000 },
+    { productId: 'pr-8', name: 'Hearty Combo', quantitySold: 322, revenue: 14_490_000 },
+    { productId: 'pr-3', name: 'Vegetarian Shawarma', quantitySold: 210, revenue: 5_880_000 },
+    { productId: 'pr-4', name: 'French Fries', quantitySold: 188, revenue: 2_256_000 },
   ];
 }
 

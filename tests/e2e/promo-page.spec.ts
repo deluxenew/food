@@ -15,7 +15,7 @@ test('лендинг My Home 3D открывается и рендерит сц�
 test('targetUrl баннера ведёт на существующий роут товара', async ({ page }) => {
   // Прямой переход по исправленному targetUrl кампании camp-1.
   await gotoReady(page, '/client/menu/combo-sitny?tenant=demo-shaurma');
-  await expect(page.locator('body')).toContainText('Комбо «Сытное»');
+  await expect(page.locator('body')).toContainText('Hearty Combo');
   await expect(page.getByTestId('add-to-cart-detail')).toBeVisible();
 });
 

@@ -19,7 +19,7 @@ test('?tenant= запоминается через cookie и переживае�
   await page.waitForURL(/\/client\/menu/);
   await expect(page.getByTestId('tenant-name')).toContainText('Кострома Гриль');
   // Меню уже нового тенанта (не default-тенанта).
-  await expect(page.getByTestId('product-link').first()).toContainText('Гриль-шаурма с курицей');
+  await expect(page.getByTestId('product-link').first()).toContainText('Grilled Chicken Shawarma');
 });
 
 test('mock-переключатель меняет тенант «живым» образом и переживает reload', async ({ page }) => {
@@ -36,7 +36,7 @@ test('mock-переключатель меняет тенант «живым» �
   await switcher.selectOption('costroma-grill');
   await expect(page.getByTestId('tenant-name')).toContainText('Кострома Гриль');
   // Reactive-ключ useAsyncData перезагружает витрину под новый тенант (N4).
-  await expect(page.getByTestId('product-link').first()).toContainText('Гриль-шаурма с курицей');
+  await expect(page.getByTestId('product-link').first()).toContainText('Grilled Chicken Shawarma');
 
   // Cookie держит тенант через полную перезагрузку.
   await page.reload();

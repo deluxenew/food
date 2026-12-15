@@ -1,4 +1,4 @@
-/** Mock-категории меню: шаурма, напитки, соусы, комбо. */
+/** Mock-категории меню: shawarma, drinks, sauces, combos. */
 
 import type { Category } from '../../../types/domains/menu';
 
@@ -6,9 +6,9 @@ export const categories: Category[] = [
   {
     id: 'cat-1',
     tenantSlug: 'demo-shaurma',
-    name: 'Шаурма',
+    name: 'Shawarma',
     slug: 'shawarma',
-    description: 'Классическая шаурма из печи',
+    description: 'Classic wood-fired shawarma',
     sortOrder: 1,
     isActive: true,
     imageUrl: null,
@@ -16,9 +16,9 @@ export const categories: Category[] = [
   {
     id: 'cat-2',
     tenantSlug: 'demo-shaurma',
-    name: 'Напитки',
+    name: 'Drinks',
     slug: 'drinks',
-    description: 'Прохлада к шаурме',
+    description: 'Something refreshing to go with your shawarma',
     sortOrder: 2,
     isActive: true,
     imageUrl: null,
@@ -26,9 +26,9 @@ export const categories: Category[] = [
   {
     id: 'cat-3',
     tenantSlug: 'demo-shaurma',
-    name: 'Соусы',
+    name: 'Sauces',
     slug: 'sauces',
-    description: 'Фирменные соусы',
+    description: 'Signature house sauces',
     sortOrder: 3,
     isActive: true,
     imageUrl: null,
@@ -36,9 +36,9 @@ export const categories: Category[] = [
   {
     id: 'cat-4',
     tenantSlug: 'demo-shaurma',
-    name: 'Комбо',
+    name: 'Combos',
     slug: 'combo',
-    description: 'Выгодные наборы',
+    description: 'Great value meal sets',
     sortOrder: 4,
     isActive: true,
     imageUrl: null,
@@ -46,9 +46,9 @@ export const categories: Category[] = [
   {
     id: 'cat-5',
     tenantSlug: 'costroma-grill',
-    name: 'Шаурма',
+    name: 'Shawarma',
     slug: 'shawarma',
-    description: 'Шаурма гриль',
+    description: 'Grilled shawarma',
     sortOrder: 1,
     isActive: true,
     imageUrl: null,
@@ -56,9 +56,9 @@ export const categories: Category[] = [
   {
     id: 'cat-6',
     tenantSlug: 'costroma-grill',
-    name: 'Напитки',
+    name: 'Drinks',
     slug: 'drinks',
-    description: 'Напитки',
+    description: 'Drinks',
     sortOrder: 2,
     isActive: true,
     imageUrl: null,
@@ -66,9 +66,9 @@ export const categories: Category[] = [
   {
     id: 'cat-7',
     tenantSlug: 'costroma-grill',
-    name: 'Соусы',
+    name: 'Sauces',
     slug: 'sauces',
-    description: 'Соусы',
+    description: 'Sauces',
     sortOrder: 3,
     isActive: true,
     imageUrl: null,
@@ -76,9 +76,9 @@ export const categories: Category[] = [
   {
     id: 'cat-8',
     tenantSlug: 'costroma-grill',
-    name: 'Комбо',
+    name: 'Combos',
     slug: 'combo',
-    description: 'Наборы',
+    description: 'Meal sets',
     sortOrder: 4,
     isActive: true,
     imageUrl: null,
