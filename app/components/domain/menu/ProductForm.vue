@@ -79,6 +79,25 @@
 
     <AppInput v-model="tagsInput" label="Теги (через запятую, максимум 20)" test-id="product-tags" />
 
+    <div class="flex flex-col gap-2">
+      <span class="text-sm font-medium text-ink-2">Фото товара</span>
+      <input
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        data-testid="product-photo"
+        class="text-sm text-ink-2"
+        @change="onPhotoChange"
+      />
+      <img
+        v-if="imageUrl"
+        :src="imageUrl"
+        :alt="`Превью фото: ${name || 'товар'}`"
+        data-testid="product-photo-preview"
+        class="h-24 w-24 rounded-lg border border-line object-cover"
+      />
+      <p v-if="photoError" class="text-sm text-danger" data-testid="product-photo-error">{{ photoError }}</p>
+    </div>
+
     <label class="flex items-center gap-2 text-sm text-ink-2">
       <input v-model="isAvailable" type="checkbox" data-testid="product-available" />
       Доступен на витрине
@@ -122,6 +141,8 @@ const props = withDefaults(
     product?: Product | null;
     categories: Category[];
     saving?: boolean;
+    /** Загрузка фото (multipart → URL); прокидывается из useMenuAdmin().uploadPhoto. */
+    uploadPhoto?: (file: File) => Promise<string | null>;
   }>(),
   { product: null, saving: false },
 );
@@ -151,6 +172,8 @@ const caloriesInput = ref(props.product?.calories !== null && props.product?.cal
 const sortOrderInput = ref(String(props.product?.sortOrder ?? 0));
 const tagsInput = ref((props.product?.tags ?? []).join(', '));
 const isAvailable = ref(props.product ? !props.product.isStopList : true);
+const imageUrl = ref<string | null>(props.product?.imageUrl ?? null);
+const photoError = ref<string | null>(null);
 const slugTouched = ref(Boolean(props.product));
 const validationError = ref<string | null>(null);
 
@@ -177,6 +200,27 @@ function parseOptionalPositiveInt(raw: string, fieldName: string): { value: numb
     return { error: `${fieldName} должно быть положительным целым числом (или пустым)` };
   }
   return { value: parsed };
+}
+
+/** Фото: multipart → URL; превью рендерится сразу, ошибка — под полем. */
+async function onPhotoChange(event: Event): Promise<void> {
+  photoError.value = null;
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  if (!props.uploadPhoto) {
+    photoError.value = 'Загрузка фото недоступна';
+    return;
+  }
+  try {
+    const url = await props.uploadPhoto(file);
+    if (url) imageUrl.value = url;
+    else photoError.value = 'Не удалось загрузить фото';
+  } catch {
+    photoError.value = 'Не удалось загрузить фото';
+  } finally {
+    input.value = '';
+  }
 }
 
 function onSubmit(): void {
@@ -214,8 +258,9 @@ function onSubmit(): void {
   }
 
   const oldPriceCents = oldPriceInput.value.trim() ? toCents(oldPriceInput.value) : null;
-  if (oldPriceCents !== null && oldPriceCents > priceCents) {
-    validationError.value = 'Старая цена не может быть больше текущей';
+  // Инвариант backend (menu.service assertOldPrice): старая цена строго больше текущей.
+  if (oldPriceCents !== null && oldPriceCents <= priceCents) {
+    validationError.value = 'Старая цена должна быть больше текущей';
     return;
   }
 
@@ -257,7 +302,7 @@ function onSubmit(): void {
     description: trimmedDescription || null,
     priceCents,
     oldPriceCents,
-    imageUrl: props.product?.imageUrl ?? null,
+    imageUrl: imageUrl.value,
     preparationTimeMin: prepTime,
     weightGrams: weightResult.value,
     calories: caloriesResult.value,

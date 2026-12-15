@@ -71,8 +71,9 @@ function persist(): void {
 hydrateFromStorage();
 
 function assertOldPrice(priceCents: number, oldPriceCents: number | null): void {
-  if (oldPriceCents !== null && oldPriceCents > priceCents) {
-    throw new Error('Старая цена не может быть больше текущей');
+  // Инвариант backend (menu.service assertOldPrice): старая цена строго больше текущей.
+  if (oldPriceCents !== null && oldPriceCents <= priceCents) {
+    throw new Error('Старая цена должна быть больше текущей');
   }
 }
 

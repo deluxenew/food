@@ -127,15 +127,15 @@ describe('admin products (mock)', () => {
     ).rejects.toThrow(/категория/i);
   });
 
-  it('старая цена больше текущей → ошибка', async () => {
+  it('старая цена не больше текущей → ошибка', async () => {
     await expect(
       menuRepository.createProduct(SLUG, {
         categoryId: 'cat-1',
         name: 'Bad Price',
         slug: 'bad-price-product',
         description: null,
-        priceCents: 10_000,
-        oldPriceCents: 20_000,
+        priceCents: 20_000,
+        oldPriceCents: 10_000,
         imageUrl: null,
         preparationTimeMin: 10,
         weightGrams: null,

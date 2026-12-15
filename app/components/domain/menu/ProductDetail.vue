@@ -5,6 +5,14 @@
       <p v-if="product.description" class="mt-1 text-sm text-ink-2">{{ product.description }}</p>
     </div>
 
+    <img
+      v-if="product.imageUrl"
+      :src="product.imageUrl"
+      :alt="product.name"
+      data-testid="product-detail-image"
+      class="h-40 w-full rounded-lg object-cover"
+    />
+
     <ModifierSelector
       v-for="group in product.modifierGroups"
       :key="group.id"
@@ -20,6 +28,9 @@
         <button type="button" class="btn btn-secondary btn-sm" @click="quantity += 1">+</button>
       </div>
       <div class="flex items-center gap-3">
+        <span v-if="product.oldPrice" data-testid="product-detail-old-price" class="text-sm text-ink-3 line-through">
+          <AppMoney :amount="product.oldPrice" />
+        </span>
         <AppMoney :amount="totalPrice" class="text-base font-semibold" />
         <AppButton data-testid="add-to-cart-detail" @click="onAdd">Добавить</AppButton>
       </div>

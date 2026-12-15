@@ -9,8 +9,20 @@
       </span>
     </div>
     <p v-if="product.description" class="line-clamp-2 text-xs text-ink-3">{{ product.description }}</p>
+    <img
+      v-if="product.imageUrl"
+      :src="product.imageUrl"
+      :alt="product.name"
+      data-testid="product-card-image"
+      class="h-28 w-full rounded-lg object-cover"
+    />
     <div class="mt-auto flex items-center justify-between gap-2 pt-2">
-      <AppMoney :amount="product.basePrice" class="text-sm font-semibold" />
+      <div class="flex items-center gap-2">
+        <span v-if="product.oldPrice" data-testid="product-card-old-price" class="text-xs text-ink-3 line-through">
+          <AppMoney :amount="product.oldPrice" />
+        </span>
+        <AppMoney :amount="product.basePrice" class="text-sm font-semibold" />
+      </div>
       <AppButton size="sm" data-testid="add-to-cart" @click="onAdd">В корзину</AppButton>
     </div>
   </div>

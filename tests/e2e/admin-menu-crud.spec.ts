@@ -179,19 +179,19 @@ test('характеристики товара: валидация старой
     expect(page.getByTestId('product-form')).toBeVisible({ timeout: t }),
   );
 
-  // 1. Старая цена выше текущей → клиентская валидация (mirror backend).
+  // 1. Старая цена ≤ текущей → клиентская валидация (mirror backend: строго больше).
   await submitWithRetry(
     page,
     'product-submit',
     (t) =>
-      expect(page.getByTestId('product-form-error')).toContainText('Старая цена не может быть больше текущей', {
+      expect(page.getByTestId('product-form-error')).toContainText('Старая цена должна быть больше текущей', {
         timeout: t,
       }),
     {
       fill: async () => {
         await page.getByTestId('product-name').fill('E2E Characteristics Burger');
         await page.getByTestId('product-price').fill('250');
-        await page.getByTestId('product-old-price').fill('300');
+        await page.getByTestId('product-old-price').fill('200');
       },
     },
   );
@@ -205,7 +205,7 @@ test('характеристики товара: валидация старой
       fill: async () => {
         await page.getByTestId('product-name').fill('E2E Characteristics Burger');
         await page.getByTestId('product-price').fill('250');
-        await page.getByTestId('product-old-price').fill('200');
+        await page.getByTestId('product-old-price').fill('300');
         await page.getByTestId('product-prep-time').fill('15');
         await page.getByTestId('product-weight').fill('350');
         await page.getByTestId('product-calories').fill('600');
@@ -238,7 +238,7 @@ test('характеристики товара: валидация старой
       fill: async () => {
         await page.getByTestId('product-name').fill('E2E Characteristics Burger');
         await page.getByTestId('product-price').fill('250');
-        await page.getByTestId('product-old-price').fill('200');
+        await page.getByTestId('product-old-price').fill('300');
         await page.getByTestId('product-prep-time').fill('20');
         await page.getByTestId('product-weight').fill('400');
         await page.getByTestId('product-calories').fill('600');
