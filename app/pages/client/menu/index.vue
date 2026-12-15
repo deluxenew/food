@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useTenantStore } from '../../../stores/tenant';
 import { useMenu } from '../../../composables/domain/menu/useMenu';
+import { isMockMode } from '../../../services/mock/mockMode';
 import { applyProductFilters } from '../../../composables/domain/menu/useProductFilters';
 import CategoryNav from '../../../components/domain/menu/CategoryNav.vue';
 import ProductList from '../../../components/domain/menu/ProductList.vue';
@@ -15,11 +16,15 @@ const menu = useMenu(tenantSlug);
 // P2-1: данные грузятся на SSR — меню попадает в HTML (crawlable, без пустого flash).
 // На клиенте handler не повторяется: результат уже в payload.
 // N4: reactive key — при смене тенанта Nuxt перезагрузит меню под новым ключом.
+// Mock-режим: SSR отдаёт дефолты модуля (на сервере нет sessionStorage), а мутации
+// админ-CRUD живут в sessionStorage браузера — игнор кэша payload заставляет
+// клиентский handler отработать заново и показать актуальные данные.
+const mockMode = isMockMode();
 await useAsyncData(computed(() => `menu:${tenantSlug.value}`), async () => {
   if (!tenantSlug.value) return false;
   await menu.loadAll();
   return true;
-});
+}, { getCachedData: mockMode ? () => undefined : undefined });
 
 const search = ref('');
 const activeCategoryId = ref<string | null>(null);

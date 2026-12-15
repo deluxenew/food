@@ -2,6 +2,7 @@
 import { useAuthStore } from '../stores/auth';
 import { useTenantStore } from '../stores/tenant';
 import { useMenu } from '../composables/domain/menu/useMenu';
+import { isMockMode } from '../services/mock/mockMode';
 import AdSlot from '../components/domain/ads/AdSlot.vue';
 import ProductList from '../components/domain/menu/ProductList.vue';
 
@@ -35,11 +36,13 @@ const loading = computed(() => menu.loading.value);
 
 // P2-1: «Популярное» грузится на SSR — витрина главной отдаётся с контентом.
 // N4: reactive key — при смене тенанта Nuxt перезагрузит данные под новым ключом.
+// Mock-режим: см. комментарий в client/menu/index.vue (кэш payload игнорируется).
+const mockMode = isMockMode();
 await useAsyncData(computed(() => `home-featured:${tenantStore.slug ?? ''}`), async () => {
   if (!tenantStore.slug) return false;
   await menu.loadAll();
   return true;
-});
+}, { getCachedData: mockMode ? () => undefined : undefined });
 </script>
 
 <template>

@@ -18,10 +18,4 @@ export function minLength(value: string, min: number): boolean {
   return value.trim().length >= min;
 }
 
-/** Нормализация slug: строчные буквы, дефисы. */
-export function slugify(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9а-яё0-9]+/gi, '-')
-    .replace(/^-+|-+$/g, '');
-}
+/** Нормализация slug — см. utils/slugify.ts (транслитерация + валидация). */

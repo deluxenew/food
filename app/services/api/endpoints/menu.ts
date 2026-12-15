@@ -5,11 +5,32 @@
  */
 
 import { apiFetch } from '../http';
-import { flattenPublicMenu, mapMenuCategory, mapProductRow } from '../mappers';
-import type { BackendMenuCategory } from '../backend-types';
+import {
+  categoryPayloadToBody,
+  flattenPublicMenu,
+  mapAdminCategoryRow,
+  mapAdminModifierRow,
+  mapAdminProductRow,
+  mapMenuCategory,
+  mapProductRow,
+  modifierOptionPayloadToBody,
+  modifierPayloadToBody,
+  productPayloadToBody,
+} from '../mappers';
+import type { BackendAdminCategoryRow, BackendAdminModifierRow, BackendAdminProductRow, BackendMenuCategory } from '../backend-types';
 import { isMockMode } from '../../mock/mockMode';
 import { menuRepository } from '../../mock/repositories/menuRepository';
-import type { Category, ModifierGroup, Product, ProductFilters, ProductWithModifiers } from '../../../types/domains/menu';
+import type {
+  Category,
+  CategoryPayload,
+  ModifierGroup,
+  ModifierOptionPayload,
+  ModifierPayload,
+  Product,
+  ProductFilters,
+  ProductPayload,
+  ProductWithModifiers,
+} from '../../../types/domains/menu';
 
 function notFound(slug: string): Error {
   return new Error(`Товар "${slug}" не найден`);
@@ -121,5 +142,164 @@ export const menuApi = {
     // Мутация меняет меню — сбрасываем кэш тенанта, чтобы чтение не отдало старое.
     invalidateMenuCache(tenantSlug);
     return mapProductRow(row, tenantSlug);
+  },
+
+  /* ------------------------------ admin-CRUD ------------------------------
+   * Каждая мутация инвалидирует кэш витрины (GET /menu), чтобы изменения
+   * появились на сайте без ожидания TTL. 409 (дубль slug / категория с
+   * товарами) нормализуется в ApiError с русским message на backend.
+   */
+
+  async adminListCategories(tenantSlug: string): Promise<Category[]> {
+    if (isMockMode()) return menuRepository.adminListCategories(tenantSlug);
+    const rows = await apiFetch<BackendAdminCategoryRow[]>('/admin/menu/categories', { tenantSlug });
+    return rows.map((row) => mapAdminCategoryRow(row, tenantSlug));
+  },
+
+  async adminCreateCategory(tenantSlug: string, payload: CategoryPayload): Promise<Category> {
+    if (isMockMode()) return menuRepository.createCategory(tenantSlug, payload);
+    const row = await apiFetch<BackendAdminCategoryRow>('/admin/menu/categories', {
+      tenantSlug,
+      method: 'POST',
+      body: categoryPayloadToBody(payload),
+    });
+    invalidateMenuCache(tenantSlug);
+    return mapAdminCategoryRow(row, tenantSlug);
+  },
+
+  async adminUpdateCategory(tenantSlug: string, id: string, payload: CategoryPayload): Promise<Category> {
+    if (isMockMode()) return menuRepository.updateCategory(tenantSlug, id, payload);
+    const row = await apiFetch<BackendAdminCategoryRow>(`/admin/menu/categories/${encodeURIComponent(id)}`, {
+      tenantSlug,
+      method: 'PATCH',
+      body: categoryPayloadToBody(payload),
+    });
+    invalidateMenuCache(tenantSlug);
+    return mapAdminCategoryRow(row, tenantSlug);
+  },
+
+  /** 409 при живых товарах категории (backend: details.productsCount). */
+  async adminDeleteCategory(tenantSlug: string, id: string): Promise<{ id: string; deleted: boolean }> {
+    if (isMockMode()) return menuRepository.deleteCategory(tenantSlug, id);
+    const result = await apiFetch<{ id: string; deleted: boolean }>(`/admin/menu/categories/${encodeURIComponent(id)}`, {
+      tenantSlug,
+      method: 'DELETE',
+    });
+    invalidateMenuCache(tenantSlug);
+    return result;
+  },
+
+  async adminListProducts(tenantSlug: string): Promise<Product[]> {
+    if (isMockMode()) return menuRepository.adminListProducts(tenantSlug);
+    const rows = await apiFetch<BackendAdminProductRow[]>('/admin/menu/products', { tenantSlug });
+    return rows.map((row) => mapAdminProductRow(row, tenantSlug));
+  },
+
+  async adminCreateProduct(tenantSlug: string, payload: ProductPayload): Promise<Product> {
+    if (isMockMode()) return menuRepository.createProduct(tenantSlug, payload);
+    const row = await apiFetch<BackendAdminProductRow>('/admin/menu/products', {
+      tenantSlug,
+      method: 'POST',
+      body: productPayloadToBody(payload),
+    });
+    invalidateMenuCache(tenantSlug);
+    return mapAdminProductRow(row, tenantSlug);
+  },
+
+  async adminUpdateProduct(tenantSlug: string, id: string, payload: ProductPayload): Promise<Product> {
+    if (isMockMode()) return menuRepository.updateProduct(tenantSlug, id, payload);
+    const row = await apiFetch<BackendAdminProductRow>(`/admin/menu/products/${encodeURIComponent(id)}`, {
+      tenantSlug,
+      method: 'PATCH',
+      body: productPayloadToBody(payload),
+    });
+    invalidateMenuCache(tenantSlug);
+    return mapAdminProductRow(row, tenantSlug);
+  },
+
+  async adminDeleteProduct(tenantSlug: string, id: string): Promise<{ id: string; deleted: boolean }> {
+    if (isMockMode()) return menuRepository.deleteProduct(tenantSlug, id);
+    const result = await apiFetch<{ id: string; deleted: boolean }>(`/admin/menu/products/${encodeURIComponent(id)}`, {
+      tenantSlug,
+      method: 'DELETE',
+    });
+    invalidateMenuCache(tenantSlug);
+    return result;
+  },
+
+  /** Фото товара: multipart → абсолютный URL (mock — data URL). */
+  async adminUploadPhoto(tenantSlug: string, file: File): Promise<string> {
+    if (isMockMode()) return menuRepository.uploadPhoto(file);
+    const form = new FormData();
+    form.append('file', file);
+    const result = await apiFetch<{ url: string }>('/admin/menu/uploads', {
+      tenantSlug,
+      method: 'POST',
+      body: form,
+    });
+    return result.url;
+  },
+
+  async adminCreateModifier(tenantSlug: string, productId: string, payload: ModifierPayload): Promise<ModifierGroup> {
+    if (isMockMode()) return menuRepository.createModifier(productId, payload);
+    const row = await apiFetch<BackendAdminModifierRow>(`/admin/menu/products/${encodeURIComponent(productId)}/modifiers`, {
+      tenantSlug,
+      method: 'POST',
+      body: modifierPayloadToBody(payload),
+    });
+    invalidateMenuCache(tenantSlug);
+    return mapAdminModifierRow(row, tenantSlug);
+  },
+
+  async adminUpdateModifier(tenantSlug: string, modifierId: string, payload: ModifierPayload): Promise<ModifierGroup> {
+    if (isMockMode()) return menuRepository.updateModifier(modifierId, payload);
+    const row = await apiFetch<BackendAdminModifierRow>(`/admin/menu/modifiers/${encodeURIComponent(modifierId)}`, {
+      tenantSlug,
+      method: 'PATCH',
+      body: modifierPayloadToBody(payload),
+    });
+    invalidateMenuCache(tenantSlug);
+    return mapAdminModifierRow(row, tenantSlug);
+  },
+
+  async adminDeleteModifier(tenantSlug: string, modifierId: string): Promise<{ id: string; deleted: boolean }> {
+    if (isMockMode()) return menuRepository.deleteModifier(modifierId);
+    const result = await apiFetch<{ id: string; deleted: boolean }>(`/admin/menu/modifiers/${encodeURIComponent(modifierId)}`, {
+      tenantSlug,
+      method: 'DELETE',
+    });
+    invalidateMenuCache(tenantSlug);
+    return result;
+  },
+
+  async adminCreateOption(tenantSlug: string, modifierId: string, payload: ModifierOptionPayload): Promise<ModifierGroup> {
+    if (isMockMode()) return menuRepository.createOption(modifierId, payload);
+    const row = await apiFetch<BackendAdminModifierRow>(`/admin/menu/modifiers/${encodeURIComponent(modifierId)}/options`, {
+      tenantSlug,
+      method: 'POST',
+      body: modifierOptionPayloadToBody(payload),
+    });
+    invalidateMenuCache(tenantSlug);
+    return mapAdminModifierRow(row, tenantSlug);
+  },
+
+  async adminUpdateOption(tenantSlug: string, modifierId: string, optionId: string, payload: ModifierOptionPayload): Promise<ModifierGroup> {
+    if (isMockMode()) return menuRepository.updateOption(modifierId, optionId, payload);
+    const row = await apiFetch<BackendAdminModifierRow>(
+      `/admin/menu/modifiers/${encodeURIComponent(modifierId)}/options/${encodeURIComponent(optionId)}`,
+      { tenantSlug, method: 'PATCH', body: modifierOptionPayloadToBody(payload) },
+    );
+    invalidateMenuCache(tenantSlug);
+    return mapAdminModifierRow(row, tenantSlug);
+  },
+
+  async adminDeleteOption(tenantSlug: string, modifierId: string, optionId: string): Promise<{ id: string; deleted: boolean }> {
+    if (isMockMode()) return menuRepository.deleteOption(modifierId, optionId);
+    const result = await apiFetch<{ id: string; deleted: boolean }>(
+      `/admin/menu/modifiers/${encodeURIComponent(modifierId)}/options/${encodeURIComponent(optionId)}`,
+      { tenantSlug, method: 'DELETE' },
+    );
+    invalidateMenuCache(tenantSlug);
+    return result;
   },
 };

@@ -3,6 +3,7 @@
     <span v-if="label" class="font-medium text-ink-2">{{ label }}</span>
     <select
       :value="model"
+      :data-testid="testId"
       class="rounded-lg border border-line bg-surface px-3 py-2 text-ink-1 outline-none focus:border-brand"
       @change="onChange"
     >
@@ -29,6 +30,8 @@ withDefaults(
     options: SelectOption[];
     placeholder?: string;
     error?: string;
+    /** data-testid на внутреннем <select> (атрибуты иначе попадают на <label>). */
+    testId?: string;
   }>(),
   {},
 );

@@ -1,9 +1,19 @@
-/** Mock-репозиторий меню: категории, товары, модификаторы. */
+/** Mock-репозиторий меню: категории, товары, модификаторы + админ-CRUD. */
 
-import type { Category, ModifierGroup, Product, ProductFilters } from '../../../types/domains/menu';
+import type {
+  Category,
+  CategoryPayload,
+  ModifierGroup,
+  ModifierOptionPayload,
+  ModifierPayload,
+  Product,
+  ProductFilters,
+  ProductPayload,
+} from '../../../types/domains/menu';
 import { categories } from '../data/categories';
 import { findModifierGroups, modifierGroups, products } from '../data/products';
 import { MockNotFoundError, simulateLatency } from '../mockMode';
+import { safeUUID } from '../../../utils/uuid';
 
 function applyFilters(product: Product, filters?: Partial<ProductFilters>): boolean {
   if (filters?.categoryId && product.categoryId !== filters.categoryId) return false;
@@ -16,6 +26,54 @@ function applyFilters(product: Product, filters?: Partial<ProductFilters>): bool
     return false;
   }
   return true;
+}
+
+/* --------------------------- персистентность мутаций ---------------------------
+ * Админ-CRUD мутирует модульные массивы; при полном перезаходе страницы
+ * (page.goto в e2e, F5 у пользователя) модуль перечитывается и изменения
+ * терялись бы — витрина «не видела» бы созданный товар. Снапшот живёт в
+ * sessionStorage (per-tab), как mock-клиенты в authRepository. Node-среда
+ * (юнит-тесты) не имеет sessionStorage — персистентность отключается.
+ */
+
+const MENU_STORAGE_KEY = 'sp_mock_menu_v1';
+
+interface MenuSnapshot {
+  categories: Category[];
+  products: Product[];
+  modifierGroups: ModifierGroup[];
+}
+
+function hydrateFromStorage(): void {
+  if (typeof sessionStorage === 'undefined') return;
+  try {
+    const raw = sessionStorage.getItem(MENU_STORAGE_KEY);
+    if (!raw) return;
+    const snapshot = JSON.parse(raw) as Partial<MenuSnapshot>;
+    // Мутируем ТОТЖЕ массив (splice), чтобы импортирующие модули видели данные.
+    if (Array.isArray(snapshot.categories)) categories.splice(0, categories.length, ...snapshot.categories);
+    if (Array.isArray(snapshot.products)) products.splice(0, products.length, ...snapshot.products);
+    if (Array.isArray(snapshot.modifierGroups)) modifierGroups.splice(0, modifierGroups.length, ...snapshot.modifierGroups);
+  } catch {
+    // Повреждённый снапшот — работаем с дефолтными данными.
+  }
+}
+
+function persist(): void {
+  if (typeof sessionStorage === 'undefined') return;
+  try {
+    sessionStorage.setItem(MENU_STORAGE_KEY, JSON.stringify({ categories, products, modifierGroups }));
+  } catch {
+    // квота/приватный режим — не ломаем UX.
+  }
+}
+
+hydrateFromStorage();
+
+function assertOldPrice(priceCents: number, oldPriceCents: number | null): void {
+  if (oldPriceCents !== null && oldPriceCents > priceCents) {
+    throw new Error('Старая цена не может быть больше текущей');
+  }
 }
 
 export const menuRepository = {
@@ -62,6 +120,251 @@ export const menuRepository = {
       throw new MockNotFoundError(`product:${productId}`);
     }
     product.isStopList = isStopList;
+    persist();
     return { ...product };
+  },
+
+  /* ------------------------------ admin-CRUD ------------------------------ */
+
+  /** Категории для админки: все, включая скрытые. */
+  async adminListCategories(tenantSlug: string): Promise<Category[]> {
+    await simulateLatency(60);
+    return categories
+      .filter((category) => category.tenantSlug === tenantSlug)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+  },
+
+  async createCategory(tenantSlug: string, payload: CategoryPayload): Promise<Category> {
+    await simulateLatency();
+    if (categories.some((item) => item.tenantSlug === tenantSlug && item.slug === payload.slug)) {
+      throw new Error(`Категория с slug "${payload.slug}" уже существует`);
+    }
+    const category: Category = {
+      id: `cat-${safeUUID().slice(0, 8)}`,
+      tenantSlug,
+      name: payload.name,
+      slug: payload.slug,
+      description: payload.description ?? null,
+      sortOrder: payload.sortOrder,
+      isActive: payload.isActive,
+      imageUrl: null,
+    };
+    categories.push(category);
+    persist();
+    return { ...category };
+  },
+
+  async updateCategory(tenantSlug: string, id: string, payload: CategoryPayload): Promise<Category> {
+    await simulateLatency();
+    const category = categories.find((item) => item.id === id && item.tenantSlug === tenantSlug);
+    if (!category) {
+      throw new MockNotFoundError(`category:${id}`);
+    }
+    if (category.slug !== payload.slug && categories.some((item) => item.tenantSlug === tenantSlug && item.slug === payload.slug)) {
+      throw new Error(`Категория с slug "${payload.slug}" уже существует`);
+    }
+    category.name = payload.name;
+    category.slug = payload.slug;
+    category.description = payload.description ?? null;
+    category.sortOrder = payload.sortOrder;
+    category.isActive = payload.isActive;
+    persist();
+    return { ...category };
+  },
+
+  /** Есть живые товары → ошибка как backend 409 {productsCount}. */
+  async deleteCategory(tenantSlug: string, id: string): Promise<{ id: string; deleted: boolean }> {
+    await simulateLatency();
+    const index = categories.findIndex((item) => item.id === id && item.tenantSlug === tenantSlug);
+    if (index < 0) {
+      throw new MockNotFoundError(`category:${id}`);
+    }
+    const productsCount = products.filter((item) => item.tenantSlug === tenantSlug && item.categoryId === id).length;
+    if (productsCount > 0) {
+      throw new Error('В категории есть товары — сначала удалите или перенесите их');
+    }
+    categories.splice(index, 1);
+    persist();
+    return { id, deleted: true };
+  },
+
+  /** Товары для админки: все, включая stop-list и скрытые. */
+  async adminListProducts(tenantSlug: string): Promise<Product[]> {
+    await simulateLatency(90);
+    return products
+      .filter((product) => product.tenantSlug === tenantSlug)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+  },
+
+  async createProduct(tenantSlug: string, payload: ProductPayload): Promise<Product> {
+    await simulateLatency();
+    if (!categories.some((item) => item.id === payload.categoryId && item.tenantSlug === tenantSlug)) {
+      throw new Error('Категория не найдена');
+    }
+    if (products.some((item) => item.tenantSlug === tenantSlug && item.slug === payload.slug)) {
+      throw new Error(`Товар с slug "${payload.slug}" уже существует`);
+    }
+    assertOldPrice(payload.priceCents, payload.oldPriceCents);
+    const product: Product = {
+      id: `pr-${safeUUID().slice(0, 8)}`,
+      tenantSlug,
+      categoryId: payload.categoryId,
+      slug: payload.slug,
+      name: payload.name,
+      description: payload.description ?? null,
+      imageUrl: payload.imageUrl ?? null,
+      basePrice: payload.priceCents,
+      isActive: payload.isAvailable,
+      isStopList: !payload.isAvailable,
+      sortOrder: payload.sortOrder,
+      modifierGroupIds: [],
+      tags: payload.tags,
+      updatedAt: new Date().toISOString(),
+    };
+    products.push(product);
+    persist();
+    return { ...product };
+  },
+
+  async updateProduct(tenantSlug: string, id: string, payload: ProductPayload): Promise<Product> {
+    await simulateLatency();
+    const product = products.find((item) => item.id === id && item.tenantSlug === tenantSlug);
+    if (!product) {
+      throw new MockNotFoundError(`product:${id}`);
+    }
+    if (product.slug !== payload.slug && products.some((item) => item.tenantSlug === tenantSlug && item.slug === payload.slug)) {
+      throw new Error(`Товар с slug "${payload.slug}" уже существует`);
+    }
+    assertOldPrice(payload.priceCents, payload.oldPriceCents);
+    product.categoryId = payload.categoryId;
+    product.name = payload.name;
+    product.slug = payload.slug;
+    product.description = payload.description ?? null;
+    product.imageUrl = payload.imageUrl ?? null;
+    product.basePrice = payload.priceCents;
+    product.isActive = payload.isAvailable;
+    product.isStopList = !payload.isAvailable;
+    product.sortOrder = payload.sortOrder;
+    product.tags = payload.tags;
+    product.updatedAt = new Date().toISOString();
+    persist();
+    return { ...product };
+  },
+
+  async deleteProduct(tenantSlug: string, id: string): Promise<{ id: string; deleted: boolean }> {
+    await simulateLatency();
+    const index = products.findIndex((item) => item.id === id && item.tenantSlug === tenantSlug);
+    if (index < 0) {
+      throw new MockNotFoundError(`product:${id}`);
+    }
+    products.splice(index, 1);
+    persist();
+    return { id, deleted: true };
+  },
+
+  async createModifier(productId: string, payload: ModifierPayload): Promise<ModifierGroup> {
+    await simulateLatency();
+    const product = products.find((item) => item.id === productId);
+    if (!product) {
+      throw new MockNotFoundError(`product:${productId}`);
+    }
+    const group: ModifierGroup = {
+      id: `mg-${safeUUID().slice(0, 8)}`,
+      tenantSlug: product.tenantSlug,
+      name: payload.name,
+      selectionType: payload.maxSelect === 1 ? 'single' : 'multiple',
+      minSelections: payload.isRequired ? 1 : 0,
+      maxSelections: payload.maxSelect,
+      required: payload.isRequired,
+      options: [],
+    };
+    modifierGroups.push(group);
+    persist();
+    return { ...group };
+  },
+
+  async updateModifier(modifierId: string, payload: ModifierPayload): Promise<ModifierGroup> {
+    await simulateLatency();
+    const group = modifierGroups.find((item) => item.id === modifierId);
+    if (!group) {
+      throw new MockNotFoundError(`modifier:${modifierId}`);
+    }
+    group.name = payload.name;
+    group.required = payload.isRequired;
+    group.maxSelections = payload.maxSelect;
+    group.selectionType = payload.maxSelect === 1 ? 'single' : 'multiple';
+    group.minSelections = payload.isRequired ? 1 : 0;
+    persist();
+    return { ...group };
+  },
+
+  async deleteModifier(modifierId: string): Promise<{ id: string; deleted: boolean }> {
+    await simulateLatency();
+    const index = modifierGroups.findIndex((item) => item.id === modifierId);
+    if (index < 0) {
+      throw new MockNotFoundError(`modifier:${modifierId}`);
+    }
+    modifierGroups.splice(index, 1);
+    persist();
+    return { id: modifierId, deleted: true };
+  },
+
+  async createOption(modifierId: string, payload: ModifierOptionPayload): Promise<ModifierGroup> {
+    await simulateLatency();
+    const group = modifierGroups.find((item) => item.id === modifierId);
+    if (!group) {
+      throw new MockNotFoundError(`modifier:${modifierId}`);
+    }
+    if (payload.isDefault && group.options.filter((option) => option.isDefault).length >= group.maxSelections) {
+      throw new Error(`Дефолтных опций не может быть больше ${group.maxSelections}`);
+    }
+    group.options.push({
+      id: `mgo-${safeUUID().slice(0, 8)}`,
+      name: payload.name,
+      priceDelta: payload.priceDeltaCents,
+      isDefault: payload.isDefault,
+    });
+    persist();
+    return { ...group };
+  },
+
+  async updateOption(modifierId: string, optionId: string, payload: ModifierOptionPayload): Promise<ModifierGroup> {
+    await simulateLatency();
+    const group = modifierGroups.find((item) => item.id === modifierId);
+    const option = group?.options.find((item) => item.id === optionId);
+    if (!group || !option) {
+      throw new MockNotFoundError(`modifier-option:${optionId}`);
+    }
+    if (payload.isDefault && !option.isDefault && group.options.filter((item) => item.isDefault).length >= group.maxSelections) {
+      throw new Error(`Дефолтных опций не может быть больше ${group.maxSelections}`);
+    }
+    option.name = payload.name;
+    option.priceDelta = payload.priceDeltaCents;
+    option.isDefault = payload.isDefault;
+    persist();
+    return { ...group };
+  },
+
+  async deleteOption(modifierId: string, optionId: string): Promise<{ id: string; deleted: boolean }> {
+    await simulateLatency();
+    const group = modifierGroups.find((item) => item.id === modifierId);
+    const index = group?.options.findIndex((item) => item.id === optionId) ?? -1;
+    if (!group || index < 0) {
+      throw new MockNotFoundError(`modifier-option:${optionId}`);
+    }
+    group.options.splice(index, 1);
+    persist();
+    return { id: optionId, deleted: true };
+  },
+
+  /** Фото: data URL (real-режим отдаёт абсолютный URL backend). */
+  async uploadPhoto(file: File): Promise<string> {
+    await simulateLatency(300);
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error('Не удалось прочитать файл'));
+      reader.readAsDataURL(file);
+    });
   },
 };

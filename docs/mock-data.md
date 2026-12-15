@@ -12,10 +12,14 @@
 
 ## Содержимое
 
-- **categories**: шаурма, напитки, соусы, комбо (у обоих тенантов).
-- **products**: шаурма (chicken/beef-spicy/veggie/pork), fry, cola, iced tea,
-  garlic sauce, комбо; у `costroma-grill` — grill-chicken, kompot, combo-grill.
-  У части товаров есть группы модификаторов (сыр, соусы, размер).
+- **categories**: Shawarma, Drinks, Sauces, Combos (у обоих тенантов).
+- **products**: Chicken/Spicy Beef/Vegetarian/Pork Shawarma, French Fries,
+  Cola 0.5, Iced Tea, Garlic Sauce, Hearty Combo; у `costroma-grill` —
+  Grilled Chicken Shawarma, Fruit Compot, Grill Combo.
+  У части товаров есть группы модификаторов (Size, Spice level, Extras, Sauce).
+  Содержимое меню (категории/товары/модификаторы) — на английском; UI-тексты
+  остаются русскими, названия тенантов («Демо Шаурма», «Кострома Гриль») и
+  `ads.ts` — русские.
 - **orders**: заказы в разных статусах (`created` → … → `completed`,
   `cancelled`), pickup и delivery, с промокодом `SHAWARMA10` (−10%).
 - **queue**: кухонная очередь (`waiting`/`preparing`/`ready`/`served`)
@@ -25,6 +29,21 @@
 - **analytics**: метрики дашборда, revenue-серии, топ-товары, рекламная воронка,
   платформенный дашборд (MRR, churn, активные тенанты).
 - **audit logs**: записи действий платформенного админа.
+
+## CRUD меню в mock-режиме
+
+Админ-CRUD категорий/товаров/модификаторов работает и в mock-режиме:
+`menuRepository` мутирует снимок данных и сохраняет его в sessionStorage
+под ключом `sp_mock_menu_v1` (per-tab, как `authRepository`). Снимок
+гидратируется при импорте модуля; в Node-тестах sessionStorage отсутствует —
+персистентность молча выключена.
+
+Особенности SSR: SSR отдаёт дефолты модуля (на сервере sessionStorage нет),
+поэтому SSR-страницы витрины (`/`, `/client/menu`, `/client/menu/:slug`)
+игнорируют кэш payload в mock-режиме (`getCachedData → undefined`) и
+перезапрашивают данные на клиенте — изменения админ-CRUD видны после
+полной перезагрузки страницы. Синхронизация между вкладками не достижима
+(sessionStorage per-tab).
 
 ## Auth в mock-режиме
 

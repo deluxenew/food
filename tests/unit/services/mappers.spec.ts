@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildSession,
+  categoryPayloadToBody,
   flattenPublicMenu,
   fromPlacement,
   mapAdRow,
   mapAddressText,
+  mapAdminCategoryRow,
+  mapAdminModifierRow,
+  mapAdminProductRow,
   mapAuditAction,
   mapAuthUser,
   mapCourier,
@@ -32,6 +36,9 @@ import {
   mapTenantStatus,
   mapTenantSummary,
   mapUserRole,
+  modifierOptionPayloadToBody,
+  modifierPayloadToBody,
+  productPayloadToBody,
   slugifyName,
   staticPaymentMethods,
   toCreateOrderBody,
@@ -43,6 +50,9 @@ import {
 } from '../../../app/services/api/mappers';
 import type {
   BackendAdRow,
+  BackendAdminCategoryRow,
+  BackendAdminModifierRow,
+  BackendAdminProductRow,
   BackendCourierRow,
   BackendDeliveryRow,
   BackendMenuCategory,
@@ -270,6 +280,94 @@ describe('menu', () => {
     const stopped = mapProductRow({ id: 'p2', isAvailable: false }, 'demo');
     expect(stopped.isStopList).toBe(true);
     expect(stopped.isActive).toBe(false);
+  });
+
+  it('mapAdminCategoryRow/mapAdminProductRow/mapAdminModifierRow: сырые admin-строки → домен', () => {
+    const categoryRow: BackendAdminCategoryRow = {
+      id: 'cat-9',
+      name: 'Desserts',
+      slug: 'desserts',
+      description: null,
+      sortOrder: 10,
+      isActive: false,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-02T00:00:00.000Z',
+    };
+    const category = mapAdminCategoryRow(categoryRow, 'demo-shaurma');
+    expect(category).toMatchObject({ id: 'cat-9', name: 'Desserts', slug: 'desserts', isActive: false, tenantSlug: 'demo-shaurma' });
+
+    const productRow: BackendAdminProductRow = {
+      id: 'prod-9',
+      categoryId: 'cat-1',
+      name: 'Test',
+      slug: 'test',
+      description: 'desc',
+      priceKopecks: 25_000,
+      oldPriceKopecks: null,
+      imageUrl: null,
+      isAvailable: false,
+      preparationTimeMin: 10,
+      weightGrams: 300,
+      calories: 500,
+      tags: ['hit'],
+      sortOrder: 3,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-02T00:00:00.000Z',
+    };
+    const product = mapAdminProductRow(productRow, 'demo-shaurma');
+    expect(product.basePrice).toBe(25_000);
+    expect(product.isStopList).toBe(true);
+    expect(product.tags).toEqual(['hit']);
+
+    const modifierRow: BackendAdminModifierRow = {
+      id: 'mod-9',
+      productId: 'prod-1',
+      name: 'Toppings',
+      isRequired: false,
+      maxSelect: 1,
+      sortOrder: 0,
+      options: [{ id: 'opt-9', name: 'Cheese', priceDeltaKopecks: 5_000, isDefault: true, sortOrder: 0 }],
+    };
+    const modifier = mapAdminModifierRow(modifierRow, 'demo-shaurma');
+    expect(modifier.selectionType).toBe('single');
+    expect(modifier.options[0]?.priceDelta).toBe(5_000);
+    expect(modifier.options[0]?.isDefault).toBe(true);
+  });
+
+  it('payloadToBody: копейки → kopecks-поля, null description/image → undefined', () => {
+    const categoryBody = categoryPayloadToBody({
+      name: 'Drinks',
+      slug: 'drinks',
+      description: null,
+      sortOrder: 2,
+      isActive: true,
+    });
+    expect(categoryBody).toEqual({ name: 'Drinks', slug: 'drinks', description: undefined, sortOrder: 2, isActive: true });
+
+    const productBody = productPayloadToBody({
+      categoryId: 'cat-1',
+      name: 'Shaurma',
+      slug: 'shaurma',
+      description: 'x',
+      priceCents: 25_000,
+      oldPriceCents: null,
+      imageUrl: null,
+      isAvailable: true,
+      sortOrder: 1,
+      tags: ['hit'],
+    });
+    expect(productBody).toMatchObject({ priceKopecks: 25_000, oldPriceKopecks: null, imageUrl: undefined });
+
+    expect(modifierPayloadToBody({ name: 'Size', isRequired: true, maxSelect: 1 })).toEqual({
+      name: 'Size',
+      isRequired: true,
+      maxSelect: 1,
+    });
+    expect(modifierOptionPayloadToBody({ name: 'Cheese', priceDeltaCents: 5_000, isDefault: false })).toEqual({
+      name: 'Cheese',
+      priceDeltaKopecks: 5_000,
+      isDefault: false,
+    });
   });
 });
 

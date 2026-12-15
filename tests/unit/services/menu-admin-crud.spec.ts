@@ -1,0 +1,205 @@
+import { describe, expect, it, vi } from 'vitest';
+import { menuRepository } from '../../../app/services/mock/repositories/menuRepository';
+
+// Задержки не нужны (иначе тесты ползают); MockNotFoundError сохраняем.
+vi.mock('../../../app/services/mock/mockMode', () => ({
+  isMockMode: () => true,
+  simulateLatency: async () => {},
+  MockNotFoundError: class MockNotFoundError extends Error {
+    constructor(resource: string) {
+      super(`Mock resource not found: ${resource}`);
+      this.name = 'MockNotFoundError';
+    }
+  },
+}));
+
+/**
+ * Mock-CRUD паритет с backend-контрактом админ-меню:
+ * дубль slug → ошибка (backend 409), удаление категории с товарами → ошибка,
+ * товар создаётся в существующей категории, модификатор привязан к товару.
+ */
+const SLUG = 'demo-shaurma';
+
+describe('admin categories (mock)', () => {
+  it('создание → видно в списке, обновление меняет поля', async () => {
+    const created = await menuRepository.createCategory(SLUG, {
+      name: 'Desserts',
+      slug: 'desserts',
+      description: null,
+      sortOrder: 10,
+      isActive: true,
+    });
+    expect(created.id).toBeTruthy();
+    expect(created.tenantSlug).toBe(SLUG);
+
+    const updated = await menuRepository.updateCategory(SLUG, created.id, {
+      name: 'Desserts & Cake',
+      slug: 'desserts',
+      description: 'Sweet stuff',
+      sortOrder: 11,
+      isActive: false,
+    });
+    expect(updated.name).toBe('Desserts & Cake');
+    expect(updated.isActive).toBe(false);
+  });
+
+  it('дубль slug → ошибка (как backend 409)', async () => {
+    await expect(
+      menuRepository.createCategory(SLUG, { name: 'Dup', slug: 'shawarma', description: null, sortOrder: 5, isActive: true }),
+    ).rejects.toThrow(/уже существует/);
+  });
+
+  it('удаление категории с товарами → ошибка; пустую — удаляется', async () => {
+    await expect(menuRepository.deleteCategory(SLUG, 'cat-1')).rejects.toThrow(/есть товары/);
+
+    const empty = await menuRepository.createCategory(SLUG, {
+      name: 'Empty Cat',
+      slug: 'empty-cat',
+      description: null,
+      sortOrder: 20,
+      isActive: true,
+    });
+    const result = await menuRepository.deleteCategory(SLUG, empty.id);
+    expect(result).toEqual({ id: empty.id, deleted: true });
+  });
+});
+
+describe('admin products (mock)', () => {
+  it('создание товара 250₽ → обновление цены → удаление', async () => {
+    const created = await menuRepository.createProduct(SLUG, {
+      categoryId: 'cat-1',
+      name: 'Test Shaurma',
+      slug: 'test-shaurma-crud',
+      description: null,
+      priceCents: 25_000,
+      oldPriceCents: null,
+      imageUrl: null,
+      isAvailable: true,
+      sortOrder: 50,
+      tags: ['hit'],
+    });
+    expect(created.basePrice).toBe(25_000);
+    expect(created.isStopList).toBe(false);
+
+    const updated = await menuRepository.updateProduct(SLUG, created.id, {
+      categoryId: 'cat-1',
+      name: 'Test Shaurma',
+      slug: 'test-shaurma-crud',
+      description: 'updated',
+      priceCents: 30_000,
+      oldPriceCents: null,
+      imageUrl: null,
+      isAvailable: false,
+      sortOrder: 50,
+      tags: [],
+    });
+    expect(updated.basePrice).toBe(30_000);
+    expect(updated.isStopList).toBe(true);
+
+    const deleted = await menuRepository.deleteProduct(SLUG, created.id);
+    expect(deleted).toEqual({ id: created.id, deleted: true });
+    await expect(menuRepository.getProductBySlug(SLUG, 'test-shaurma-crud')).rejects.toThrow();
+  });
+
+  it('несуществующая категория → ошибка', async () => {
+    await expect(
+      menuRepository.createProduct(SLUG, {
+        categoryId: 'cat-unknown',
+        name: 'X',
+        slug: 'x-product',
+        description: null,
+        priceCents: 10_000,
+        oldPriceCents: null,
+        imageUrl: null,
+        isAvailable: true,
+        sortOrder: 0,
+        tags: [],
+      }),
+    ).rejects.toThrow(/категория/i);
+  });
+
+  it('старая цена больше текущей → ошибка', async () => {
+    await expect(
+      menuRepository.createProduct(SLUG, {
+        categoryId: 'cat-1',
+        name: 'Bad Price',
+        slug: 'bad-price-product',
+        description: null,
+        priceCents: 10_000,
+        oldPriceCents: 20_000,
+        imageUrl: null,
+        isAvailable: true,
+        sortOrder: 0,
+        tags: [],
+      }),
+    ).rejects.toThrow(/старая цена/i);
+  });
+});
+
+describe('admin modifiers (mock)', () => {
+  it('группа создаётся у товара, опции добавляются/обновляются/удаляются', async () => {
+    const product = await menuRepository.createProduct(SLUG, {
+      categoryId: 'cat-1',
+      name: 'Modifier Carrier',
+      slug: 'modifier-carrier',
+      description: null,
+      priceCents: 20_000,
+      oldPriceCents: null,
+      imageUrl: null,
+      isAvailable: true,
+      sortOrder: 60,
+      tags: [],
+    });
+
+    const group = await menuRepository.createModifier(product.id, { name: 'Toppings', isRequired: false, maxSelect: 3 });
+    expect(group.selectionType).toBe('multiple');
+    expect(group.required).toBe(false);
+
+    const withOption = await menuRepository.createOption(group.id, { name: 'Cheese', priceDeltaCents: 5_000, isDefault: false });
+    expect(withOption.options).toHaveLength(1);
+
+    const updatedOption = await menuRepository.updateOption(group.id, withOption.options[0]!.id, {
+      name: 'Extra cheese',
+      priceDeltaCents: 6_000,
+      isDefault: true,
+    });
+    expect(updatedOption.options[0]?.name).toBe('Extra cheese');
+    expect(updatedOption.options[0]?.priceDelta).toBe(6_000);
+    expect(updatedOption.options[0]?.isDefault).toBe(true);
+
+    const updatedGroup = await menuRepository.updateModifier(group.id, { name: 'Toppings', isRequired: true, maxSelect: 1 });
+    expect(updatedGroup.required).toBe(true);
+    expect(updatedGroup.selectionType).toBe('single');
+
+    const removedOption = await menuRepository.deleteOption(group.id, updatedGroup.options[0]!.id);
+    expect(removedOption.deleted).toBe(true);
+
+    const removedGroup = await menuRepository.deleteModifier(group.id);
+    expect(removedGroup.deleted).toBe(true);
+
+    await menuRepository.deleteProduct(SLUG, product.id);
+  });
+
+  it('дефолтных опций не больше maxSelect', async () => {
+    const product = await menuRepository.createProduct(SLUG, {
+      categoryId: 'cat-1',
+      name: 'Single Carrier',
+      slug: 'single-carrier',
+      description: null,
+      priceCents: 10_000,
+      oldPriceCents: null,
+      imageUrl: null,
+      isAvailable: true,
+      sortOrder: 70,
+      tags: [],
+    });
+    const group = await menuRepository.createModifier(product.id, { name: 'Only One', isRequired: true, maxSelect: 1 });
+    await menuRepository.createOption(group.id, { name: 'Default A', priceDeltaCents: 0, isDefault: true });
+    await expect(
+      menuRepository.createOption(group.id, { name: 'Default B', priceDeltaCents: 0, isDefault: true }),
+    ).rejects.toThrow(/дефолтн/i);
+
+    await menuRepository.deleteModifier(group.id);
+    await menuRepository.deleteProduct(SLUG, product.id);
+  });
+});

@@ -111,6 +111,58 @@ export interface BackendMenuCategory {
   products: BackendMenuProduct[];
 }
 
+/* ------------------------- админ-меню (сырые строки БД) ------------------------- */
+
+export interface BackendAdminModifierOptionRow {
+  id: string;
+  name: string;
+  priceDeltaKopecks: number;
+  isDefault: boolean;
+  sortOrder: number;
+}
+
+export interface BackendAdminModifierRow {
+  id: string;
+  productId: string;
+  name: string;
+  isRequired: boolean;
+  maxSelect: number;
+  sortOrder: number;
+  /** Только в GET /admin/menu/products/:id; в мутациях отсутствует. */
+  options?: BackendAdminModifierOptionRow[];
+}
+
+export interface BackendAdminProductRow {
+  id: string;
+  categoryId: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  /** Копейки числом (admin-контракт, не строка рублей). */
+  priceKopecks: number;
+  oldPriceKopecks: number | null;
+  imageUrl: string | null;
+  isAvailable: boolean;
+  preparationTimeMin: number;
+  weightGrams: number | null;
+  calories: number | null;
+  tags: string[];
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BackendAdminCategoryRow {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 /* --------------------------------- queue ---------------------------------- */
 
 export interface BackendQueueEntry {

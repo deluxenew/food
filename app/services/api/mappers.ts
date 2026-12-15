@@ -8,6 +8,7 @@
 
 import type { MoneyCents } from '../../types/common';
 import { toCents } from '../../utils/money';
+import { slugify } from '../../utils/slugify';
 import type {
   AuthSession,
   AuthUser,
@@ -22,8 +23,12 @@ import type {
 } from '../../types/domains/orders';
 import type {
   Category,
+  CategoryPayload,
   ModifierGroup,
+  ModifierOptionPayload,
+  ModifierPayload,
   Product,
+  ProductPayload,
   ProductWithModifiers,
 } from '../../types/domains/menu';
 import type { KitchenStation, QueueItem, QueueItemStatus } from '../../types/domains/queue';
@@ -41,6 +46,9 @@ import type { AdCampaign, AdSlotType } from '../../types/domains/ads';
 import type { AppNotification } from '../../types/domains/notifications';
 import type {
   BackendAdRow,
+  BackendAdminCategoryRow,
+  BackendAdminModifierRow,
+  BackendAdminProductRow,
   BackendAuthUser,
   BackendAuditRow,
   BackendCourierRow,
@@ -320,6 +328,98 @@ export function mapProductRow(row: Record<string, unknown>, tenantSlug: string):
     tags: Array.isArray(row['tags']) ? (row['tags'] as string[]) : [],
     updatedAt: mapDate(row['updatedAt'] as string | Date | null),
   };
+}
+
+/** Сырая строка категории (admin) → доменная Category. */
+export function mapAdminCategoryRow(row: BackendAdminCategoryRow, tenantSlug: string): Category {
+  return {
+    id: row.id,
+    tenantSlug,
+    name: row.name,
+    slug: row.slug,
+    description: row.description ?? null,
+    sortOrder: row.sortOrder,
+    isActive: row.isActive !== false,
+    imageUrl: null,
+  };
+}
+
+/** Сырая строка товара (admin, копейки числом) → доменный Product. */
+export function mapAdminProductRow(row: BackendAdminProductRow, tenantSlug: string): Product {
+  return {
+    id: row.id,
+    tenantSlug,
+    categoryId: row.categoryId,
+    slug: row.slug,
+    name: row.name,
+    description: row.description ?? null,
+    imageUrl: row.imageUrl ?? null,
+    basePrice: row.priceKopecks,
+    isActive: row.isAvailable !== false,
+    isStopList: row.isAvailable === false,
+    sortOrder: row.sortOrder ?? 0,
+    modifierGroupIds: [],
+    tags: Array.isArray(row.tags) ? row.tags : [],
+    updatedAt: mapDate(row.updatedAt),
+  };
+}
+
+/** Сырая строка модификатора (admin) → доменный ModifierGroup. */
+export function mapAdminModifierRow(row: BackendAdminModifierRow, tenantSlug: string): ModifierGroup {
+  return {
+    id: row.id,
+    tenantSlug,
+    name: row.name,
+    selectionType: row.maxSelect === 1 ? 'single' : 'multiple',
+    minSelections: row.isRequired ? 1 : 0,
+    maxSelections: row.maxSelect,
+    required: row.isRequired,
+    options: (row.options ?? []).map((option) => ({
+      id: option.id,
+      name: option.name,
+      priceDelta: option.priceDeltaKopecks,
+      isDefault: option.isDefault,
+    })),
+  };
+}
+
+/* --------------- payload (домен) → тела backend (DTO, копейки) --------------- */
+
+/** Категория: full-payload → тело POST/PATCH (patch-схема partial, full проходит). */
+export function categoryPayloadToBody(payload: CategoryPayload): Record<string, unknown> {
+  return {
+    name: payload.name,
+    slug: payload.slug,
+    description: payload.description ?? undefined,
+    sortOrder: payload.sortOrder,
+    isActive: payload.isActive,
+  };
+}
+
+/** Товар: full-payload → тело POST/PATCH (oldPriceKopecks null допустим — очищает). */
+export function productPayloadToBody(payload: ProductPayload): Record<string, unknown> {
+  return {
+    categoryId: payload.categoryId,
+    name: payload.name,
+    slug: payload.slug,
+    description: payload.description ?? undefined,
+    priceKopecks: payload.priceCents,
+    oldPriceKopecks: payload.oldPriceCents,
+    imageUrl: payload.imageUrl ?? undefined,
+    isAvailable: payload.isAvailable,
+    sortOrder: payload.sortOrder,
+    tags: payload.tags,
+  };
+}
+
+/** Модификатор: full-payload → тело POST/PATCH. */
+export function modifierPayloadToBody(payload: ModifierPayload): Record<string, unknown> {
+  return { name: payload.name, isRequired: payload.isRequired, maxSelect: payload.maxSelect };
+}
+
+/** Опция модификатора: full-payload → тело POST/PATCH. */
+export function modifierOptionPayloadToBody(payload: ModifierOptionPayload): Record<string, unknown> {
+  return { name: payload.name, priceDeltaKopecks: payload.priceDeltaCents, isDefault: payload.isDefault };
 }
 
 /* ---------------------------------- queue --------------------------------- */
@@ -703,28 +803,12 @@ export function mapNotificationRow(row: BackendNotificationRow): AppNotification
   };
 }
 
-/* --------------------------- slug transliteration -------------------------- */
-
-const TRANSLIT_MAP: Record<string, string> = {
-  а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i',
-  й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't',
-  у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sch', ъ: '', ы: 'y',
-  ь: '', э: 'e', ю: 'yu', я: 'ya',
-};
-
-const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,46}[a-z0-9]$/;
+/* --------------------------- slug transliteration --------------------------
+ * Транслитерация живёт в utils/slugify (общая для тенантов и меню).
+ */
 
 /** Русское имя → валидный латинский slug для регистрации тенанта. */
 export function slugifyName(name: string): string {
-  const transliterated = name
-    .toLowerCase()
-    .split('')
-    .map((char) => TRANSLIT_MAP[char] ?? char)
-    .join('')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 48);
-  const candidate = transliterated.length >= 3 ? transliterated : '';
-  if (candidate && SLUG_PATTERN.test(candidate)) return candidate;
-  return `tenant-${Date.now().toString(36)}`;
+  const candidate = slugify(name, 48);
+  return candidate.length >= 3 ? candidate : `tenant-${Date.now().toString(36)}`;
 }

@@ -59,3 +59,41 @@ export interface ProductFilters {
   onlyAvailable: boolean;
   maxPrice: MoneyCents | null;
 }
+
+/* --------------------------- админ-CRUD payload'ы ---------------------------
+ * Доменное представление форм (деньги — копейки integer). Конвертация в DTO
+ * backend живёт в services/api/mappers (payloadToBody).
+ */
+
+export interface CategoryPayload {
+  name: string;
+  slug: string;
+  description: string | null;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface ProductPayload {
+  categoryId: ID;
+  name: string;
+  slug: string;
+  description: string | null;
+  priceCents: MoneyCents;
+  oldPriceCents: MoneyCents | null;
+  imageUrl: string | null;
+  isAvailable: boolean;
+  sortOrder: number;
+  tags: string[];
+}
+
+export interface ModifierPayload {
+  name: string;
+  isRequired: boolean;
+  maxSelect: number;
+}
+
+export interface ModifierOptionPayload {
+  name: string;
+  priceDeltaCents: MoneyCents;
+  isDefault: boolean;
+}

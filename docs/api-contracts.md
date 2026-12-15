@@ -55,8 +55,34 @@
   модификаторов (`BackendMenuCategory[]`). Все выборки (категории, товары,
   фильтр/поиск, товар по slug) строятся **на клиенте** из этого ответа.
   Frontend кэширует ответ: TTL 30 с + дедуп in-flight, ключ — tenant slug.
-- `PUT /admin/menu/products/:id/availability` — `{ isAvailable }` (стоп-лист
-  = инверсия доступности); после мутации frontend сбрасывает свой кэш.
+- Админ-CRUD меню (staff-JWT + `X-Tenant-Slug`). Ответы — сырые drizzle-строки
+  (`BackendAdmin*Row`, camelCase; цены — копейки), домен собирают мэпперы.
+  Тела — `*PayloadToBody` из `mappers.ts` (`null` description/imageUrl →
+  поле omit'ится, `oldPriceKopecks: null` — очищает старую цену).
+
+| Метод и путь | Тело / ответ |
+|---|---|
+| `GET /admin/menu/categories` | список `BackendAdminCategoryRow[]` |
+| `POST /admin/menu/categories` | `{ name, slug, description?, sortOrder, isActive }` → 201, строка |
+| `PATCH /admin/menu/categories/:id` | partial-тело (full проходит) → строка |
+| `DELETE /admin/menu/categories/:id` | `{ id, deleted }`; категория с товарами → 409 |
+| `GET /admin/menu/products` | список `BackendAdminProductRow[]` |
+| `POST /admin/menu/products` | `{ categoryId, name, slug, description?, priceKopecks, oldPriceKopecks, imageUrl?, isAvailable, sortOrder, tags }` → 201, строка |
+| `PATCH /admin/menu/products/:id` | partial-тело → строка |
+| `DELETE /admin/menu/products/:id` | `{ id, deleted }` |
+| `PUT /admin/menu/products/:id/availability` | `{ isAvailable }` (стоп-лист = инверсия доступности) |
+| `POST /admin/menu/uploads` | multipart `file` → `{ url }` (backend отдаёт 413 на превышение лимита) |
+| `POST /admin/menu/products/:id/modifiers` | `{ name, isRequired, maxSelect }` → строка группы |
+| `PATCH /admin/menu/modifiers/:id` | `{ name?, isRequired?, maxSelect? }` → строка группы |
+| `DELETE /admin/menu/modifiers/:id` | `{ id, deleted }` |
+| `POST /admin/menu/modifiers/:id/options` | `{ name, priceDeltaKopecks, isDefault }` → строка |
+| `PATCH /admin/menu/modifiers/:id/options/:optionId` | partial-тело → строка |
+| `DELETE /admin/menu/modifiers/:id/options/:optionId` | `{ id, deleted }` |
+
+- После **любой** мутации frontend вызывает `invalidateMenuCache(tenantSlug)` —
+  публичный кэш `GET /menu` сбрасывается, витрина подхватывает изменения
+  при следующей загрузке. Backend параллельно инвалидирует свой Redis-кэш
+  (outbox `menu.updated`).
 
 ### Заказы (`endpoints/orders.ts`)
 

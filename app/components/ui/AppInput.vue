@@ -6,6 +6,7 @@
       :type="type"
       :placeholder="placeholder"
       :required="required"
+      :data-testid="testId"
       class="rounded-lg border border-line bg-surface px-3 py-2 text-ink-1 outline-none focus:border-brand"
       @input="onInput"
     />
@@ -23,6 +24,8 @@ withDefaults(
     placeholder?: string;
     required?: boolean;
     error?: string;
+    /** data-testid на внутреннем <input> (атрибуты иначе попадают на <label>). */
+    testId?: string;
   }>(),
   {
     type: 'text',
