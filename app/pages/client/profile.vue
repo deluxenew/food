@@ -6,10 +6,16 @@ definePageMeta({ layout: 'client' });
 
 const auth = useAuthStore();
 const theme = useTheme();
+const router = useRouter();
 
 onMounted(() => {
   auth.hydrate();
 });
+
+async function onLogout(): Promise<void> {
+  await auth.logout();
+  await router.push('/client/menu');
+}
 </script>
 
 <template>
@@ -21,6 +27,14 @@ onMounted(() => {
         <p class="text-sm text-ink-1"><span class="text-ink-3">Email:</span> {{ auth.user.email }}</p>
         <p class="text-sm text-ink-1"><span class="text-ink-3">Имя:</span> {{ auth.user.name }}</p>
         <p class="text-sm text-ink-1"><span class="text-ink-3">Роль:</span> {{ auth.user.role }}</p>
+        <button
+          type="button"
+          class="btn btn-danger btn-sm self-start"
+          data-testid="profile-logout"
+          @click="onLogout"
+        >
+          Выйти
+        </button>
       </template>
       <template v-else>
         <p class="text-sm text-ink-2">

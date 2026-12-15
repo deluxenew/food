@@ -35,6 +35,11 @@ test('гость регистрируется как клиент и попад�
   await gotoReady(page, '/client/profile');
   await expect(page.locator('body')).toContainText('Иван');
   await expect(page.locator('body')).toContainText('client');
+
+  // Выход из аккаунта: сессия гасится, пользователь возвращается в меню гостем.
+  await page.getByTestId('profile-logout').click();
+  await page.waitForURL(/\/client\/menu/, { timeout: 10_000 });
+  await expect(page.getByTestId('header-login')).toBeVisible();
 });
 
 test('вход по телефону зарегистрированного клиента', async ({ page }) => {
