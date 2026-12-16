@@ -483,16 +483,20 @@ describe('delivery', () => {
     expect(mapCourier({ ...courierFixture, status: '???', }, 'demo').status).toBe('offline');
   });
 
-  it('mapDeliveryStatus: WAITING/ASSIGNED → assigned, DELIVERED → delivered, CANCELLED → failed', () => {
-    expect(mapDeliveryStatus('WAITING')).toBe('assigned');
+  it('mapDeliveryStatus: WAITING → waiting, ASSIGNED → assigned, DELIVERING → delivering, CANCELLED → failed', () => {
+    expect(mapDeliveryStatus('WAITING')).toBe('waiting');
+    expect(mapDeliveryStatus('ASSIGNED')).toBe('assigned');
+    expect(mapDeliveryStatus('DELIVERING')).toBe('delivering');
     expect(mapDeliveryStatus('DELIVERED')).toBe('delivered');
     expect(mapDeliveryStatus('CANCELLED')).toBe('failed');
     expect(mapDeliveryStatus('???')).toBe('assigned');
   });
 
-  it('toDeliveryStatus: backend принимает только PICKED_UP/DELIVERED', () => {
+  it('toDeliveryStatus: backend принимает только PICKED_UP/DELIVERING/DELIVERED', () => {
     expect(toDeliveryStatus('picked_up')).toBe('PICKED_UP');
+    expect(toDeliveryStatus('delivering')).toBe('DELIVERING');
     expect(toDeliveryStatus('delivered')).toBe('DELIVERED');
+    expect(() => toDeliveryStatus('waiting')).toThrow();
     expect(() => toDeliveryStatus('assigned')).toThrow();
     expect(() => toDeliveryStatus('failed')).toThrow();
   });
@@ -507,7 +511,7 @@ describe('delivery', () => {
     const delivery = mapDelivery(row);
     expect(delivery.courierName).toBe('Не назначен');
     expect(delivery.address).toBe('—');
-    expect(delivery.status).toBe('picked_up');
+    expect(delivery.status).toBe('delivering');
     expect(delivery.updatedAt).toBe('2026-01-01T00:10:00.000Z');
   });
 });

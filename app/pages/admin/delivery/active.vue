@@ -40,11 +40,42 @@ const rows = computed<Array<Record<string, unknown>>>(() =>
   })),
 );
 
+/**
+ * Продвижение статусов строго по backend-цепочке
+ * ASSIGNED → PICKED_UP → DELIVERING → DELIVERED. WAITING («Ждёт курьера»)
+ * не продвигается — сначала назначение курьера (POST /assign).
+ */
+const assignSelection = ref<Record<string, string>>({});
+
 async function onAdvanceStatus(assignment: DeliveryAssignment): Promise<void> {
-  const next: DeliveryAssignmentStatus =
-    assignment.status === 'assigned' ? 'picked_up' : assignment.status === 'picked_up' ? 'delivered' : 'delivered';
-  await delivery.setStatus(assignment.id, next);
-  uiStore.addToast('Статус доставки обновлён', 'success');
+  const nextByStatus: Partial<Record<DeliveryAssignmentStatus, DeliveryAssignmentStatus>> = {
+    assigned: 'picked_up',
+    picked_up: 'delivering',
+    delivering: 'delivered',
+  };
+  const next = nextByStatus[assignment.status];
+  if (!next) return;
+  try {
+    await delivery.setStatus(assignment.id, next);
+    uiStore.addToast('Статус доставки обновлён', 'success');
+  } catch (error) {
+    uiStore.addToast(error instanceof Error && error.message ? error.message : 'Не удалось обновить статус', 'danger');
+  }
+}
+
+async function onAssignCourier(assignment: DeliveryAssignment): Promise<void> {
+  const courierId = assignSelection.value[assignment.id] ?? '';
+  if (!courierId) {
+    uiStore.addToast('Выберите курьера для назначения', 'warning');
+    return;
+  }
+  try {
+    await delivery.assign(assignment.orderId, courierId);
+    await delivery.load();
+    uiStore.addToast('Курьер назначен', 'success');
+  } catch (error) {
+    uiStore.addToast(error instanceof Error && error.message ? error.message : 'Не удалось назначить курьера', 'danger');
+  }
 }
 </script>
 
@@ -59,8 +90,25 @@ async function onAdvanceStatus(assignment: DeliveryAssignment): Promise<void> {
         <DeliveryStatusBadge :status="(row['assignment'] as DeliveryAssignment).status" />
       </template>
       <template #cell-actions="{ row }">
+        <!-- WAITING: сначала назначение курьера, «Дальше» недоступно. -->
+        <div v-if="(row['assignment'] as DeliveryAssignment).status === 'waiting'" class="flex items-center gap-2">
+          <select
+            class="rounded-lg border border-line bg-surface px-2 py-1 text-sm text-ink-1"
+            data-testid="delivery-assign-courier"
+            :value="assignSelection[(row['assignment'] as DeliveryAssignment).id] ?? ''"
+            @change="assignSelection[(row['assignment'] as DeliveryAssignment).id] = ($event.target as HTMLSelectElement).value"
+          >
+            <option value="" disabled>Курьер…</option>
+            <option v-for="courier in delivery.store.couriers" :key="courier.id" :value="courier.id">
+              {{ courier.name }}
+            </option>
+          </select>
+          <AppButton size="sm" data-testid="delivery-assign" @click="onAssignCourier(row['assignment'] as DeliveryAssignment)">
+            Назначить
+          </AppButton>
+        </div>
         <AppButton
-          v-if="(row['assignment'] as DeliveryAssignment).status !== 'delivered' && (row['assignment'] as DeliveryAssignment).status !== 'failed'"
+          v-else-if="(row['assignment'] as DeliveryAssignment).status !== 'delivered' && (row['assignment'] as DeliveryAssignment).status !== 'failed'"
           size="sm"
           variant="secondary"
           data-testid="delivery-advance"

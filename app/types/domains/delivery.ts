@@ -12,7 +12,18 @@ export interface Courier {
   rating: number;
 }
 
-export type DeliveryAssignmentStatus = 'assigned' | 'picked_up' | 'delivered' | 'failed';
+/**
+ * Зеркалит backend-цепочку WAITING → ASSIGNED → PICKED_UP → DELIVERING → DELIVERED
+ * (+ CANCELLED): сжатая модель ломала реальный режим — «Дальше» с WAITING
+ * отправляло PICKED_UP (422), а из PICKED_UP — DELIVERED (тоже 422).
+ */
+export type DeliveryAssignmentStatus =
+  | 'waiting'
+  | 'assigned'
+  | 'picked_up'
+  | 'delivering'
+  | 'delivered'
+  | 'failed';
 
 export interface DeliveryAssignment {
   id: ID;

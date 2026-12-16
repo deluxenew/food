@@ -40,7 +40,12 @@ export const useDeliveryStore = defineStore('delivery', {
     async assignCourier(tenantSlug: string, orderId: string, courierId: string): Promise<DeliveryAssignment | null> {
       try {
         const assignment = await deliveryApi.assignCourier(tenantSlug, orderId, courierId);
-        this.active.unshift(assignment);
+        // Задание могло уже быть в списке (WAITING) — заменяем, а не дублируем.
+        const index = this.active.findIndex(
+          (item) => item.id === assignment.id || item.orderId === assignment.orderId,
+        );
+        if (index >= 0) this.active[index] = assignment;
+        else this.active.unshift(assignment);
         return assignment;
       } catch (error) {
         this.error = error instanceof Error ? error.message : 'DELIVERY_ASSIGN_FAILED';

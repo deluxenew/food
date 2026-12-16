@@ -510,10 +510,10 @@ export function mapCourier(row: BackendCourierRow, tenantSlug: string): Courier 
 }
 
 const DELIVERY_STATUS_MAP: Record<string, DeliveryAssignmentStatus> = {
-  WAITING: 'assigned',
+  WAITING: 'waiting',
   ASSIGNED: 'assigned',
   PICKED_UP: 'picked_up',
-  DELIVERING: 'picked_up',
+  DELIVERING: 'delivering',
   DELIVERED: 'delivered',
   CANCELLED: 'failed',
 };
@@ -525,8 +525,10 @@ export function mapDeliveryStatus(status: string): DeliveryAssignmentStatus {
 /** Фронтенд-статус → backend-enum PATCH /tenant/delivery/:id/status. */
 export function toDeliveryStatus(status: DeliveryAssignmentStatus): string {
   const map: Record<DeliveryAssignmentStatus, string | null> = {
+    waiting: null,
     assigned: null,
     picked_up: 'PICKED_UP',
+    delivering: 'DELIVERING',
     delivered: 'DELIVERED',
     failed: null,
   };
