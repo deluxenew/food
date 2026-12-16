@@ -65,16 +65,20 @@ export const analyticsApi = {
   async topProducts(tenantSlug: string): Promise<TopProduct[]> {
     if (isMockMode()) return analyticsRepository.topProducts(tenantSlug);
     const rows = await apiFetch<BackendDailyStats[]>('/tenant/analytics/orders', { tenantSlug, query: { days: 30 } });
-    // topProducts каждой строки: [{name, quantity}] — агрегируем по имени.
-    const totals = new Map<string, number>();
+    // topProducts каждой строки: [{name, quantity, revenueKopecks}] — агрегируем
+    // по имени (выручка суммируется, а не остаётся нулевой).
+    const totals = new Map<string, { quantitySold: number; revenue: number }>();
     for (const row of rows) {
       if (!Array.isArray(row.topProducts)) continue;
-      for (const entry of row.topProducts as { name: string; quantity: number }[]) {
-        totals.set(entry.name, (totals.get(entry.name) ?? 0) + entry.quantity);
+      for (const entry of row.topProducts as { name: string; quantity: number; revenueKopecks?: number }[]) {
+        const current = totals.get(entry.name) ?? { quantitySold: 0, revenue: 0 };
+        current.quantitySold += entry.quantity;
+        current.revenue += typeof entry.revenueKopecks === 'number' ? entry.revenueKopecks : 0;
+        totals.set(entry.name, current);
       }
     }
     return [...totals.entries()]
-      .map(([name, quantitySold]) => ({ productId: name, name, quantitySold, revenue: 0 }))
+      .map(([name, value]) => ({ productId: name, name, quantitySold: value.quantitySold, revenue: value.revenue }))
       .sort((a, b) => b.quantitySold - a.quantitySold)
       .slice(0, 10);
   },

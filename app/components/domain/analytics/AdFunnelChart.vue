@@ -2,6 +2,9 @@
   <div class="card p-4">
     <h3 class="mb-3 text-sm font-semibold text-ink-1">Воронка рекламы</h3>
     <div class="flex flex-col gap-2" data-testid="ad-funnel">
+      <p v-if="stages.length === 0" class="text-sm text-ink-3" data-testid="ad-funnel-empty">
+        Нет рекламных данных — воронка появится после первого показа кампании.
+      </p>
       <div v-for="stage in stages" :key="stage.stage">
         <div class="flex justify-between text-xs text-ink-2">
           <span>{{ STAGE_LABELS[stage.stage] }}</span>

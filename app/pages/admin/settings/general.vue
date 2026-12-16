@@ -63,6 +63,22 @@ const hoursRows = computed(() =>
   })),
 );
 
+/**
+ * Live-валидация HEX-цветов: ошибка показывается сразу при вводе, а не только
+ * после «Сохранить» (UX: пользователь видит проблему до отправки формы).
+ */
+watch(
+  () => [form.primaryColor, form.accentColor] as const,
+  ([primary, accent]) => {
+    const next: Record<string, string> = { ...fieldErrors.value };
+    if (primary.trim() && !isValidHexColor(primary.trim())) next['primaryColor'] = 'HEX-цвет, например #c2703d';
+    else delete next['primaryColor'];
+    if (accent.trim() && !isValidHexColor(accent.trim())) next['accentColor'] = 'HEX-цвет, например #f4b04a';
+    else delete next['accentColor'];
+    fieldErrors.value = next;
+  },
+);
+
 // Форма инициализуется данными тенанта (store грузит SSR-middleware'ом).
 watch(
   tenant,
