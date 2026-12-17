@@ -59,6 +59,19 @@ export const useDeliveryStore = defineStore('delivery', {
       if (index >= 0) this.active[index] = updated;
     },
 
+    /** Ручная коррекция рейтинга курьера (owner): value 0.0–5.0 или null (сброс). */
+    async setCourierRating(tenantSlug: string, courierId: string, value: number | null): Promise<Courier | null> {
+      try {
+        const updated = await deliveryApi.setCourierRating(tenantSlug, courierId, value);
+        const index = this.couriers.findIndex((item) => item.id === courierId);
+        if (index >= 0) this.couriers[index] = updated;
+        return updated;
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'COURIER_RATING_FAILED';
+        return null;
+      }
+    },
+
     /** Полный сброс tenant-scoped состояния (при смене тенанта, N4). */
     reset(): void {
       this.couriers = [];

@@ -59,4 +59,16 @@ export const deliveryRepository = {
     delivery.updatedAt = new Date().toISOString();
     return { ...delivery };
   },
+
+  /** Ручная коррекция рейтинга курьера (in-memory): value 0.0–5.0 или null (сброс). */
+  async setCourierRating(tenantSlug: string, courierId: string, value: number | null): Promise<Courier> {
+    await simulateLatency();
+    const courier = couriers.find((item) => item.id === courierId && item.tenantSlug === tenantSlug);
+    if (!courier) {
+      throw new MockNotFoundError(`courier:${courierId}`);
+    }
+    courier.ratingOverride = value;
+    courier.rating = value ?? courier.rating;
+    return { ...courier };
+  },
 };

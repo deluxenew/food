@@ -9,7 +9,12 @@ export interface Courier {
   phone: string | null;
   status: CourierStatus;
   activeOrders: number;
-  rating: number;
+  /** Отображаемый рейтинг 0.0–5.0 (override владельца либо AVG оценок); null — не оценён. */
+  rating: number | null;
+  /** Число оценок клиентов. */
+  ratingCount: number;
+  /** Ручная коррекция владельца (0.0–5.0); null — рейтинг авто по оценкам. */
+  ratingOverride: number | null;
 }
 
 /**

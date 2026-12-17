@@ -212,6 +212,11 @@ export interface BackendCourierRow {
   phone: string;
   status: string;
   currentOrderId: string | null;
+  /** Отображаемый рейтинг в сотых (0–500); null — не оценён. */
+  ratingHundredths: number | null;
+  ratingCount: number;
+  /** Ручная коррекция владельца в сотых; null — авто по оценкам. */
+  ratingOverrideHundredths: number | null;
 }
 
 /* -------------------------------- payments -------------------------------- */

@@ -504,8 +504,12 @@ export function mapCourier(row: BackendCourierRow, tenantSlug: string): Courier 
     phone: row.phone,
     status: statusMap[row.status] ?? 'offline',
     activeOrders: row.currentOrderId ? 1 : 0,
-    // Рейтинг backend не ведёт.
-    rating: 0,
+    rating: row.ratingHundredths === null || row.ratingHundredths === undefined ? null : row.ratingHundredths / 100,
+    ratingCount: row.ratingCount ?? 0,
+    ratingOverride:
+      row.ratingOverrideHundredths === null || row.ratingOverrideHundredths === undefined
+        ? null
+        : row.ratingOverrideHundredths / 100,
   };
 }
 

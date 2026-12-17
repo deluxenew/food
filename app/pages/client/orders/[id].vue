@@ -5,7 +5,7 @@ import { useRealtimeStore } from '../../../stores/realtime';
 import { useUiStore } from '../../../stores/ui';
 import { ORDER_STATUS_META, isQueueDoneStatus, isReadyStatus } from '../../../composables/domain/orders/useOrderStatus';
 import { formatDateTime } from '../../../utils/dates';
-import { readOrderToken } from '../../../services/api/endpoints/orders';
+import { ordersApi, readOrderToken } from '../../../services/api/endpoints/orders';
 import OrderStatusTimeline from '../../../components/domain/orders/OrderStatusTimeline.vue';
 import type { Order } from '../../../types/domains/orders';
 
@@ -22,7 +22,29 @@ const order = ref<Order | null>(null);
 const loading = ref(true);
 /** Позиция в очереди кухни (realtime order:queue_position). */
 const queuePosition = ref<{ position: number; eta: number } | null>(null);
+/** Оценка доставки клиентом: null — не оценён. */
+const orderRating = ref<number | null>(null);
+const ratingBusy = ref(false);
 let offRealtime: (() => void) | null = null;
+
+/** Оценка доступна для доставок в финальных статусах (backend сверяет DELIVERED). */
+const canRate = computed(
+  () => order.value?.channel === 'delivery' && (order.value?.status === 'delivering' || order.value?.status === 'completed'),
+);
+
+async function submitRating(stars: number): Promise<void> {
+  if (!order.value || ratingBusy.value) return;
+  ratingBusy.value = true;
+  try {
+    await ordersApi.rateOrder(tenantStore.slug ?? '', order.value.id, stars, order.value.customerPhone);
+    orderRating.value = stars;
+    uiStore.addToast('Спасибо за оценку!', 'success');
+  } catch (error) {
+    uiStore.addToast(error instanceof Error ? error.message : 'Не удалось отправить оценку', 'danger');
+  } finally {
+    ratingBusy.value = false;
+  }
+}
 
 onMounted(async () => {
   if (!tenantStore.slug) {
@@ -37,6 +59,14 @@ onMounted(async () => {
   loading.value = false;
   if (!order.value) {
     throw createError({ statusCode: 404, statusMessage: 'Заказ не найден' });
+  }
+  // Уже оставленная оценка (публичный GET; ошибки не мешают странице).
+  if (order.value.channel === 'delivery' && (order.value.status === 'delivering' || order.value.status === 'completed')) {
+    try {
+      orderRating.value = await ordersApi.getOrderRating(tenantStore.slug ?? '', orderId);
+    } catch {
+      orderRating.value = null;
+    }
   }
   // Токен сохранён локально — убираем из адреса, чтобы не светить его
   // в истории браузера и при шаринге ссылки.
@@ -145,6 +175,32 @@ watch(
           <dd data-testid="order-total"><AppMoney :amount="order.total" /></dd>
         </div>
       </dl>
+
+      <section v-if="canRate" class="border-t border-line pt-3" data-testid="order-rating">
+        <template v-if="orderRating !== null">
+          <p class="text-sm text-ink-1">
+            Ваша оценка: <span class="font-semibold" data-testid="order-rating-value">{{ orderRating }} ★</span>
+          </p>
+          <p class="text-xs text-ink-3">Спасибо! Оценка учитывается в рейтинге курьера.</p>
+        </template>
+        <template v-else>
+          <p class="text-sm text-ink-1">Оцените доставку</p>
+          <div class="mt-1 flex gap-1">
+            <button
+              v-for="star in 5"
+              :key="star"
+              type="button"
+              class="px-1 text-2xl leading-none text-ink-3 hover:text-amber-400 disabled:opacity-50"
+              :disabled="ratingBusy"
+              :data-testid="`rate-star-${star}`"
+              :aria-label="`Оценка ${star} из 5`"
+              @click="submitRating(star)"
+            >
+              ★
+            </button>
+          </div>
+        </template>
+      </section>
     </article>
   </div>
 </template>

@@ -46,4 +46,15 @@ export const deliveryApi = {
     });
     return mapDelivery(updated);
   },
+
+  /** Ручная коррекция рейтинга курьера (только owner; сотые 0–500 или null). */
+  async setCourierRating(tenantSlug: string, courierId: string, ratingHundredths: number | null): Promise<Courier> {
+    if (isMockMode()) return deliveryRepository.setCourierRating(tenantSlug, courierId, ratingHundredths);
+    const row = await apiFetch<BackendCourierRow>(`/tenant/couriers/${encodeURIComponent(courierId)}/rating`, {
+      tenantSlug,
+      method: 'PATCH',
+      body: { ratingHundredths },
+    });
+    return mapCourier(row, tenantSlug);
+  },
 };

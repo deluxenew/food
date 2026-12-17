@@ -170,4 +170,23 @@ export const ordersApi = {
     });
     return mapOrder(row, tenantSlug);
   },
+
+  /** Уже оставленная оценка заказа (null — не оценён). Публичный, витрина. */
+  async getOrderRating(tenantSlug: string, orderId: string): Promise<number | null> {
+    if (isMockMode()) return orderRepository.getRating(orderId);
+    const row = await apiFetch<{ stars: number | null }>(`/tenant/orders/${encodeURIComponent(orderId)}/rating`, {
+      tenantSlug,
+    });
+    return row.stars;
+  },
+
+  /** Оценка доставленного заказа звёздами 1–5. customerPhone — если есть у заказа. */
+  async rateOrder(tenantSlug: string, orderId: string, stars: number, customerPhone?: string | null): Promise<void> {
+    if (isMockMode()) return orderRepository.rate(orderId, stars);
+    await apiFetch(`/tenant/orders/${encodeURIComponent(orderId)}/rating`, {
+      tenantSlug,
+      method: 'POST',
+      body: customerPhone ? { stars, customerPhone } : { stars },
+    });
+  },
 };

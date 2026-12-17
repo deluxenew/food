@@ -24,6 +24,9 @@ export interface ListPageParams {
   pageSize?: number;
 }
 
+/** Mock-оценки доставленных заказов: orderId → звёзды (in-memory). */
+const mockOrderRatings = new Map<string, number>();
+
 export const orderRepository = {
   async list(tenantSlug: string, status?: OrderStatus): Promise<Order[]> {
     await simulateLatency(80);
@@ -124,5 +127,20 @@ export const orderRepository = {
       order.paymentStatus = order.paymentStatus === 'paid' ? 'refunded' : order.paymentStatus;
     }
     return { ...order };
+  },
+
+  /** Оценка доставленного заказа (mock): null — не оценён. */
+  async getRating(orderId: string): Promise<number | null> {
+    await simulateLatency(60);
+    return mockOrderRatings.get(orderId) ?? null;
+  },
+
+  /** Оценка доставленного заказа (mock): повтор — ошибка (как backend 409). */
+  async rate(orderId: string, stars: number): Promise<void> {
+    await simulateLatency();
+    if (mockOrderRatings.has(orderId)) {
+      throw new Error('Оценка этого заказа уже оставлена');
+    }
+    mockOrderRatings.set(orderId, stars);
   },
 };

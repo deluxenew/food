@@ -475,12 +475,29 @@ describe('queue', () => {
 });
 
 describe('delivery', () => {
-  const courierFixture: BackendCourierRow = { id: 'c1', name: 'Петр', phone: '+7', status: 'AVAILABLE', currentOrderId: null };
+  const courierFixture: BackendCourierRow = {
+    id: 'c1',
+    name: 'Петр',
+    phone: '+7',
+    status: 'AVAILABLE',
+    currentOrderId: null,
+    ratingHundredths: null,
+    ratingCount: 0,
+    ratingOverrideHundredths: null,
+  };
 
   it('mapCourier: статусы и activeOrders по currentOrderId', () => {
     expect(mapCourier(courierFixture, 'demo').status).toBe('free');
     expect(mapCourier({ ...courierFixture, status: 'DELIVERING', currentOrderId: 'o9' }, 'demo')).toMatchObject({ status: 'busy', activeOrders: 1 });
     expect(mapCourier({ ...courierFixture, status: '???', }, 'demo').status).toBe('offline');
+  });
+
+  it('mapCourier: рейтинг — сотые → рубли, null при отсутствии оценок', () => {
+    expect(mapCourier(courierFixture, 'demo').rating).toBeNull();
+    expect(
+      mapCourier({ ...courierFixture, ratingHundredths: 480, ratingCount: 12, ratingOverrideHundredths: 450 }, 'demo'),
+    ).toMatchObject({ rating: 4.8, ratingCount: 12, ratingOverride: 4.5 });
+    expect(mapCourier({ ...courierFixture, ratingHundredths: 500, ratingCount: 1 }, 'demo')).toMatchObject({ rating: 5, ratingOverride: null });
   });
 
   it('mapDeliveryStatus: WAITING → waiting, ASSIGNED → assigned, DELIVERING → delivering, CANCELLED → failed', () => {
