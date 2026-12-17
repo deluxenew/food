@@ -45,11 +45,17 @@ const filtered = computed(() =>
       <AppInput v-model="search" placeholder="Поиск по меню" class="sm:w-64" data-testid="menu-search" />
     </div>
 
-    <CategoryNav
-      :categories="menu.categories.value"
-      :active-category-id="activeCategoryId"
-      @select="activeCategoryId = $event"
-    />
+    <!-- Sticky-полоса категорий (A7): прилипает под шапкой (ClientHeader —
+         sticky top-0 z-30, высота ~57px; top-14 = 56px — пара пикселей под
+         шапкой, чипы видны полностью). Фон — фон страницы, чтобы карточки
+         при скролле не просвечивали. -->
+    <div class="sticky top-14 z-10 -mx-4 border-b border-line bg-surface-2 px-4 py-2">
+      <CategoryNav
+        :categories="menu.categories.value"
+        :active-category-id="activeCategoryId"
+        @select="activeCategoryId = $event"
+      />
+    </div>
 
     <ProductList :products="filtered" :loading="menu.loading.value" />
   </div>

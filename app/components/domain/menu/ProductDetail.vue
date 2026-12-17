@@ -5,13 +5,23 @@
       <p v-if="product.description" class="mt-1 text-sm text-ink-2">{{ product.description }}</p>
     </div>
 
+    <!-- Медиа-блок (A7): та же логика, что в ProductCard — фото приоритетнее
+         иконки; без фото — плитка bg-brand-soft с иконкой (fallback внутри). -->
     <img
-      v-if="product.imageUrl"
-      :src="product.imageUrl"
+      v-if="media.kind === 'photo'"
+      :src="media.imageUrl"
       :alt="product.name"
+      loading="lazy"
       data-testid="product-detail-image"
-      class="h-40 w-full rounded-lg object-cover"
+      class="aspect-video w-full rounded-lg object-cover"
     />
+    <div
+      v-else
+      class="flex aspect-video w-full items-center justify-center rounded-lg bg-brand-soft"
+      data-testid="product-detail-icon"
+    >
+      <AppIcon :name="media.iconName" :size="48" />
+    </div>
 
     <ModifierSelector
       v-for="group in product.modifierGroups"
@@ -39,8 +49,10 @@
 </template>
 
 <script setup lang="ts">
+import { computed, ref } from 'vue';
 import { useCart } from '../../../composables/useCart';
 import { useUiStore } from '../../../stores/ui';
+import { resolveProductMedia } from '../../../utils/product-media';
 import type { ProductWithModifiers } from '../../../types/domains/menu';
 import type { CartModifier } from '../../../types/domains/orders';
 import type { ID } from '../../../types/common';
@@ -51,6 +63,8 @@ const props = defineProps<{
 
 const cart = useCart();
 const uiStore = useUiStore();
+
+const media = computed(() => resolveProductMedia(props.product));
 
 const quantity = ref(1);
 const selected = ref<Record<ID, CartModifier[]>>({});
