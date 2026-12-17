@@ -125,4 +125,32 @@ export const authApi = {
     });
     return mapAuthUser(payload.user);
   },
+
+  /**
+   * O2: смена пароля парольного аккаунта (backend POST /auth/password-change):
+   * `{currentPassword,newPassword}` (min 8) → 201 {user}. Ошибки: 401 — неверный
+   * текущий пароль, 422 — гость/короткий новый пароль.
+   */
+  async changePassword(currentPassword: string, newPassword: string): Promise<AuthUser> {
+    if (isMockMode()) return authRepository.changePassword(currentPassword, newPassword);
+    const payload = await apiFetch<{ user: BackendAuthUser }>('/auth/password-change', {
+      method: 'POST',
+      body: { currentPassword, newPassword },
+    });
+    return mapAuthUser(payload.user);
+  },
+
+  /**
+   * O2: установка пароля passwordless-гостем (backend POST /auth/password-set):
+   * `{newPassword}` (min 8) → 201 {user} с hasPassword=true. 422 — аккаунт уже
+   * с паролем или короткий пароль.
+   */
+  async setPassword(newPassword: string): Promise<AuthUser> {
+    if (isMockMode()) return authRepository.setPassword(newPassword);
+    const payload = await apiFetch<{ user: BackendAuthUser }>('/auth/password-set', {
+      method: 'POST',
+      body: { newPassword },
+    });
+    return mapAuthUser(payload.user);
+  },
 };

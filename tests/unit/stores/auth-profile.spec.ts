@@ -16,6 +16,8 @@ const { authApiMock, writeSessionCookieSpy } = vi.hoisted(() => ({
     updateProfile: vi.fn(),
     me: vi.fn(),
     uploadAvatar: vi.fn(),
+    changePassword: vi.fn(),
+    setPassword: vi.fn(),
   },
   writeSessionCookieSpy: vi.fn(),
 }));
@@ -56,6 +58,8 @@ beforeEach(() => {
   authApiMock.updateProfile.mockReset();
   authApiMock.me.mockReset();
   authApiMock.uploadAvatar.mockReset();
+  authApiMock.changePassword.mockReset();
+  authApiMock.setPassword.mockReset();
   writeSessionCookieSpy.mockReset();
 });
 
@@ -174,6 +178,65 @@ describe('auth-store: экшены профиля (B4)', () => {
     await expect(store.uploadAvatar(file)).rejects.toMatchObject({ code: 'FILE_TOO_LARGE', status: 413 });
     expect(store.session).toBe(before);
     expect(store.user?.avatarUrl).toBeNull();
+    expect(writeSessionCookieSpy).not.toHaveBeenCalled();
+  });
+
+  it('changePassword: успех — user в сессии + refreshUser после мутации (O2)', async () => {
+    const store = useAuthStore();
+    store.session = session();
+    const updated = user({ hasPassword: true });
+    authApiMock.changePassword.mockResolvedValue(updated);
+    authApiMock.me.mockResolvedValue(updated);
+
+    const result = await store.changePassword('Old12345', 'NewSecret123!');
+
+    expect(authApiMock.changePassword).toHaveBeenCalledWith('Old12345', 'NewSecret123!');
+    expect(authApiMock.me).toHaveBeenCalledOnce(); // refreshUser после успеха
+    expect(result).toEqual(updated);
+    expect(store.user).toEqual(updated);
+    expect(store.session?.accessToken).toBe('a');
+    expect(store.session?.refreshToken).toBe('r-1');
+    expect(writeSessionCookieSpy).toHaveBeenCalledTimes(2); // persist + refreshUser
+  });
+
+  it('changePassword: 401 — состояние не мутирует, refreshUser не вызывается (O2)', async () => {
+    const store = useAuthStore();
+    store.session = session();
+    const before = store.session;
+    authApiMock.changePassword.mockRejectedValue(apiError('UNAUTHORIZED', 'Неверный текущий пароль', 401));
+
+    await expect(store.changePassword('wrong', 'NewSecret123!')).rejects.toMatchObject({ status: 401 });
+    expect(store.session).toBe(before);
+    expect(authApiMock.me).not.toHaveBeenCalled();
+    expect(writeSessionCookieSpy).not.toHaveBeenCalled();
+  });
+
+  it('setPassword: гость → hasPassword=true в сессии, refreshUser после мутации (O2)', async () => {
+    const store = useAuthStore();
+    store.session = session();
+    store.session.user = user({ hasPassword: false, email: '' });
+    const updated = user({ hasPassword: true });
+    authApiMock.setPassword.mockResolvedValue(updated);
+    authApiMock.me.mockResolvedValue(updated);
+
+    const result = await store.setPassword('NewSecret123!');
+
+    expect(authApiMock.setPassword).toHaveBeenCalledWith('NewSecret123!');
+    expect(authApiMock.me).toHaveBeenCalledOnce();
+    expect(result.hasPassword).toBe(true);
+    expect(store.user?.hasPassword).toBe(true);
+    expect(store.session?.refreshToken).toBe('r-1');
+    expect(writeSessionCookieSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('setPassword: 422 — ошибка пробрасывается, сессия цела (O2)', async () => {
+    const store = useAuthStore();
+    store.session = session();
+    authApiMock.setPassword.mockRejectedValue(apiError('VALIDATION_ERROR', 'Уже есть пароль', 422));
+
+    await expect(store.setPassword('NewSecret123!')).rejects.toMatchObject({ status: 422 });
+    expect(store.user?.hasPassword).toBe(true);
+    expect(authApiMock.me).not.toHaveBeenCalled();
     expect(writeSessionCookieSpy).not.toHaveBeenCalled();
   });
 });

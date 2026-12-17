@@ -39,6 +39,8 @@
 | `GET /auth/me` | — | `{ user: BackendAuthUser, plan }` |
 | `PATCH /auth/me` (B1/B3) | `ProfileUpdateRequest`: `{ name?, email?, phone?, currentPassword? }` (минимум одно поле; throttle 10/мин) | `{ user: BackendAuthUser }` → `AuthUser` через `mapAuthUser` |
 | `POST /auth/avatar` (O1) | multipart `file` (jpeg/png/webp ≤5 МБ, magic bytes на backend) | `{ user: BackendAuthUser }` → `AuthUser` (avatarUrl) через `mapAuthUser` |
+| `POST /auth/password-change` (O2) | `{ currentPassword, newPassword }` (newPassword 8–200, только парольные аккаунты) | `{ user: BackendAuthUser }` → `AuthUser` через `mapAuthUser` |
+| `POST /auth/password-set` (O2) | `{ newPassword }` (8–200, только passwordless-гость) | `{ user: BackendAuthUser }` → `AuthUser` (`hasPassword=true`) |
 
 Профиль (B1–B3): `BackendAuthUser` несёт `phone: string | null` и
 `hasPassword: boolean` (аккаунт С паролем; false — passwordless-гость); в
@@ -59,6 +61,17 @@ Mock-паритет: `authRepository.updateProfile` повторяет те же
 эмулируются), хранит data URL в cookie-сессии и реестре `mock-avatars`
 (sessionStorage) — `me()` накладывает аватар из реестра, если data URL не
 влез в cookie.
+
+Пароли (O2): `/client/profile` — секция «Безопасность» с единой формой:
+у парольного аккаунта — «Сменить пароль» (`currentPassword` + `newPassword`),
+у гостя — «Установить пароль» (`newPassword`). Клиентская валидация
+(`utils/password-validation.ts`) зеркалит 8–200 символов; ошибки ApiError
+маппятся: 401 → под текущим паролем, 422 (zod `details.issues` / бизнес-
+сообщение backend) → под новым или в общий блок. Оба экшена store после
+успеха вызывают `refreshUser()`. Mock-паритет (`authRepository.changePassword`
+/ `setPassword`) сверяет текущий пароль клиента, переключает `hasPassword`
+при установке, обновляет cookie-сессию и гасит чужие токены пользователя
+в реестре (аналог гашения чужих refresh-семей на backend).
 
 
 ### Тенант (`endpoints/tenants.ts`, `endpoints/platform.ts`)

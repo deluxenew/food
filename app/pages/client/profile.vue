@@ -21,6 +21,7 @@ import {
   validateProfileForm,
   type ProfileFormErrors,
 } from '../../utils/profile-validation';
+import { mapPasswordError, validatePasswordForm, type PasswordFormValues, type PasswordFormErrors } from '../../utils/password-validation';
 import type { ProfileUpdateRequest } from '../../types/domains/auth';
 
 definePageMeta({ layout: 'client' });
@@ -38,6 +39,11 @@ const form = reactive({ name: '', email: '', phone: '', currentPassword: '' });
 /** O1: загрузка аватара (своё состояние — не часть формы profile). */
 const avatarUploading = ref(false);
 const avatarError = ref<string | null>(null);
+/** O2: «Безопасность» — смена/установка пароля (не зависит от editing). */
+const passwordForm = reactive<PasswordFormValues>({ currentPassword: '', newPassword: '' });
+const passwordSaving = ref(false);
+const passwordError = ref<string | null>(null);
+const passwordFieldErrors = ref<PasswordFormErrors>({});
 
 onMounted(async () => {
   auth.hydrate();
@@ -136,6 +142,45 @@ async function onAvatarChange(event: Event): Promise<void> {
     avatarError.value = mapAvatarUploadError(error);
   } finally {
     avatarUploading.value = false;
+  }
+}
+
+function clearPasswordErrors(): void {
+  passwordError.value = null;
+  passwordFieldErrors.value = {};
+}
+
+/**
+ * O2: единая форма «Безопасность» — у парольного аккаунта смена (currentPassword
+ * + newPassword), у гостя установка (newPassword). Валидация min 8 зеркалит
+ * backend; ошибки 401/422 маппятся в поля/общий блок. После успеха store сам
+ * вызывает refreshUser (сессия/hasPassword обновляются).
+ */
+async function onSubmitPassword(): Promise<void> {
+  const current = auth.user;
+  if (!current || passwordSaving.value) return;
+  clearPasswordErrors();
+  const fieldErrors = validatePasswordForm(passwordForm, { hasPassword: current.hasPassword });
+  Object.assign(passwordFieldErrors.value, fieldErrors);
+  if (Object.keys(fieldErrors).length > 0) return;
+
+  passwordSaving.value = true;
+  try {
+    if (current.hasPassword) {
+      await auth.changePassword(passwordForm.currentPassword, passwordForm.newPassword);
+      uiStore.addToast('Пароль изменён', 'success');
+    } else {
+      await auth.setPassword(passwordForm.newPassword);
+      uiStore.addToast('Пароль установлен', 'success');
+    }
+    passwordForm.currentPassword = '';
+    passwordForm.newPassword = '';
+  } catch (error) {
+    const mapped = mapPasswordError(error);
+    Object.assign(passwordFieldErrors.value, mapped.fieldErrors);
+    passwordError.value = mapped.formError;
+  } finally {
+    passwordSaving.value = false;
   }
 }
 </script>
@@ -297,6 +342,43 @@ async function onAvatarChange(event: Event): Promise<void> {
           </ClientOnly>
         </button>
       </div>
+    </div>
+
+    <!-- O2: безопасность — смена пароля / установка пароля гостем. -->
+    <div v-if="auth.user" class="card mt-4 p-4" data-testid="profile-security">
+      <h2 class="mb-3 text-base font-semibold text-ink-1">Безопасность</h2>
+      <form class="flex flex-col gap-3" data-testid="password-form" @submit.prevent="onSubmitPassword">
+        <p class="text-xs text-ink-3">
+          {{
+            auth.user.hasPassword
+              ? 'Смените пароль: текущий и новый (минимум 8 символов).'
+              : 'У аккаунта нет пароля — установите его (минимум 8 символов).'
+          }}
+        </p>
+        <AppInput
+          v-if="auth.user.hasPassword"
+          v-model="passwordForm.currentPassword"
+          label="Текущий пароль"
+          type="password"
+          autocomplete="current-password"
+          test-id="password-current"
+          :error="passwordFieldErrors.currentPassword"
+          :invalid="Boolean(passwordFieldErrors.currentPassword)"
+        />
+        <AppInput
+          v-model="passwordForm.newPassword"
+          label="Новый пароль"
+          type="password"
+          autocomplete="new-password"
+          test-id="password-new"
+          :error="passwordFieldErrors.newPassword"
+          :invalid="Boolean(passwordFieldErrors.newPassword)"
+        />
+        <p v-if="passwordError" class="text-sm text-danger" data-testid="password-error">{{ passwordError }}</p>
+        <AppButton type="submit" :loading="passwordSaving" data-testid="password-submit">
+          {{ auth.user.hasPassword ? 'Сменить пароль' : 'Установить пароль' }}
+        </AppButton>
+      </form>
     </div>
   </div>
 </template>

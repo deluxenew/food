@@ -95,6 +95,34 @@ export const useAuthStore = defineStore('auth', {
     },
 
     /**
+     * O2: смена пароля (POST /auth/password-change): обновлённый user мерджится
+     * в сессию, затем refreshUser подтягивает свежие данные с /auth/me. Сбой
+     * me() после успешной мутации не превращает операцию в ошибку.
+     */
+    async changePassword(currentPassword: string, newPassword: string): Promise<AuthUser> {
+      const user = await authApi.changePassword(currentPassword, newPassword);
+      if (this.session) this.persist({ ...this.session, user });
+      try {
+        await this.refreshUser();
+      } catch {
+        // Пароль уже изменён — сетевой сбой при refresh не роняет успех.
+      }
+      return user;
+    },
+
+    /** O2: установка пароля гостем (POST /auth/password-set) — как смена. */
+    async setPassword(newPassword: string): Promise<AuthUser> {
+      const user = await authApi.setPassword(newPassword);
+      if (this.session) this.persist({ ...this.session, user });
+      try {
+        await this.refreshUser();
+      } catch {
+        // Пароль уже установлен — сетевой сбой при refresh не роняет успех.
+      }
+      return user;
+    },
+
+    /**
      * Освежение пользователя по /auth/me: мерджит свежий user в сессию
      * (токены не трогаем). При 401 НЕ разлогинивает молча — http-слой уже
      * обрабатывает 401; ошибка пробрасывается вызывающей стороне.

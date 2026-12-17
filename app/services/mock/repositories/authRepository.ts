@@ -163,6 +163,19 @@ function sessionFor(user: AuthUser): AuthSession {
 }
 
 /**
+ * O2: после смены/установки пароля сессия обновляется, а чужие «семьи»
+ * гасятся — в реестре refresh-токенов остаётся только текущий токен
+ * (и токены других пользователей). Текущая сессия продолжает работать.
+ */
+function persistPasswordSession(session: AuthSession, user: AuthUser): void {
+  writeSessionCookie({ ...session, user });
+  const tokens = readJson<MockRefreshToken>(REFRESH_TOKENS_KEY)
+    .filter((t) => t.user.id !== user.id || t.token === session.refreshToken)
+    .map((t) => (t.user.id === user.id ? { ...t, user } : t));
+  writeJson(REFRESH_TOKENS_KEY, tokens);
+}
+
+/**
  * Mock-правило персонала: email, начинающийся с "admin@", получает роль
  * platform_admin; "manager@" — tenant_manager (N7: read-only-rol для e2e
  * настроек); иначе — tenant_owner (привязан к demo-shaurma).
@@ -413,6 +426,80 @@ export const authRepository = {
     );
     writeJson(REFRESH_TOKENS_KEY, tokens);
 
+    return user;
+  },
+
+  /**
+   * O2: смена пароля (паритет POST /auth/password-change):
+   *  - нет сессии → 401; гость (hasPassword=false) → 422;
+   *  - текущий пароль: у зарегистрированного клиента сверяется с реестром
+   *    mock-clients, у демо-персонала — любой непустой (как mock-login);
+   *  - новый пароль 8–200 символов (backend zod min 8) → иначе 422;
+   *  - сессия/реестр токенов обновляются, чужие токены того же пользователя
+   *    гасятся (аналог гашения чужих refresh-семей).
+   */
+  async changePassword(currentPassword: string, newPassword: string): Promise<AuthUser> {
+    await simulateLatency();
+    const session = readSessionCookie();
+    if (!session) throw mockApiError('UNAUTHORIZED', 'Требуется авторизация', 401);
+    const user: AuthUser = { ...session.user };
+    if (!user.hasPassword) {
+      throw mockApiError('VALIDATION_ERROR', 'У аккаунта нет пароля — установите его через /auth/password-set', 422);
+    }
+    if (!currentPassword) throw mockApiError('UNAUTHORIZED', 'Неверный текущий пароль', 401);
+    if (newPassword.length < 8 || newPassword.length > 200) {
+      throw mockApiError('VALIDATION_ERROR', 'Пароль минимум 8 символов', 422);
+    }
+
+    const clients = readJson<MockClient>(CLIENTS_KEY);
+    const clientIndex = clients.findIndex((c) => c.id === user.id);
+    if (clientIndex >= 0 && clients[clientIndex]!.password !== currentPassword) {
+      throw mockApiError('UNAUTHORIZED', 'Неверный текущий пароль', 401);
+    }
+    if (clientIndex >= 0) {
+      clients[clientIndex] = { ...clients[clientIndex]!, password: newPassword };
+      writeJson(CLIENTS_KEY, clients);
+    }
+    persistPasswordSession(session, user);
+    return user;
+  },
+
+  /**
+   * O2: установка пароля (паритет POST /auth/password-set) — только гость
+   * (hasPassword=false); парольный аккаунт → 422. Апгрейд: hasPassword=true,
+   * в реестре клиентов появляется запись с паролем (если её не было — гость),
+   * чужие токены пользователя гасятся.
+   */
+  async setPassword(newPassword: string): Promise<AuthUser> {
+    await simulateLatency();
+    const session = readSessionCookie();
+    if (!session) throw mockApiError('UNAUTHORIZED', 'Требуется авторизация', 401);
+    const user: AuthUser = { ...session.user };
+    if (user.hasPassword) {
+      throw mockApiError('VALIDATION_ERROR', 'У аккаунта уже есть пароль — используйте смену пароля', 422);
+    }
+    if (newPassword.length < 8 || newPassword.length > 200) {
+      throw mockApiError('VALIDATION_ERROR', 'Пароль минимум 8 символов', 422);
+    }
+
+    const clients = readJson<MockClient>(CLIENTS_KEY);
+    const clientIndex = clients.findIndex((c) => c.id === user.id);
+    if (clientIndex >= 0) {
+      clients[clientIndex] = { ...clients[clientIndex]!, password: newPassword };
+    } else if (user.phone) {
+      // Гостевой аккаунт не хранился в реестре — после апгрейда вход по паролю работает.
+      clients.push({
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        password: newPassword,
+        tenantSlug: user.tenantSlug ?? 'demo-shaurma',
+      });
+    }
+    writeJson(CLIENTS_KEY, clients);
+    user.hasPassword = true;
+    persistPasswordSession(session, user);
     return user;
   },
 
