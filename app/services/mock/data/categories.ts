@@ -1,4 +1,4 @@
-/** Mock-категории меню: шаурма, напитки, соусы, комбо. */
+/** Mock-категории меню: шаурма, напитки, соусы, комбо. Иконки — как demo-seed backend (по slug). */
 
 import type { Category } from '../../../types/domains/menu';
 
@@ -11,7 +11,7 @@ export const categories: Category[] = [
     description: 'Классическая шаурма из печи',
     sortOrder: 1,
     isActive: true,
-    imageUrl: null,
+    icon: 'fluent-emoji:burrito',
   },
   {
     id: 'cat-2',
@@ -21,7 +21,7 @@ export const categories: Category[] = [
     description: 'Прохлада к шаурме',
     sortOrder: 2,
     isActive: true,
-    imageUrl: null,
+    icon: 'fluent-emoji:cup-with-straw',
   },
   {
     id: 'cat-3',
@@ -31,7 +31,7 @@ export const categories: Category[] = [
     description: 'Фирменные соусы',
     sortOrder: 3,
     isActive: true,
-    imageUrl: null,
+    icon: 'fluent-emoji:jar',
   },
   {
     id: 'cat-4',
@@ -41,7 +41,7 @@ export const categories: Category[] = [
     description: 'Выгодные наборы',
     sortOrder: 4,
     isActive: true,
-    imageUrl: null,
+    icon: 'fluent-emoji:bento-box',
   },
   {
     id: 'cat-5',
@@ -51,7 +51,7 @@ export const categories: Category[] = [
     description: 'Шаурма гриль',
     sortOrder: 1,
     isActive: true,
-    imageUrl: null,
+    icon: 'fluent-emoji:burrito',
   },
   {
     id: 'cat-6',
@@ -61,7 +61,7 @@ export const categories: Category[] = [
     description: 'Напитки',
     sortOrder: 2,
     isActive: true,
-    imageUrl: null,
+    icon: 'fluent-emoji:cup-with-straw',
   },
   {
     id: 'cat-7',
@@ -71,7 +71,7 @@ export const categories: Category[] = [
     description: 'Соусы',
     sortOrder: 3,
     isActive: true,
-    imageUrl: null,
+    icon: 'fluent-emoji:jar',
   },
   {
     id: 'cat-8',
@@ -81,6 +81,6 @@ export const categories: Category[] = [
     description: 'Наборы',
     sortOrder: 4,
     isActive: true,
-    imageUrl: null,
+    icon: 'fluent-emoji:bento-box',
   },
 ];

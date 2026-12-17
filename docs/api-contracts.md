@@ -55,19 +55,26 @@
   модификаторов (`BackendMenuCategory[]`). Все выборки (категории, товары,
   фильтр/поиск, товар по slug) строятся **на клиенте** из этого ответа.
   Frontend кэширует ответ: TTL 30 с + дедуп in-flight, ключ — tenant slug.
+- Иконки (`icon`): категория и товар несут `icon: string | null` (format
+  iconify `collection:name`, ≤64 символов) и в публичном меню, и в админ-строках.
+  У домена `Category` поле `imageUrl` **удалено** — backend его никогда не отдавал
+  (мёртвое поле); у `Product.imageUrl` (фото, загрузка через `/admin/menu/uploads`)
+  всё осталось как было.
 - Админ-CRUD меню (staff-JWT + `X-Tenant-Slug`). Ответы — сырые drizzle-строки
   (`BackendAdmin*Row`, camelCase; цены — копейки), домен собирают мэпперы.
   Тела — `*PayloadToBody` из `mappers.ts` (`null` description/imageUrl →
-  поле omit'ится, `oldPriceKopecks: null` — очищает старую цену).
+  поле omit'ится, `oldPriceKopecks: null` — очищает старую цену;
+  `icon` всегда уходит: строка — установить, `null` — очистить).
+  Формат `icon` здесь не валидируется — валидация будет в форме (A6).
 
 | Метод и путь | Тело / ответ |
 |---|---|
-| `GET /admin/menu/categories` | список `BackendAdminCategoryRow[]` |
-| `POST /admin/menu/categories` | `{ name, slug, description?, sortOrder, isActive }` → 201, строка |
-| `PATCH /admin/menu/categories/:id` | partial-тело (full проходит) → строка |
+| `GET /admin/menu/categories` | список `BackendAdminCategoryRow[]` (в т.ч. `icon`) |
+| `POST /admin/menu/categories` | `{ name, slug, description?, sortOrder, isActive, icon }` (`icon`: строка `collection:name` или `null`) → 201, строка; битый формат → 422 |
+| `PATCH /admin/menu/categories/:id` | partial-тело (full проходит); `icon`: отсутствует — не менять, `null` — очистить, строка — установить |
 | `DELETE /admin/menu/categories/:id` | `{ id, deleted }`; категория с товарами → 409 |
-| `GET /admin/menu/products` | список `BackendAdminProductRow[]` |
-| `POST /admin/menu/products` | `{ categoryId, name, slug, description?, priceKopecks, oldPriceKopecks, imageUrl?, preparationTimeMin, weightGrams, calories, isAvailable, sortOrder, tags }` → 201, строка; `oldPriceKopecks ≤ priceKopecks` → 422; дубль slug → 409 `{slug}` |
+| `GET /admin/menu/products` | список `BackendAdminProductRow[]` (в т.ч. `icon`) |
+| `POST /admin/menu/products` | `{ categoryId, name, slug, description?, priceKopecks, oldPriceKopecks, imageUrl?, icon, preparationTimeMin, weightGrams, calories, isAvailable, sortOrder, tags }` → 201, строка; `oldPriceKopecks ≤ priceKopecks` → 422; дубль slug → 409 `{slug}` |
 | `PATCH /admin/menu/products/:id` | partial-тело → строка |
 | `DELETE /admin/menu/products/:id` | `{ id, deleted }` |
 | `PUT /admin/menu/products/:id/availability` | `{ isAvailable }` (стоп-лист = инверсия доступности) |

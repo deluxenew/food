@@ -95,6 +95,8 @@ export interface BackendMenuProduct {
   price: string;
   oldPrice: string | null;
   imageUrl: string | null;
+  /** Иконка (iconify `collection:name`); null — не задана. */
+  icon: string | null;
   preparationTimeMin: number;
   weightGrams: number | null;
   calories: number | null;
@@ -108,6 +110,8 @@ export interface BackendMenuCategory {
   slug: string;
   description: string | null;
   sortOrder: number;
+  /** Иконка (iconify `collection:name`); null — не задана. */
+  icon: string | null;
   products: BackendMenuProduct[];
 }
 
@@ -142,6 +146,8 @@ export interface BackendAdminProductRow {
   priceKopecks: number;
   oldPriceKopecks: number | null;
   imageUrl: string | null;
+  /** Иконка (iconify `collection:name`); null — не задана. */
+  icon: string | null;
   isAvailable: boolean;
   preparationTimeMin: number;
   weightGrams: number | null;
@@ -164,6 +170,8 @@ export interface BackendAdminCategoryRow {
   description: string | null;
   sortOrder: number;
   isActive: boolean;
+  /** Иконка (iconify `collection:name`); null — не задана. */
+  icon: string | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -123,6 +123,8 @@ function onSubmit(): void {
     description: trimmedDescription || null,
     sortOrder: Number.isFinite(sortOrder) ? sortOrder : 0,
     isActive: isActive.value,
+    // Пикер и валидация формата icon — A5/A6; пока сохраняем существующее значение.
+    icon: props.category?.icon ?? null,
   });
 }
 </script>

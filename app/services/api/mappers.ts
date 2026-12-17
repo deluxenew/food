@@ -271,6 +271,7 @@ export function mapMenuProduct(
     name: product.name,
     description: product.description,
     imageUrl: product.imageUrl,
+    icon: product.icon ?? null,
     basePrice: mapMoney(product.price),
     oldPrice: product.oldPrice ? mapMoney(product.oldPrice) : null,
     preparationTimeMin: product.preparationTimeMin,
@@ -295,7 +296,7 @@ export function mapMenuCategory(category: BackendMenuCategory, tenantSlug: strin
     description: category.description,
     sortOrder: category.sortOrder,
     isActive: true,
-    imageUrl: null,
+    icon: category.icon ?? null,
   };
 }
 
@@ -325,6 +326,7 @@ export function mapProductRow(row: Record<string, unknown>, tenantSlug: string):
     name: String(row['name'] ?? ''),
     description: (row['description'] as string | null) ?? null,
     imageUrl: (row['imageUrl'] as string | null) ?? null,
+    icon: (row['icon'] as string | null) ?? null,
     // priceKopecks уже в копейках — конвертация не нужна.
     basePrice: priceKopecks,
     oldPrice: typeof oldPriceKopecks === 'number' ? oldPriceKopecks : null,
@@ -350,7 +352,7 @@ export function mapAdminCategoryRow(row: BackendAdminCategoryRow, tenantSlug: st
     description: row.description ?? null,
     sortOrder: row.sortOrder,
     isActive: row.isActive !== false,
-    imageUrl: null,
+    icon: row.icon ?? null,
   };
 }
 
@@ -364,6 +366,7 @@ export function mapAdminProductRow(row: BackendAdminProductRow, tenantSlug: stri
     name: row.name,
     description: row.description ?? null,
     imageUrl: row.imageUrl ?? null,
+    icon: row.icon ?? null,
     basePrice: row.priceKopecks,
     oldPrice: row.oldPriceKopecks ?? null,
     preparationTimeMin: row.preparationTimeMin,
@@ -420,6 +423,8 @@ export function categoryPayloadToBody(payload: CategoryPayload): Record<string, 
     description: payload.description ?? undefined,
     sortOrder: payload.sortOrder,
     isActive: payload.isActive,
+    // icon всегда передаётся: строка — установить, null — очистить (backend patch-семантика).
+    icon: payload.icon,
   };
 }
 
@@ -433,6 +438,8 @@ export function productPayloadToBody(payload: ProductPayload): Record<string, un
     priceKopecks: payload.priceCents,
     oldPriceKopecks: payload.oldPriceCents,
     imageUrl: payload.imageUrl ?? undefined,
+    // icon всегда передаётся: строка — установить, null — очистить (backend patch-семантика).
+    icon: payload.icon,
     preparationTimeMin: payload.preparationTimeMin,
     weightGrams: payload.weightGrams,
     calories: payload.calories,

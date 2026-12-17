@@ -8,7 +8,8 @@ export interface Category {
   description: string | null;
   sortOrder: number;
   isActive: boolean;
-  imageUrl: string | null;
+  /** Иконка (iconify, формат `collection:name`); null — не задана. */
+  icon: string | null;
 }
 
 export interface ModifierOption {
@@ -38,6 +39,8 @@ export interface Product {
   name: string;
   description: string | null;
   imageUrl: string | null;
+  /** Иконка (iconify, формат `collection:name`); null — не задана. */
+  icon: string | null;
   basePrice: MoneyCents;
   /** Старая цена (скидка); null — нет акции. */
   oldPrice: MoneyCents | null;
@@ -79,6 +82,8 @@ export interface CategoryPayload {
   description: string | null;
   sortOrder: number;
   isActive: boolean;
+  /** Иконка (iconify `collection:name`) или null — очищает; формат валидирует форма (A6). */
+  icon: string | null;
 }
 
 export interface ProductPayload {
@@ -89,6 +94,8 @@ export interface ProductPayload {
   priceCents: MoneyCents;
   oldPriceCents: MoneyCents | null;
   imageUrl: string | null;
+  /** Иконка (iconify `collection:name`) или null — очищает; формат валидирует форма (A6). */
+  icon: string | null;
   /** Время приготовления, минуты (1–180, дефолт 10). */
   preparationTimeMin: number;
   /** Вес, граммы (положительное целое или null). */

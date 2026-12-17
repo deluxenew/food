@@ -160,7 +160,7 @@ export const menuRepository = {
       description: payload.description ?? null,
       sortOrder: payload.sortOrder,
       isActive: payload.isActive,
-      imageUrl: null,
+      icon: payload.icon,
     };
     categories.push(category);
     persist();
@@ -181,6 +181,7 @@ export const menuRepository = {
     category.description = payload.description ?? null;
     category.sortOrder = payload.sortOrder;
     category.isActive = payload.isActive;
+    category.icon = payload.icon;
     persist();
     return { ...category };
   },
@@ -243,6 +244,7 @@ export const menuRepository = {
       name: payload.name,
       description: payload.description ?? null,
       imageUrl: payload.imageUrl ?? null,
+      icon: payload.icon,
       basePrice: payload.priceCents,
       oldPrice: payload.oldPriceCents,
       preparationTimeMin: payload.preparationTimeMin,
@@ -275,6 +277,7 @@ export const menuRepository = {
     product.slug = payload.slug;
     product.description = payload.description ?? null;
     product.imageUrl = payload.imageUrl ?? null;
+    product.icon = payload.icon;
     product.basePrice = payload.priceCents;
     product.oldPrice = payload.oldPriceCents;
     product.preparationTimeMin = payload.preparationTimeMin;

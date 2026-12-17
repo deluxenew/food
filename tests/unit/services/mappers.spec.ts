@@ -93,6 +93,7 @@ const menuFixture: BackendMenuCategory = {
   slug: 'shaurma',
   description: null,
   sortOrder: 1,
+  icon: 'fluent-emoji:burrito',
   products: [
     {
       id: 'prod-1',
@@ -102,6 +103,7 @@ const menuFixture: BackendMenuCategory = {
       price: '250.00',
       oldPrice: null,
       imageUrl: null,
+      icon: 'fluent-emoji:taco',
       preparationTimeMin: 10,
       weightGrams: 350,
       calories: 600,
@@ -268,10 +270,12 @@ describe('menu', () => {
   it('mapMenuCategory и flattenPublicMenu наследуют tenantSlug/categoryId', () => {
     const category = mapMenuCategory(menuFixture, 'demo-shaurma');
     expect(category.tenantSlug).toBe('demo-shaurma');
+    expect(category.icon).toBe('fluent-emoji:burrito');
     const products = flattenPublicMenu([menuFixture], 'demo-shaurma');
     expect(products).toHaveLength(1);
     expect(products[0]?.categoryId).toBe('cat-1');
     expect(products[0]?.basePrice).toBe(25_000);
+    expect(products[0]?.icon).toBe('fluent-emoji:taco');
     expect(products[0]?.modifierGroupIds).toEqual(['mod-1']);
     expect(products[0]?.oldPrice).toBeNull();
     expect(products[0]?.preparationTimeMin).toBe(10);
@@ -296,11 +300,13 @@ describe('menu', () => {
       description: null,
       sortOrder: 10,
       isActive: false,
+      icon: 'fluent-emoji:cup-with-straw',
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-02T00:00:00.000Z',
     };
     const category = mapAdminCategoryRow(categoryRow, 'demo-shaurma');
     expect(category).toMatchObject({ id: 'cat-9', name: 'Desserts', slug: 'desserts', isActive: false, tenantSlug: 'demo-shaurma' });
+    expect(category.icon).toBe('fluent-emoji:cup-with-straw');
 
     const productRow: BackendAdminProductRow = {
       id: 'prod-9',
@@ -311,6 +317,7 @@ describe('menu', () => {
       priceKopecks: 25_000,
       oldPriceKopecks: null,
       imageUrl: null,
+      icon: null,
       isAvailable: false,
       preparationTimeMin: 10,
       weightGrams: 300,
@@ -324,6 +331,7 @@ describe('menu', () => {
     expect(product.basePrice).toBe(25_000);
     expect(product.isStopList).toBe(true);
     expect(product.tags).toEqual(['hit']);
+    expect(product.icon).toBeNull();
     expect(product.preparationTimeMin).toBe(10);
     expect(product.weightGrams).toBe(300);
     expect(product.calories).toBe(500);
@@ -354,6 +362,7 @@ describe('menu', () => {
       priceKopecks: 25_000,
       oldPriceKopecks: 30_000,
       imageUrl: null,
+      icon: 'fluent-emoji:sandwich',
       isAvailable: true,
       preparationTimeMin: 15,
       weightGrams: null,
@@ -384,20 +393,40 @@ describe('menu', () => {
     expect(detail.modifierGroups[0]?.selectionType).toBe('multiple');
     expect(detail.modifierGroups[0]?.options[0]?.priceDelta).toBe(5_000);
     expect(detail.oldPrice).toBe(30_000);
+    expect(detail.icon).toBe('fluent-emoji:sandwich');
     expect(detail.weightGrams).toBeNull();
     expect(detail.calories).toBeNull();
     expect(detail.preparationTimeMin).toBe(15);
   });
 
-  it('payloadToBody: копейки → kopecks-поля, null description/image → undefined', () => {
+  it('payloadToBody: копейки → kopecks-поля, null description/image → undefined; icon — строка или null (очистка)', () => {
     const categoryBody = categoryPayloadToBody({
       name: 'Drinks',
       slug: 'drinks',
       description: null,
       sortOrder: 2,
       isActive: true,
+      icon: 'fluent-emoji:cup-with-straw',
     });
-    expect(categoryBody).toEqual({ name: 'Drinks', slug: 'drinks', description: undefined, sortOrder: 2, isActive: true });
+    expect(categoryBody).toEqual({
+      name: 'Drinks',
+      slug: 'drinks',
+      description: undefined,
+      sortOrder: 2,
+      isActive: true,
+      icon: 'fluent-emoji:cup-with-straw',
+    });
+
+    // icon: null — очистка (null уходит в тело как null, не omit'ится).
+    const clearedCategoryBody = categoryPayloadToBody({
+      name: 'Drinks',
+      slug: 'drinks',
+      description: null,
+      sortOrder: 2,
+      isActive: true,
+      icon: null,
+    });
+    expect(clearedCategoryBody.icon).toBeNull();
 
     const productBody = productPayloadToBody({
       categoryId: 'cat-1',
@@ -407,6 +436,7 @@ describe('menu', () => {
       priceCents: 25_000,
       oldPriceCents: null,
       imageUrl: null,
+      icon: 'fluent-emoji:burrito',
       preparationTimeMin: 12,
       weightGrams: 350,
       calories: 600,
@@ -418,10 +448,23 @@ describe('menu', () => {
       priceKopecks: 25_000,
       oldPriceKopecks: null,
       imageUrl: undefined,
+      icon: 'fluent-emoji:burrito',
       preparationTimeMin: 12,
       weightGrams: 350,
       calories: 600,
     });
+
+    // Невалидный формат icon здесь НЕ отсекается — валидация будет в форме (A6),
+    // маппер передаёт значение как есть.
+    const oddIconBody = categoryPayloadToBody({
+      name: 'Odd',
+      slug: 'odd',
+      description: null,
+      sortOrder: 3,
+      isActive: true,
+      icon: 'not a valid icon!!',
+    });
+    expect(oddIconBody.icon).toBe('not a valid icon!!');
 
     expect(modifierPayloadToBody({ name: 'Size', isRequired: true, maxSelect: 1 })).toEqual({
       name: 'Size',

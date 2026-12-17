@@ -28,9 +28,11 @@ describe('admin categories (mock)', () => {
       description: null,
       sortOrder: 10,
       isActive: true,
+      icon: 'fluent-emoji:jar',
     });
     expect(created.id).toBeTruthy();
     expect(created.tenantSlug).toBe(SLUG);
+    expect(created.icon).toBe('fluent-emoji:jar');
 
     const updated = await menuRepository.updateCategory(SLUG, created.id, {
       name: 'Desserts & Cake',
@@ -38,14 +40,44 @@ describe('admin categories (mock)', () => {
       description: 'Sweet stuff',
       sortOrder: 11,
       isActive: false,
+      icon: null,
     });
     expect(updated.name).toBe('Desserts & Cake');
     expect(updated.isActive).toBe(false);
+    // icon: null — очищает (parity с backend patch-семантикой).
+    expect(updated.icon).toBeNull();
+  });
+
+  it('icon сохраняется в публичной выдаче; невалидный формат не отсекается здесь (валидация — форма, A6)', async () => {
+    const created = await menuRepository.createCategory(SLUG, {
+      name: 'Icon Parity',
+      slug: 'icon-parity',
+      description: null,
+      sortOrder: 15,
+      isActive: true,
+      icon: 'fluent-emoji:sandwich',
+    });
+    const publicList = await menuRepository.getCategories(SLUG);
+    const fromPublic = publicList.find((item) => item.id === created.id);
+    expect(fromPublic?.icon).toBe('fluent-emoji:sandwich');
+
+    const odd = await menuRepository.createCategory(SLUG, {
+      name: 'Odd Icon',
+      slug: 'odd-icon',
+      description: null,
+      sortOrder: 16,
+      isActive: true,
+      icon: 'not a valid icon!!',
+    });
+    expect(odd.icon).toBe('not a valid icon!!');
+
+    await menuRepository.deleteCategory(SLUG, created.id);
+    await menuRepository.deleteCategory(SLUG, odd.id);
   });
 
   it('дубль slug → ошибка (как backend 409)', async () => {
     await expect(
-      menuRepository.createCategory(SLUG, { name: 'Dup', slug: 'shawarma', description: null, sortOrder: 5, isActive: true }),
+      menuRepository.createCategory(SLUG, { name: 'Dup', slug: 'shawarma', description: null, sortOrder: 5, isActive: true, icon: null }),
     ).rejects.toThrow(/уже существует/);
   });
 
@@ -58,6 +90,7 @@ describe('admin categories (mock)', () => {
       description: null,
       sortOrder: 20,
       isActive: true,
+      icon: null,
     });
     const result = await menuRepository.deleteCategory(SLUG, empty.id);
     expect(result).toEqual({ id: empty.id, deleted: true });
@@ -74,6 +107,7 @@ describe('admin products (mock)', () => {
       priceCents: 25_000,
       oldPriceCents: null,
       imageUrl: null,
+      icon: 'fluent-emoji:burrito',
       preparationTimeMin: 10,
       weightGrams: null,
       calories: null,
@@ -83,6 +117,7 @@ describe('admin products (mock)', () => {
     });
     expect(created.basePrice).toBe(25_000);
     expect(created.isStopList).toBe(false);
+    expect(created.icon).toBe('fluent-emoji:burrito');
 
     const updated = await menuRepository.updateProduct(SLUG, created.id, {
       categoryId: 'cat-1',
@@ -92,6 +127,7 @@ describe('admin products (mock)', () => {
       priceCents: 30_000,
       oldPriceCents: null,
       imageUrl: null,
+      icon: null,
       preparationTimeMin: 10,
       weightGrams: null,
       calories: null,
@@ -101,6 +137,8 @@ describe('admin products (mock)', () => {
     });
     expect(updated.basePrice).toBe(30_000);
     expect(updated.isStopList).toBe(true);
+    // icon: null — очищает (parity с backend patch-семантикой).
+    expect(updated.icon).toBeNull();
 
     const deleted = await menuRepository.deleteProduct(SLUG, created.id);
     expect(deleted).toEqual({ id: created.id, deleted: true });
@@ -117,6 +155,7 @@ describe('admin products (mock)', () => {
         priceCents: 10_000,
         oldPriceCents: null,
         imageUrl: null,
+        icon: null,
         preparationTimeMin: 10,
         weightGrams: null,
         calories: null,
@@ -137,6 +176,7 @@ describe('admin products (mock)', () => {
         priceCents: 20_000,
         oldPriceCents: 10_000,
         imageUrl: null,
+        icon: null,
         preparationTimeMin: 10,
         weightGrams: null,
         calories: null,
@@ -158,6 +198,7 @@ describe('admin modifiers (mock)', () => {
       priceCents: 20_000,
       oldPriceCents: null,
       imageUrl: null,
+      icon: null,
       preparationTimeMin: 10,
       weightGrams: null,
       calories: null,
@@ -204,6 +245,7 @@ describe('admin modifiers (mock)', () => {
       priceCents: 10_000,
       oldPriceCents: null,
       imageUrl: null,
+      icon: null,
       preparationTimeMin: 10,
       weightGrams: null,
       calories: null,
@@ -230,6 +272,7 @@ describe('admin modifiers (mock)', () => {
       priceCents: 15_000,
       oldPriceCents: null,
       imageUrl: null,
+      icon: null,
       preparationTimeMin: 10,
       weightGrams: null,
       calories: null,
@@ -258,6 +301,7 @@ describe('admin modifiers (mock)', () => {
       priceCents: 12_000,
       oldPriceCents: null,
       imageUrl: null,
+      icon: null,
       preparationTimeMin: 8,
       weightGrams: 250,
       calories: 400,

@@ -12,6 +12,7 @@ function makeProduct(overrides: Partial<Product> = {}): Product {
     name: 'Шаурма классическая',
     description: null,
     imageUrl: null,
+    icon: null,
     basePrice: 25000,
     oldPrice: null,
     preparationTimeMin: 10,

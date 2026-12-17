@@ -303,6 +303,8 @@ function onSubmit(): void {
     priceCents,
     oldPriceCents,
     imageUrl: imageUrl.value,
+    // Пикер и валидация формата icon — A5/A6; пока сохраняем существующее значение.
+    icon: props.product?.icon ?? null,
     preparationTimeMin: prepTime,
     weightGrams: weightResult.value,
     calories: caloriesResult.value,

@@ -28,6 +28,7 @@ function fakeProduct(): Product {
     weightGrams: 300,
     calories: 500,
     imageUrl: null,
+    icon: null,
     isActive: true,
     isStopList: false,
     modifierGroups: [],
