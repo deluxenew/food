@@ -43,7 +43,7 @@
         role="tab"
         :aria-selected="activePrefix === collection.prefix"
         :data-testid="`icon-tab-${collection.prefix}`"
-        class="px-3 py-2 text-sm font-medium"
+        class="px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
         :class="activePrefix === collection.prefix ? 'border-b-2 border-brand text-brand' : 'text-ink-3'"
         @click="activePrefix = collection.prefix"
       >

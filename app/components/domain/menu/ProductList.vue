@@ -1,9 +1,13 @@
 <template>
   <div>
-    <AppSkeleton v-if="loading" :lines="4" :height="72" />
+    <!-- Скелетон-сетка (A8): геометрия совпадает с реальной сеткой карточек —
+         без layout shift при загрузке меню. -->
+    <AppSkeleton v-if="loading" :cards="6" />
 
     <AppEmptyState
       v-else-if="products.length === 0"
+      icon="fluent-color:search-visual-24"
+      data-testid="menu-empty"
       title="Товары не найдены"
       description="Попробуйте изменить фильтры или категорию."
     />

@@ -53,6 +53,35 @@ test('витрина: иконки категорий и плитка иконк
   await expect(defaultCard.getByTestId('product-card-icon')).toBeVisible();
 });
 
+test('витрина: бейдж скидки, чипы веса/калорий, пустые состояния', async ({ page }) => {
+  await gotoReady(page, '/client/menu?tenant=demo-shaurma');
+
+  // 1. Бейдж скидки на mock-товаре со скидкой: 32000/35000 → round(8.57) = −9%.
+  const card = page.getByTestId('product-card').filter({ hasText: 'Шаурма с курицей' });
+  const badge = card.getByTestId('product-discount-badge');
+  await expect(badge).toBeVisible({ timeout: 15_000 });
+  await expect(badge).toHaveText('−9%');
+  // Товар без oldPrice — бейджа нет.
+  const noDiscountCard = page.getByTestId('product-card').filter({ hasText: 'Шаурма с говядиной острая' });
+  await expect(noDiscountCard.getByTestId('product-discount-badge')).toHaveCount(0);
+
+  // 2. Чипы веса/калорий (seed: 350 г / 620 ккал).
+  await expect(card.getByTestId('product-weight-chip')).toHaveText('350 г');
+  await expect(card.getByTestId('product-calories-chip')).toHaveText('620 ккал');
+
+  // 3. Пустой результат поиска → menu-empty (иконка + подсказка действия).
+  // Повтор: fill до гидрации может не зарегистрироваться (см. helpers).
+  await expect(async () => {
+    await page.getByTestId('menu-search').fill('zzz-нет-такого');
+    await expect(page.getByTestId('menu-empty')).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByTestId('menu-empty')).toContainText('Попробуйте изменить фильтры');
+  }).toPass({ timeout: 20_000 });
+
+  // 4. Пустая корзина (свежий контекст, гость) → cart-empty.
+  await gotoReady(page, '/client/cart?tenant=demo-shaurma');
+  await expect(page.getByTestId('cart-empty')).toBeVisible({ timeout: 10_000 });
+});
+
 test('витрина: фото-товар показывает img (фото приоритетнее иконки)', async ({ page }) => {
   // 1. Создание фото-товара в админке: загрузка PNG → mock отдаёт data URL.
   await loginAsTenantStaff(page);

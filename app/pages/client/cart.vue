@@ -23,6 +23,8 @@ function onSubmitted(order: Order): void {
     <ClientOnly>
       <AppEmptyState
         v-if="cart.isEmpty.value"
+        icon="fluent-color:food-24"
+        data-testid="cart-empty"
         title="Корзина пуста"
         description="Добавьте товары из меню, чтобы оформить заказ."
       >
