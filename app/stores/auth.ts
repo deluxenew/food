@@ -3,7 +3,7 @@
 import { defineStore } from 'pinia';
 import { authApi } from '../services/api/endpoints/auth';
 import { readSessionCookie, writeSessionCookie } from '../services/api/cookies';
-import type { AuthSession, AuthUser, CustomerRegisterRequest, LoginRequest, RegisterRequest, UserRole } from '../types/domains/auth';
+import type { AuthSession, AuthUser, CustomerRegisterRequest, LoginRequest, ProfileUpdateRequest, RegisterRequest, UserRole } from '../types/domains/auth';
 
 interface AuthState {
   session: AuthSession | null;
@@ -66,6 +66,32 @@ export const useAuthStore = defineStore('auth', {
         this.persist(null);
         this.hydrated = true;
       }
+    },
+
+    /**
+     * Редактирование профиля (backend PATCH /auth/me, B1/B3): обновлённый user
+     * мерджится в текущую сессию, токены и expiresAt НЕ меняются (backend не
+     * перевыпускает токены при правке профиля). Ошибки пробрасываются как есть
+     * — ApiError-форма конверта: code/status/details (401-гейт пароля,
+     * 409 CONFLICT с details.field, 422 пустое тело).
+     */
+    async updateProfile(input: ProfileUpdateRequest): Promise<AuthUser> {
+      const user = await authApi.updateProfile(input);
+      // Guard: без сессии мержить нечего (mock/real сами вернут 401 раньше).
+      if (this.session) this.persist({ ...this.session, user });
+      return user;
+    },
+
+    /**
+     * Освежение пользователя по /auth/me: мерджит свежий user в сессию
+     * (токены не трогаем). При 401 НЕ разлогинивает молча — http-слой уже
+     * обрабатывает 401; ошибка пробрасывается вызывающей стороне.
+     */
+    async refreshUser(): Promise<AuthUser | null> {
+      if (!this.session) return null;
+      const user = await authApi.me();
+      this.persist({ ...this.session, user });
+      return user;
     },
   },
 });
