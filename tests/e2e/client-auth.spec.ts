@@ -37,8 +37,21 @@ test('гость регистрируется как клиент и попад�
   await expect(page.locator('body')).toContainText('client');
 
   // Выход из аккаунта: сессия гасится, пользователь возвращается в меню гостем.
-  await page.getByTestId('profile-logout').click();
-  await page.waitForURL(/\/client\/menu/, { timeout: 10_000 });
+  // Клик с повтором: в dev обработчик @click прикрепляется только после
+  // гидрации Suspense-ветки, клик до этого момента не делает ничего — та же
+  // гонка, от которой защищён submitWithRetry в helpers.ts.
+  const deadline = Date.now() + 15_000;
+  for (;;) {
+    await page.getByTestId('profile-logout').click();
+    try {
+      await page.waitForURL(/\/client\/menu/, { timeout: 2_500 });
+      break;
+    } catch {
+      if (Date.now() >= deadline) {
+        throw new Error('logout: редирект на /client/menu не произошёл за 15s');
+      }
+    }
+  }
   await expect(page.getByTestId('header-login')).toBeVisible();
 });
 

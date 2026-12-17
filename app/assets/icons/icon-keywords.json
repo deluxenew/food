@@ -1,0 +1,700 @@
+{
+  "fluent-emoji:avocado": [
+    "авокадо"
+  ],
+  "fluent-emoji:baby-bottle": [
+    "детская бутылочка",
+    "бутылочка"
+  ],
+  "fluent-emoji:bagel": [
+    "бейгл"
+  ],
+  "fluent-emoji:baguette-bread": [
+    "багет",
+    "французский хлеб"
+  ],
+  "fluent-emoji:balloon": [
+    "шар",
+    "воздушный шар",
+    "праздник"
+  ],
+  "fluent-emoji:banana": [
+    "банан"
+  ],
+  "fluent-emoji:beans": [
+    "бобы",
+    "фасоль"
+  ],
+  "fluent-emoji:beer-mug": [
+    "пивная кружка",
+    "пиво"
+  ],
+  "fluent-emoji:bell-pepper": [
+    "перец",
+    "болгарский перец"
+  ],
+  "fluent-emoji:bento-box": [
+    "бенто-бокс",
+    "ланч-бокс",
+    "коробочка"
+  ],
+  "fluent-emoji:beverage-box": [
+    "напиток в упаковке",
+    "сок",
+    "упаковка"
+  ],
+  "fluent-emoji:birthday-cake": [
+    "торт",
+    "день рождения",
+    "праздничный торт"
+  ],
+  "fluent-emoji:bottle-with-popping-cork": [
+    "бутылка",
+    "бутылка с пробкой"
+  ],
+  "fluent-emoji:bowl-with-spoon": [
+    "миска с ложкой",
+    "суп",
+    "миска"
+  ],
+  "fluent-emoji:bread": [
+    "хлеб",
+    "булка",
+    "батон"
+  ],
+  "fluent-emoji:broccoli": [
+    "брокколи"
+  ],
+  "fluent-emoji:bubble-tea": [
+    "бабл-ти",
+    "чай с шариками",
+    "boba"
+  ],
+  "fluent-emoji:burrito": [
+    "буррито"
+  ],
+  "fluent-emoji:butter": [
+    "масло",
+    "сливочное масло"
+  ],
+  "fluent-emoji:candy": [
+    "конфета",
+    "сладость"
+  ],
+  "fluent-emoji:canned-food": [
+    "консервы",
+    "банка"
+  ],
+  "fluent-emoji:carrot": [
+    "морковь"
+  ],
+  "fluent-emoji:check-mark": [
+    "галочка",
+    "подтверждено",
+    "готово"
+  ],
+  "fluent-emoji:cheese-wedge": [
+    "сыр",
+    "кусочек сыра",
+    "головок сыра"
+  ],
+  "fluent-emoji:chestnut": [
+    "каштан"
+  ],
+  "fluent-emoji:chicken": [
+    "курица",
+    "куры"
+  ],
+  "fluent-emoji:chocolate-bar": [
+    "шоколад",
+    "шоколадка"
+  ],
+  "fluent-emoji:chopsticks": [
+    "палочки для еды",
+    "палочки"
+  ],
+  "fluent-emoji:clinking-beer-mugs": [
+    "пивные кружки",
+    "пиво"
+  ],
+  "fluent-emoji:clinking-glasses": [
+    "бокалы",
+    "тост"
+  ],
+  "fluent-emoji:cocktail-glass": [
+    "коктейль",
+    "коктейльный стакан"
+  ],
+  "fluent-emoji:coconut": [
+    "кокос"
+  ],
+  "fluent-emoji:coin": [
+    "монета",
+    "монетка",
+    "деньги"
+  ],
+  "fluent-emoji:confetti-ball": [
+    "конфетти",
+    "шарик",
+    "праздник"
+  ],
+  "fluent-emoji:cook": [
+    "повар",
+    "кулинар"
+  ],
+  "fluent-emoji:cooked-rice": [
+    "рис",
+    "варёный рис"
+  ],
+  "fluent-emoji:cookie": [
+    "печенье"
+  ],
+  "fluent-emoji:cooking": [
+    "готовка",
+    "варка",
+    "кухня"
+  ],
+  "fluent-emoji:crab": [
+    "краб"
+  ],
+  "fluent-emoji:credit-card": [
+    "банковская карта",
+    "карта",
+    "оплата"
+  ],
+  "fluent-emoji:croissant": [
+    "круассан"
+  ],
+  "fluent-emoji:cucumber": [
+    "огурец"
+  ],
+  "fluent-emoji:cup-with-straw": [
+    "стакан с трубочкой",
+    "напиток с трубочкой"
+  ],
+  "fluent-emoji:cupcake": [
+    "капкейк",
+    "кексик"
+  ],
+  "fluent-emoji:curry-rice": [
+    "рис с карри",
+    "карри"
+  ],
+  "fluent-emoji:custard": [
+    "заварной крем",
+    "пудинг",
+    "крем"
+  ],
+  "fluent-emoji:cut-of-meat": [
+    "кусок мяса",
+    "мясо"
+  ],
+  "fluent-emoji:dango": [
+    "данго",
+    "сладкие шарики"
+  ],
+  "fluent-emoji:delivery-truck": [
+    "грузовик доставки",
+    "доставка"
+  ],
+  "fluent-emoji:doughnut": [
+    "пончик"
+  ],
+  "fluent-emoji:duck": [
+    "утка"
+  ],
+  "fluent-emoji:dumpling": [
+    "пельмени",
+    "вареники",
+    "dumpling"
+  ],
+  "fluent-emoji:ear-of-corn": [
+    "кукуруза",
+    "початок"
+  ],
+  "fluent-emoji:eggplant": [
+    "баклажан"
+  ],
+  "fluent-emoji:falafel": [
+    "фалафель"
+  ],
+  "fluent-emoji:fish": [
+    "рыба",
+    "рыбка"
+  ],
+  "fluent-emoji:fish-cake-with-swirl": [
+    "рыбный хлеб",
+    "сургуч",
+    "намака"
+  ],
+  "fluent-emoji:flatbread": [
+    "лепёшка",
+    "питa",
+    "лаваш"
+  ],
+  "fluent-emoji:fork-and-knife": [
+    "вилка и нож",
+    "приборы",
+    "еда"
+  ],
+  "fluent-emoji:fork-and-knife-with-plate": [
+    "вилка нож тарелка",
+    "обед",
+    "приборы"
+  ],
+  "fluent-emoji:french-fries": [
+    "картофель фри",
+    "фри",
+    "картошка фри"
+  ],
+  "fluent-emoji:garlic": [
+    "чеснок"
+  ],
+  "fluent-emoji:glass-of-milk": [
+    "стакан молока",
+    "молоко"
+  ],
+  "fluent-emoji:grapes": [
+    "виноград"
+  ],
+  "fluent-emoji:green-apple": [
+    "яблоко",
+    "зелёное яблоко"
+  ],
+  "fluent-emoji:hamburger": [
+    "гамбургер",
+    "бургер"
+  ],
+  "fluent-emoji:herb": [
+    "трава",
+    "зелень",
+    "травы"
+  ],
+  "fluent-emoji:honey-pot": [
+    "мёд",
+    "горшок мёда"
+  ],
+  "fluent-emoji:hot-beverage": [
+    "горячий напиток",
+    "напиток"
+  ],
+  "fluent-emoji:hot-dog": [
+    "хот-дог"
+  ],
+  "fluent-emoji:hot-pepper": [
+    "перец",
+    "острый перец",
+    "чили"
+  ],
+  "fluent-emoji:ice-cream": [
+    "мороженое"
+  ],
+  "fluent-emoji:jar": [
+    "банка",
+    "стеклянная банка",
+    "сироп",
+    "варенье"
+  ],
+  "fluent-emoji:kitchen-knife": [
+    "кухонный нож",
+    "нож"
+  ],
+  "fluent-emoji:kiwi-fruit": [
+    "киви"
+  ],
+  "fluent-emoji:label": [
+    "этикетка",
+    "маркировка"
+  ],
+  "fluent-emoji:lobster": [
+    "лобстер",
+    "омар"
+  ],
+  "fluent-emoji:lollipop": [
+    "леденец на палочке",
+    "леденец"
+  ],
+  "fluent-emoji:mango": [
+    "манго"
+  ],
+  "fluent-emoji:meat-on-bone": [
+    "мясо на кости",
+    "мясо"
+  ],
+  "fluent-emoji:melon": [
+    "дыня"
+  ],
+  "fluent-emoji:money-bag": [
+    "мешок денег",
+    "деньги",
+    "наличные"
+  ],
+  "fluent-emoji:money-with-wings": [
+    "летающие деньги",
+    "деньги"
+  ],
+  "fluent-emoji:motorcycle": [
+    "мотоцикл",
+    "курьер",
+    "доставка"
+  ],
+  "fluent-emoji:mushroom": [
+    "гриб",
+    "грибы"
+  ],
+  "fluent-emoji:octopus": [
+    "осьминог"
+  ],
+  "fluent-emoji:olive": [
+    "оливка",
+    "оливки"
+  ],
+  "fluent-emoji:onion": [
+    "лук"
+  ],
+  "fluent-emoji:oyster": [
+    "устрица"
+  ],
+  "fluent-emoji:pancakes": [
+    "панкейки",
+    "блины"
+  ],
+  "fluent-emoji:party-popper": [
+    "праздник",
+    "конфетти",
+    "колпак",
+    "празднование"
+  ],
+  "fluent-emoji:pea-pod": [
+    "горошек",
+    "горох"
+  ],
+  "fluent-emoji:peach": [
+    "персик"
+  ],
+  "fluent-emoji:peanuts": [
+    "арахис"
+  ],
+  "fluent-emoji:pear": [
+    "груша"
+  ],
+  "fluent-emoji:pie": [
+    "пирог"
+  ],
+  "fluent-emoji:pineapple": [
+    "ананас"
+  ],
+  "fluent-emoji:pizza": [
+    "пицца"
+  ],
+  "fluent-emoji:popcorn": [
+    "попкорн"
+  ],
+  "fluent-emoji:pot-of-food": [
+    "горшок с едой",
+    "кастрюля",
+    "еда"
+  ],
+  "fluent-emoji:potato": [
+    "картофель",
+    "картошка"
+  ],
+  "fluent-emoji:pretzel": [
+    "крендель"
+  ],
+  "fluent-emoji:red-apple": [
+    "яблоко",
+    "красное яблоко"
+  ],
+  "fluent-emoji:rice-ball": [
+    "рисовый шарик",
+    "рис",
+    "онигири"
+  ],
+  "fluent-emoji:rice-cracker": [
+    "рисовый крекер",
+    "рис"
+  ],
+  "fluent-emoji:roasted-sweet-potato": [
+    "печёный батат",
+    "батат",
+    "сладкий картофель"
+  ],
+  "fluent-emoji:salt": [
+    "соль",
+    "приправа"
+  ],
+  "fluent-emoji:sandwich": [
+    "сэндвич",
+    "бутерброд"
+  ],
+  "fluent-emoji:shortcake": [
+    "шорткейк",
+    "тортик"
+  ],
+  "fluent-emoji:shrimp": [
+    "креветка",
+    "креветки"
+  ],
+  "fluent-emoji:spaghetti": [
+    "спагетти",
+    "лапша"
+  ],
+  "fluent-emoji:spoon": [
+    "ложка"
+  ],
+  "fluent-emoji:squid": [
+    "кальмар"
+  ],
+  "fluent-emoji:steaming-bowl": [
+    "горячая миска",
+    "суп",
+    "пар"
+  ],
+  "fluent-emoji:strawberry": [
+    "клубника"
+  ],
+  "fluent-emoji:sushi": [
+    "суши"
+  ],
+  "fluent-emoji:taco": [
+    "тако"
+  ],
+  "fluent-emoji:takeout-box": [
+    "коробка на вынос",
+    "упаковка",
+    "вынос"
+  ],
+  "fluent-emoji:tangerine": [
+    "мандарин"
+  ],
+  "fluent-emoji:teacup-without-handle": [
+    "чашка без ручки",
+    "чайная чашка",
+    "чай"
+  ],
+  "fluent-emoji:teapot": [
+    "чайник"
+  ],
+  "fluent-emoji:tomato": [
+    "помидор"
+  ],
+  "fluent-emoji:tropical-drink": [
+    "тропический напиток",
+    "напиток"
+  ],
+  "fluent-emoji:turkey": [
+    "индейка"
+  ],
+  "fluent-emoji:waffle": [
+    "вафля"
+  ],
+  "fluent-emoji:watermelon": [
+    "арбуз"
+  ],
+  "fluent-emoji:wine-glass": [
+    "бокал вина",
+    "вино",
+    "бокал"
+  ],
+  "fluent-emoji:wrapped-gift": [
+    "подарок",
+    "упаковка"
+  ],
+  "fluent-color:add-circle-24": [
+    "добавить",
+    "плюс",
+    "новый"
+  ],
+  "fluent-color:alert-24": [
+    "оповещение",
+    "алерт"
+  ],
+  "fluent-color:arrow-square-down-24": [
+    "стрелка вниз",
+    "скачать",
+    "раскрыть"
+  ],
+  "fluent-color:arrow-sync-24": [
+    "синхронизация",
+    "обновить",
+    "цикл"
+  ],
+  "fluent-color:building-store-24": [
+    "магазин",
+    "заведение",
+    "точка"
+  ],
+  "fluent-color:calendar-24": [
+    "календарь",
+    "дата"
+  ],
+  "fluent-color:camera-24": [
+    "камера",
+    "фото"
+  ],
+  "fluent-color:chat-24": [
+    "чат",
+    "сообщение"
+  ],
+  "fluent-color:checkmark-circle-24": [
+    "галочка",
+    "успех",
+    "готово",
+    "подтверждено"
+  ],
+  "fluent-color:clock-24": [
+    "часы",
+    "время"
+  ],
+  "fluent-color:cloud-24": [
+    "облако",
+    "синхронизация"
+  ],
+  "fluent-color:code-24": [
+    "код"
+  ],
+  "fluent-color:comment-24": [
+    "комментарий",
+    "отзыв"
+  ],
+  "fluent-color:database-24": [
+    "база данных",
+    "данные"
+  ],
+  "fluent-color:dismiss-circle-24": [
+    "закрыть",
+    "отмена",
+    "крестик"
+  ],
+  "fluent-color:document-24": [
+    "документ",
+    "файл"
+  ],
+  "fluent-color:document-add-24": [
+    "новый документ",
+    "создать"
+  ],
+  "fluent-color:edit-24": [
+    "редактировать",
+    "карандаш"
+  ],
+  "fluent-color:error-circle-24": [
+    "ошибка",
+    "крестик"
+  ],
+  "fluent-color:food-24": [
+    "еда",
+    "блюдо"
+  ],
+  "fluent-color:gift-24": [
+    "подарок"
+  ],
+  "fluent-color:globe-24": [
+    "глобус",
+    "язык",
+    "мир",
+    "сайт"
+  ],
+  "fluent-color:heart-24": [
+    "избранное",
+    "сердце",
+    "любовь"
+  ],
+  "fluent-color:history-24": [
+    "история",
+    "недавние"
+  ],
+  "fluent-color:home-24": [
+    "главная",
+    "дом"
+  ],
+  "fluent-color:image-24": [
+    "изображение",
+    "фото",
+    "картинка"
+  ],
+  "fluent-color:lightbulb-24": [
+    "лампочка",
+    "идея",
+    "подсказка"
+  ],
+  "fluent-color:lock-closed-24": [
+    "замок",
+    "закрыто",
+    "безопасность"
+  ],
+  "fluent-color:mail-24": [
+    "почта",
+    "письмо",
+    "сообщение"
+  ],
+  "fluent-color:people-24": [
+    "люди",
+    "группа",
+    "команда"
+  ],
+  "fluent-color:person-24": [
+    "человек",
+    "персона",
+    "пользователь"
+  ],
+  "fluent-color:person-add-24": [
+    "добавить человека",
+    "новый пользователь"
+  ],
+  "fluent-color:person-key-24": [
+    "вход",
+    "ключ",
+    "авторизация"
+  ],
+  "fluent-color:phone-24": [
+    "телефон",
+    "звонок"
+  ],
+  "fluent-color:pin-24": [
+    "пин",
+    "метка",
+    "булавка"
+  ],
+  "fluent-color:question-circle-24": [
+    "вопрос",
+    "помощь",
+    "справка"
+  ],
+  "fluent-color:receipt-24": [
+    "чек",
+    "счёт",
+    "заказ"
+  ],
+  "fluent-color:search-visual-24": [
+    "поиск",
+    "лупа"
+  ],
+  "fluent-color:settings-24": [
+    "настройки",
+    "шестерёнка"
+  ],
+  "fluent-color:shield-24": [
+    "щит",
+    "защита",
+    "безопасность"
+  ],
+  "fluent-color:star-24": [
+    "звезда",
+    "рейтинг",
+    "избранное"
+  ],
+  "fluent-color:trophy-24": [
+    "трофей",
+    "победа",
+    "награда"
+  ],
+  "fluent-color:video-24": [
+    "видео"
+  ],
+  "fluent-color:warning-24": [
+    "предупреждение",
+    "внимание"
+  ]
+}
