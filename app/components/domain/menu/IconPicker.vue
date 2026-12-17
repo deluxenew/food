@@ -34,6 +34,25 @@
       />
     </label>
 
+    <!-- O3: расширенный поиск — только в реальном режиме (админ-пикер) -->
+    <button
+      v-if="!mockMode"
+      type="button"
+      role="switch"
+      :aria-checked="remoteEnabled"
+      class="btn btn-secondary btn-sm w-fit"
+      data-testid="icon-remote-toggle"
+      @click="onToggleRemote"
+    >
+      Расширенный поиск{{ remoteEnabled ? ': включён' : '' }}
+    </button>
+    <p v-if="remoteEnabled && remoteLoading" class="text-xs text-ink-3" data-testid="icon-remote-loading">
+      Ищем в Iconify API…
+    </p>
+    <p v-if="remoteError" class="text-xs text-warning" data-testid="icon-remote-error">
+      {{ remoteError }}
+    </p>
+
     <!-- Табы наборов -->
     <div class="flex gap-1 border-b border-line" role="tablist" aria-label="Набор иконок">
       <button
@@ -51,7 +70,7 @@
       </button>
     </div>
 
-    <p class="text-xs text-ink-3" data-testid="icon-count">Найдено: {{ filtered.length }}</p>
+    <p class="text-xs text-ink-3" data-testid="icon-count">Найдено: {{ displayIcons.length }}</p>
 
     <!-- Сетка превью: role=listbox/option, стрелки перемещают фокус, Enter выбирает -->
     <div
@@ -63,30 +82,45 @@
       @keyup.escape="query = ''"
     >
       <button
-        v-for="name in visibleIcons"
-        :key="name"
+        v-for="fullName in visibleIcons"
+        :key="fullName"
         type="button"
         role="option"
-        :aria-selected="model === `${activePrefix}:${name}`"
-        :aria-label="optionLabel(name)"
-        :data-testid="`icon-option-${activePrefix}-${name}`"
+        :aria-selected="model === fullName"
+        :aria-label="optionLabel(fullName)"
+        :data-testid="optionTestId(fullName)"
         class="flex items-center justify-center rounded-lg border p-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
         :class="
-          model === `${activePrefix}:${name}`
+          model === fullName
             ? 'border-brand bg-brand-soft'
             : 'border-line bg-surface hover:bg-surface-3'
         "
-        @click="select(name)"
+        @click="select(fullName)"
       >
-        <AppIcon :name="`${activePrefix}:${name}`" :size="32" />
+        <!-- O3: remote-результаты показываем SVG с Iconify API через <img> (только админ) -->
+        <img
+          v-if="usingRemote"
+          :src="buildIconSvgUrl(fullName) ?? undefined"
+          :alt="fullName"
+          width="32"
+          height="32"
+          class="h-8 w-8"
+          data-testid="icon-remote-preview"
+        />
+        <AppIcon v-else :name="fullName" :size="32" />
       </button>
     </div>
     <p v-else class="py-4 text-center text-sm text-ink-3">
       Ничего не найдено — попробуйте другое слово или смените набор.
     </p>
 
+    <!-- O3: имя вне локального subset → витрина покажет DEFAULT_ICON (без автозаписи) -->
+    <p v-if="remoteWarning" class="text-xs text-warning" data-testid="icon-remote-warning">
+      {{ remoteWarning }}
+    </p>
+
     <button
-      v-if="filtered.length > visibleIcons.length"
+      v-if="displayIcons.length > visibleIcons.length"
       type="button"
       class="btn btn-secondary btn-sm self-center"
       data-testid="icon-show-more"
@@ -105,17 +139,26 @@
  * debounce 200 мс. Табы переключают набор (fluent-emoji / fluent-color).
  * Сетка по 64 превью с «Показать ещё»; пустое состояние при нуле результатов.
  *
+ * O3: в реальном режиме (isMockMode() === false) доступен тумблер
+ * «Расширенный поиск»: debounce 300 мс, AbortController для предыдущего
+ * запроса, превью SVG через api.iconify.design в <img>. Витрина и mock-режим
+ * этот код не используют — subset + DEFAULT_ICON остаются базой и fallback.
+ * Выбранное имя — тот же формат `prefix:name`; если имени нет в subset,
+ * показывается предупреждение с советом добавить его в scripts/build-icons.mjs
+ * (без автоматической записи).
+ *
  * A11y: табlist/tab для наборов, listbox/option для сетки (стрелки — фокус,
  * Enter — выбор, Escape — сброс поиска), focus-visible на токенах бренда.
- *
- * Иконки рендерятся из subset (A4) — компонент полностью офлайн.
- * Подключён к формам категории и товара (A6).
  */
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 // Явный импорт вместо авто-import Nuxt — компонент покрыт unit-тестами
 // @vue/test-utils, где авто-import отсутствует (конвенция domain-слоя:
 // явные импорты vue, см. composables/domain).
 import AppIcon from '../../ui/AppIcon.vue';
+import { isMockMode } from '../../../services/mock/mockMode';
+import { useIconifySearch } from '../../../composables/useIconifySearch';
+import { buildIconSvgUrl } from '../../../utils/iconify-api';
+import { hasIcon } from '../../../utils/icons';
 import foodIcons from '../../../assets/icons/food-icons.json';
 import iconKeywords from '../../../assets/icons/icon-keywords.json';
 import serviceIcons from '../../../assets/icons/service-icons.json';
@@ -137,6 +180,18 @@ const COLLECTIONS = [
   { prefix: 'fluent-color', label: 'Служебные (Fluent Color)' },
 ];
 
+const mockMode = isMockMode();
+const remoteEnabled = ref(false);
+const remoteWarning = ref<string | null>(null);
+// refs из composable должны быть top-level в script setup — иначе шаблон их не развернёт.
+const {
+  icons: remoteIcons,
+  loading: remoteLoading,
+  error: remoteError,
+  schedule: scheduleRemote,
+  cancel: cancelRemote,
+} = useIconifySearch();
+
 const activePrefix = ref('fluent-emoji');
 const query = ref('');
 const search = ref('');
@@ -153,9 +208,21 @@ const filtered = computed(() => {
   });
 });
 
-const visibleIcons = computed(() => filtered.value.slice(0, visibleCount.value));
+/** Remote-результаты включаются только при включённом тумблере и непустом запросе. */
+const usingRemote = computed(
+  () =>
+    remoteEnabled.value &&
+    !mockMode &&
+    search.value.trim().length > 0 &&
+    remoteIcons.value.length > 0,
+);
+/** Полные имена `prefix:name` (локальные собираем из активного набора). */
+const displayIcons = computed(() =>
+  usingRemote.value ? remoteIcons.value : filtered.value.map((name) => `${activePrefix.value}:${name}`),
+);
+const visibleIcons = computed(() => displayIcons.value.slice(0, visibleCount.value));
 
-// Debounce поиска: серия набиваний → один пересчёт после 200 мс простоя.
+// Debounce локального поиска: серия набиваний → один пересчёт после 200 мс.
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 watch(query, (value) => {
   if (debounceTimer) clearTimeout(debounceTimer);
@@ -163,29 +230,57 @@ watch(query, (value) => {
     debounceTimer = null;
     search.value = value;
   }, DEBOUNCE_MS);
+  // O3: расширенный поиск — debounce 300 мс + отмена предыдущего запроса.
+  if (remoteEnabled.value) scheduleRemote(value);
+  else cancelRemote();
+  remoteWarning.value = null;
 });
 
 onBeforeUnmount(() => {
   if (debounceTimer) clearTimeout(debounceTimer);
+  cancelRemote();
 });
 
-// Новый запрос или набор — пагинация с начала.
-watch([search, activePrefix], () => {
+// Новый запрос/набор/источник результатов — пагинация с начала.
+watch([search, activePrefix, usingRemote], () => {
   visibleCount.value = PAGE_SIZE;
 });
 
-/** Доступное имя опции: русские ключевые слова, иначе — имя иконки. */
-function optionLabel(name: string): string {
-  const words = keywords[`${activePrefix.value}:${name}`];
-  return words && words.length > 0 ? words.join(', ') : name;
+function onToggleRemote(): void {
+  remoteEnabled.value = !remoteEnabled.value;
+  if (!remoteEnabled.value) {
+    cancelRemote();
+    remoteWarning.value = null;
+  } else if (query.value.trim()) {
+    scheduleRemote(query.value);
+  }
 }
 
-function select(name: string): void {
-  model.value = `${activePrefix.value}:${name}`;
+/** Идентификатор опции тот же, что и раньше: `icon-option-fluent-emoji-burrito`. */
+function optionTestId(fullName: string): string {
+  return `icon-option-${fullName.replace(':', '-')}`;
+}
+
+/** Доступное имя опции: русские ключевые слова, иначе — полное имя. */
+function optionLabel(fullName: string): string {
+  const words = keywords[fullName];
+  return words && words.length > 0 ? words.join(', ') : fullName;
+}
+
+function select(fullName: string): void {
+  model.value = fullName;
+  if (!hasIcon(fullName)) {
+    remoteWarning.value =
+      `Иконка ${fullName} есть только в Iconify API. На витрине будет показана иконка по умолчанию. ` +
+      `Чтобы добавить её в офлайн-subset, внесите имя в scripts/build-icons.mjs и выполните npm run icons:subset.`;
+  } else {
+    remoteWarning.value = null;
+  }
 }
 
 function clearSelection(): void {
   model.value = null;
+  remoteWarning.value = null;
 }
 
 /** Стрелки в сетке перемещают фокус между опциями (кольцом); Enter — штатный клик кнопки. */
@@ -198,10 +293,7 @@ function onGridKeydown(event: KeyboardEvent): void {
   if (options.length === 0) return;
   const current = options.indexOf(document.activeElement as HTMLButtonElement);
   event.preventDefault();
-  const next =
-    current === -1
-      ? 0
-      : (current + (forward ? 1 : -1) + options.length) % options.length;
+  const next = current === -1 ? 0 : (current + (forward ? 1 : -1) + options.length) % options.length;
   options[next]?.focus();
 }
 </script>

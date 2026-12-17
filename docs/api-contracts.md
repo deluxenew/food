@@ -96,6 +96,18 @@ Mock-паритет: `authRepository.updateProfile` повторяет те же
   У домена `Category` поле `imageUrl` **удалено** — backend его никогда не отдавал
   (мёртвое поле); у `Product.imageUrl` (фото, загрузка через `/admin/menu/uploads`)
   всё осталось как было.
+- Офлайн-subset (`app/assets/icons/*`, `npm run icons:subset`) — единственный
+  источник рендера витрины: `AppIcon` → `resolveIconName` → subset или
+  `DEFAULT_ICON` (`fluent-color:food-24`), без сетевых запросов. O3 добавляет
+  «Расширенный поиск» только в админ-`IconPicker` и только при
+  `isMockMode() === false`: `GET https://api.iconify.design/search?query=…&prefixes=fluent-emoji,fluent-emoji-flat,noto&limit=64`
+  (debounce 300 мс, отмена предыдущего запроса через `AbortController`) и превью
+  `https://api.iconify.design/{prefix}/{name}.svg` в `<img>`. Это **бесплатный
+  публичный API**; для продакшена можно поднять self-hosted Iconify API и заменить
+  `ICONIFY_API_BASE` в `app/utils/iconify-api.ts`. Выбранное имя — тот же формат
+  `prefix:name`; если его нет в subset, пикер предупреждает, что витрина покажет
+  `DEFAULT_ICON`, и предлагает добавить имя в `scripts/build-icons.mjs` (без автозаписи).
+  В mock-режиме тумблер скрыт и e2e/mock не затронуты.
 - Админ-CRUD меню (staff-JWT + `X-Tenant-Slug`). Ответы — сырые drizzle-строки
   (`BackendAdmin*Row`, camelCase; цены — копейки), домен собирают мэпперы.
   Тела — `*PayloadToBody` из `mappers.ts` (`null` description/imageUrl →

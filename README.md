@@ -97,6 +97,12 @@ API-ответы (меню, заказы, очередь) не кэшируют�
 - Иконки меню (A2–A8): у категорий и товаров поле `icon` (`set:name`, iconify); витрина
   рендерит плитками, админ-формы — IconPicker. Источник — offline-подмножество
   `app/assets/icons` (пересборка `npm run icons:subset`), запросов к api.iconify.design нет.
+  Расширенный поиск (O3) — опция только админ-пикера в реальном режиме
+  (`isMockMode() === false`): бесплатный публичный `https://api.iconify.design/search`
+  и превью SVG `https://api.iconify.design/{prefix}/{name}.svg` в `<img>`; при желании
+  base URL можно заменить на self-hosted инстанс Iconify API (см. `docs/api-contracts.md`).
+  Витрина и mock-режим в сеть не ходят; имя вне subset сохраняется, но на витрине
+  будет `DEFAULT_ICON` — добавьте его в `scripts/build-icons.mjs` и пересоберите subset.
 - Профиль клиента (B3–B5): `/client/profile` — просмотр + редактирование
   (`PATCH /auth/me`): гейт `currentPassword` при смене email/phone у аккаунта С паролем,
   inline-ошибки 409/422/401 под полями; экшены `updateProfile`/`refreshUser` в auth-store.

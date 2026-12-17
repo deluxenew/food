@@ -20,6 +20,7 @@
  * скринридером (aria-hidden снимается).
  */
 import { Icon } from '@iconify/vue';
+import { computed } from 'vue';
 import { resolveIconName } from '../../utils/icons';
 
 const props = withDefaults(
