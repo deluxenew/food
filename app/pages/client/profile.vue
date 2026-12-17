@@ -1,7 +1,9 @@
 <script setup lang="ts">
 /**
  * Профиль клиента (B5): просмотр + редактирование (backend PATCH /auth/me, B1/B3).
- * Просмотр: карточка (имя/email/телефон, роль-бейдж) + «Редактировать».
+ * Просмотр: карточка (аватар/инициалы, имя/email/телефон, роль-бейдж) + «Редактировать».
+ * O1: аватар — загрузка файла в режиме редактирования (backend POST /auth/avatar),
+ * без avatarUrl — круг с инициалами; ошибки маппятся строкой под полем.
  * Редактирование: форма зеркалит zod-валидацию; у аккаунта С паролем при
  * изменении email/phone показывается «Текущий пароль» (гейт backend → 401).
  * Ошибки маппятся в форму (409 → inline под email/phone, 422 → по полям).
@@ -11,7 +13,9 @@
 import { useAuthStore } from '../../stores/auth';
 import { useUiStore } from '../../stores/ui';
 import { useTheme } from '../../composables/useTheme';
+import { initials } from '../../utils/formatters';
 import {
+  mapAvatarUploadError,
   mapProfileUpdateError,
   normalizePhoneInput,
   validateProfileForm,
@@ -31,6 +35,9 @@ const saving = ref(false);
 const formError = ref<string | null>(null);
 const errors = ref<ProfileFormErrors>({});
 const form = reactive({ name: '', email: '', phone: '', currentPassword: '' });
+/** O1: загрузка аватара (своё состояние — не часть формы profile). */
+const avatarUploading = ref(false);
+const avatarError = ref<string | null>(null);
 
 onMounted(async () => {
   auth.hydrate();
@@ -51,6 +58,7 @@ const showPassword = computed(() => Boolean(user.value?.hasPassword) && (emailCh
 function clearErrors(): void {
   formError.value = null;
   errors.value = {};
+  avatarError.value = null;
 }
 
 /** «Редактировать»: форма заполняется текущим user, мутаций состояния нет. */
@@ -108,6 +116,28 @@ async function onLogout(): Promise<void> {
   await auth.logout();
   await router.push('/client/menu');
 }
+
+/**
+ * O1: загрузка аватара (backend POST /auth/avatar) — немедленная семантика:
+ * backend пишет файл и возвращает user с avatarUrl, сессия обновляется.
+ * Ошибки маппятся строкой под полем (415 формат, 413 размер, 422 нет файла).
+ */
+async function onAvatarChange(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file || avatarUploading.value) return;
+  avatarError.value = null;
+  avatarUploading.value = true;
+  try {
+    await auth.uploadAvatar(file);
+    uiStore.addToast('Аватар обновлён', 'success');
+  } catch (error) {
+    avatarError.value = mapAvatarUploadError(error);
+  } finally {
+    avatarUploading.value = false;
+  }
+}
 </script>
 
 <template>
@@ -118,6 +148,25 @@ async function onLogout(): Promise<void> {
       <template v-if="auth.user">
         <!-- Просмотр -->
         <template v-if="!editing">
+          <!-- O1: аватар — img при avatarUrl; фоллбэк — круг с инициалами -->
+          <div class="flex items-center gap-3">
+            <img
+              v-if="auth.user.avatarUrl"
+              :src="auth.user.avatarUrl"
+              alt="Аватар пользователя"
+              class="h-14 w-14 shrink-0 rounded-full border border-line object-cover"
+              data-testid="profile-avatar"
+            />
+            <span
+              v-else
+              class="grid h-14 w-14 shrink-0 place-items-center rounded-full border border-line bg-surface-3 text-base font-semibold text-ink-2"
+              data-testid="profile-avatar-fallback"
+              aria-hidden="true"
+            >
+              {{ initials(auth.user.name) }}
+            </span>
+            <p class="min-w-0 truncate text-xs text-ink-3">Аватар профиля</p>
+          </div>
           <p class="text-sm text-ink-1">
             <span class="text-ink-3">Имя:</span>
             <span data-testid="profile-view-name">{{ auth.user.name }}</span>
@@ -146,6 +195,35 @@ async function onLogout(): Promise<void> {
 
         <!-- Редактирование -->
         <form v-else class="flex flex-col gap-3" data-testid="profile-form" @submit.prevent="onSave">
+          <!-- O1: аватар — загрузка немедленная (backend POST /auth/avatar) -->
+          <div class="flex items-center gap-3">
+            <img
+              v-if="auth.user.avatarUrl"
+              :src="auth.user.avatarUrl"
+              alt="Аватар пользователя"
+              class="h-14 w-14 shrink-0 rounded-full border border-line object-cover"
+              data-testid="profile-avatar-edit-preview"
+            />
+            <span
+              v-else
+              class="grid h-14 w-14 shrink-0 place-items-center rounded-full border border-line bg-surface-3 text-base font-semibold text-ink-2"
+              aria-hidden="true"
+            >
+              {{ initials(auth.user.name) }}
+            </span>
+            <label class="btn btn-secondary btn-sm w-fit cursor-pointer">
+              {{ avatarUploading ? 'Загрузка…' : 'Загрузить фото' }}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                class="hidden"
+                data-testid="profile-avatar-input"
+                :disabled="avatarUploading"
+                @change="onAvatarChange"
+              />
+            </label>
+          </div>
+          <p v-if="avatarError" class="text-sm text-danger" data-testid="profile-avatar-error">{{ avatarError }}</p>
           <AppInput
             v-model="form.name"
             label="Имя"

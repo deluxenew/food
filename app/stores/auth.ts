@@ -83,6 +83,18 @@ export const useAuthStore = defineStore('auth', {
     },
 
     /**
+     * Загрузка аватара (backend POST /auth/avatar, O1): обновлённый user
+     * мерджится в текущую сессию, токены НЕ меняются. Ошибки пробрасываются
+     * как есть (ApiError-форма: 415 FILE_TYPE_INVALID, 413 FILE_TOO_LARGE,
+     * 422 VALIDATION_ERROR — файл не передан).
+     */
+    async uploadAvatar(file: File): Promise<AuthUser> {
+      const user = await authApi.uploadAvatar(file);
+      if (this.session) this.persist({ ...this.session, user });
+      return user;
+    },
+
+    /**
      * Освежение пользователя по /auth/me: мерджит свежий user в сессию
      * (токены не трогаем). При 401 НЕ разлогинивает молча — http-слой уже
      * обрабатывает 401; ошибка пробрасывается вызывающей стороне.

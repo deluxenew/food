@@ -109,7 +109,8 @@ export function mapAuthUser(user: BackendAuthUser): AuthUser {
     tenantSlug: user.tenantSlug ?? null,
     // Гейт пароля на фронте: hasPassword=false — passwordless-гость (B1/B2).
     hasPassword: user.hasPassword,
-    avatarUrl: null,
+    // Аватар (O1): backend отдаёт URL или null (старый backend — поля нет).
+    avatarUrl: user.avatarUrl ?? null,
     createdAt: new Date().toISOString(),
   };
 }

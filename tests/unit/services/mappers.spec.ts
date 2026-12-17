@@ -188,6 +188,18 @@ describe('auth', () => {
     expect(noPhone.hasPassword).toBe(true);
   });
 
+  it('mapAuthUser (O1): avatarUrl переходит в домен; absence/null → null', () => {
+    const withAvatar = mapAuthUser({ id: 'u1', name: 'Иван', email: 'i@x.ru', role: 'CUSTOMER', tenantId: 't1', tenantSlug: null, hasPassword: true, avatarUrl: '/uploads/avatars/u1.png' });
+    expect(withAvatar.avatarUrl).toBe('/uploads/avatars/u1.png');
+
+    // Старый backend без поля avatarUrl → null (как phone у старого backend).
+    const noAvatar = mapAuthUser({ id: 'u2', name: 'Без аватара', email: 'n@x.ru', role: 'CUSTOMER', tenantId: 't1', tenantSlug: null, hasPassword: true });
+    expect(noAvatar.avatarUrl).toBeNull();
+
+    const nullAvatar = mapAuthUser({ id: 'u3', name: 'Null', email: 'null@x.ru', role: 'CUSTOMER', tenantId: 't1', tenantSlug: null, hasPassword: true, avatarUrl: null });
+    expect(nullAvatar.avatarUrl).toBeNull();
+  });
+
   it('buildSession: override tenantSlug и TTL expiresAt', () => {
     const session = buildSession(
       { accessToken: 'a', refreshToken: 'r', user: { id: 'u1', name: 'И', email: 'i@x.ru', phone: '+79001234567', role: 'CUSTOMER', tenantId: null, tenantSlug: null, hasPassword: true } },

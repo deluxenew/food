@@ -4,6 +4,7 @@
  * телефон ^\+?[0-9]{10,15}$. Плюс маппинг ошибок updateProfile в состояние
  * формы: 409 details.field → inline под email/phone, 401 → под currentPassword,
  * 422 details.issues → подсветка полей, прочее → общий profile-form-error.
+ * mapAvatarUploadError (O1) — маппинг ошибок POST /auth/avatar в строку.
  */
 
 /** Контракт телефона (тот же zod-regex, что на backend и в mock). */
@@ -107,4 +108,20 @@ export function mapProfileUpdateError(error: unknown): ProfileFormError {
   }
 
   return { fieldErrors: {}, formError: message || 'Не удалось сохранить профиль' };
+}
+
+/**
+ * Маппинг ошибки authApi.uploadAvatar (O1, backend POST /auth/avatar) в
+ * строку под полем загрузки: 413 — размер, 415 — формат, 422 — файл не
+ * передан; прочее (сеть/401) — общий текст. Форма ApiError: code/status.
+ */
+export function mapAvatarUploadError(error: unknown): string {
+  const candidate =
+    typeof error === 'object' && error !== null
+      ? (error as { code?: string; status?: number; message?: string })
+      : { message: '' };
+  if (candidate.status === 413 || candidate.code === 'FILE_TOO_LARGE') return 'Файл больше 5 МБ';
+  if (candidate.status === 415 || candidate.code === 'FILE_TYPE_INVALID') return 'Допустимы только JPEG, PNG или WebP';
+  if (candidate.status === 422 || candidate.code === 'VALIDATION_ERROR') return 'Файл не передан';
+  return candidate.message || 'Не удалось загрузить аватар';
 }

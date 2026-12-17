@@ -21,9 +21,20 @@ const CLIENTS_KEY = 'mock-clients';
 const RESET_TOKENS_KEY = 'mock-reset-tokens';
 /** Выданные refresh-токены (для mock-refresh): ротация при каждом refresh. */
 const REFRESH_TOKENS_KEY = 'mock-refresh-tokens';
+/**
+ * Аватары (O1): data URL на пользователя в sessionStorage. Дублирует
+ * avatarUrl сессии, потому что cookie имеет лимит размера — крупный
+ * data URL в cookie не влезет; me() накладывает аватар из этого реестра.
+ */
+const AVATARS_KEY = 'mock-avatars';
 
 /** TTL access-токена мока (совпадает с backend и cookies.ts: 15 минут). */
 const MOCK_ACCESS_TTL_MS = 15 * 60_000;
+
+/** Whitelist MIME аватара — паритет backend POST /auth/avatar (O1). */
+const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+/** Лимит размера аватара — 5 МБ (backend FILE_TOO_LARGE → 413). */
+const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 
 interface MockClient {
   id: string;
@@ -43,6 +54,11 @@ interface MockResetToken {
 interface MockRefreshToken {
   token: string;
   user: AuthUser;
+}
+
+interface MockAvatar {
+  userId: string;
+  dataUrl: string;
 }
 
 function readJson<T>(key: string): T[] {
@@ -114,6 +130,26 @@ function registerRefreshToken(user: AuthUser): string {
   tokens.push({ token, user });
   writeJson(REFRESH_TOKENS_KEY, tokens);
   return token;
+}
+
+/**
+ * File → data URL. В браузере — FileReader; в Node (unit-тесты) —
+ * arrayBuffer + base64 (FileReader в Node нет).
+ */
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    if (typeof FileReader !== 'undefined') {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error('Не удалось прочитать файл'));
+      reader.readAsDataURL(file);
+      return;
+    }
+    void file
+      .arrayBuffer()
+      .then((buffer) => resolve(`data:${file.type};base64,${Buffer.from(buffer).toString('base64')}`))
+      .catch(() => reject(new Error('Не удалось прочитать файл')));
+  });
 }
 
 function sessionFor(user: AuthUser): AuthSession {
@@ -245,6 +281,8 @@ export const authRepository = {
   /**
    * N9-4: me() читает сессию из cookie (user живёт в sp_refresh и переживает
    * истечение sp_session). Нет сессии → ошибка 401, а не «вечный» demo-owner.
+   * O1: аватар накладывается из реестра mock-avatars — cookie может не влезть
+   * с крупным data URL (лимит размера), реестр это исправляет.
    */
   async me(): Promise<AuthUser> {
     await simulateLatency(50);
@@ -253,6 +291,10 @@ export const authRepository = {
       const error = new Error('UNAUTHORIZED');
       (error as Error & { status?: number }).status = 401;
       throw error;
+    }
+    const avatar = readJson<MockAvatar>(AVATARS_KEY).find((a) => a.userId === session.user.id);
+    if (avatar && session.user.avatarUrl !== avatar.dataUrl) {
+      return { ...session.user, avatarUrl: avatar.dataUrl };
     }
     return session.user;
   },
@@ -329,6 +371,47 @@ export const authRepository = {
       clients[clientIndex] = { ...clients[clientIndex]!, name: user.name, email: user.email, phone: user.phone ?? clients[clientIndex]!.phone };
       writeJson(CLIENTS_KEY, clients);
     }
+
+    return user;
+  },
+
+  /**
+   * Аватар (паритет backend POST /auth/avatar, O1):
+   *  - нет сессии → UNAUTHORIZED 401;
+   *  - MIME-whitelist jpeg/png/webp → иначе FILE_TYPE_INVALID 415;
+   *  - размер ≤5 МБ → иначе FILE_TOO_LARGE 413;
+   *  - успех: data URL (как mock-фото меню), user сессии обновляется
+   *    (cookie sp_refresh + реестр refresh-токенов), аватар дополнительно
+   *    пишется в реестр mock-avatars (me() наложит его, если cookie не влезла).
+   * Magic bytes backend не эмулируются — mock проверяет только MIME и размер.
+   */
+  async uploadAvatar(file: File): Promise<AuthUser> {
+    await simulateLatency();
+    const session = readSessionCookie();
+    if (!session) {
+      throw mockApiError('UNAUTHORIZED', 'Требуется авторизация', 401);
+    }
+    if (!AVATAR_TYPES.includes(file.type)) {
+      throw mockApiError('FILE_TYPE_INVALID', 'Допустимы только JPEG, PNG или WebP', 415);
+    }
+    if (file.size > AVATAR_MAX_BYTES) {
+      throw mockApiError('FILE_TOO_LARGE', 'Файл больше 5 МБ', 413);
+    }
+
+    const dataUrl = await readFileAsDataUrl(file);
+    const user: AuthUser = { ...session.user, avatarUrl: dataUrl };
+
+    // Реестр аватаров: слот пользователя перезаписывается (как на backend).
+    const avatars = readJson<MockAvatar>(AVATARS_KEY).filter((a) => a.userId !== user.id);
+    avatars.push({ userId: user.id, dataUrl });
+    writeJson(AVATARS_KEY, avatars);
+    // Сессия: тот же refresh-токен, обновлённый user (cookie sp_refresh).
+    writeSessionCookie({ ...session, user });
+    // Реестр refresh-токенов: пользователь обновляется (refresh вернёт свежие данные).
+    const tokens = readJson<MockRefreshToken>(REFRESH_TOKENS_KEY).map((t) =>
+      t.user.id === user.id ? { ...t, user } : t,
+    );
+    writeJson(REFRESH_TOKENS_KEY, tokens);
 
     return user;
   },

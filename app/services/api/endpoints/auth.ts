@@ -108,4 +108,21 @@ export const authApi = {
     });
     return mapAuthUser(payload.user);
   },
+
+  /**
+   * Загрузка аватара (backend POST /auth/avatar, O1): multipart `file`
+   * (jpeg/png/webp ≤5 МБ — whitelist MIME + magic bytes на backend) →
+   * 201 { user } с avatarUrl. Ошибки: 415 FILE_TYPE_INVALID, 413
+   * FILE_TOO_LARGE, 422 VALIDATION_ERROR (файл не передан).
+   */
+  async uploadAvatar(file: File): Promise<AuthUser> {
+    if (isMockMode()) return authRepository.uploadAvatar(file);
+    const form = new FormData();
+    form.append('file', file);
+    const payload = await apiFetch<{ user: BackendAuthUser }>('/auth/avatar', {
+      method: 'POST',
+      body: form,
+    });
+    return mapAuthUser(payload.user);
+  },
 };

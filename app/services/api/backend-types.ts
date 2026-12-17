@@ -16,6 +16,8 @@ export interface BackendAuthUser {
   tenantSlug?: string | null;
   /** У аккаунта есть пароль (backend UserResponse.hasPassword; хеш не отдаётся). */
   hasPassword: boolean;
+  /** Аватар пользователя (backend UserResponse.avatarUrl; O1 — POST /auth/avatar). */
+  avatarUrl?: string | null;
 }
 
 export interface BackendTokenPayload {

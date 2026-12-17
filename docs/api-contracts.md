@@ -38,6 +38,7 @@
 | `POST /auth/logout` | `{ refreshToken }` (≥32 символа, иначе no-op) | 201 с пустым телом (дефолт Nest) |
 | `GET /auth/me` | — | `{ user: BackendAuthUser, plan }` |
 | `PATCH /auth/me` (B1/B3) | `ProfileUpdateRequest`: `{ name?, email?, phone?, currentPassword? }` (минимум одно поле; throttle 10/мин) | `{ user: BackendAuthUser }` → `AuthUser` через `mapAuthUser` |
+| `POST /auth/avatar` (O1) | multipart `file` (jpeg/png/webp ≤5 МБ, magic bytes на backend) | `{ user: BackendAuthUser }` → `AuthUser` (avatarUrl) через `mapAuthUser` |
 
 Профиль (B1–B3): `BackendAuthUser` несёт `phone: string | null` и
 `hasPassword: boolean` (аккаунт С паролем; false — passwordless-гость); в
@@ -48,6 +49,16 @@ CONFLICT с `details.field = 'email' | 'phone'` (email/phone занят глоб
 Mock-паритет: `authRepository.updateProfile` повторяет те же правила (демо-
 аккаунты `owner@`/`manager@example.local` + зарегистрированные клиенты —
 «занятые»; mock-пароль — любой непустой) и обновляет cookie-сессию.
+
+Аватар (O1): `BackendAuthUser.avatarUrl` маппится в `AuthUser.avatarUrl`
+(отсутствие поля или null → null); страница `/client/profile` показывает img
+или круг с инициалами (`initials`) и загружает файл в режиме редактирования.
+Ошибки `POST /auth/avatar`: 415 FILE_TYPE_INVALID (вне whitelist/magic bytes),
+413 FILE_TOO_LARGE (>5 МБ), 422 VALIDATION_ERROR (нет файла). Mock-паритет
+`authRepository.uploadAvatar` проверяет MIME и размер (magic bytes в mock не
+эмулируются), хранит data URL в cookie-сессии и реестре `mock-avatars`
+(sessionStorage) — `me()` накладывает аватар из реестра, если data URL не
+влез в cookie.
 
 
 ### Тенант (`endpoints/tenants.ts`, `endpoints/platform.ts`)

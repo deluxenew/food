@@ -15,6 +15,7 @@ const { authApiMock, writeSessionCookieSpy } = vi.hoisted(() => ({
   authApiMock: {
     updateProfile: vi.fn(),
     me: vi.fn(),
+    uploadAvatar: vi.fn(),
   },
   writeSessionCookieSpy: vi.fn(),
 }));
@@ -54,6 +55,7 @@ beforeEach(() => {
   setActivePinia(createPinia());
   authApiMock.updateProfile.mockReset();
   authApiMock.me.mockReset();
+  authApiMock.uploadAvatar.mockReset();
   writeSessionCookieSpy.mockReset();
 });
 
@@ -142,6 +144,36 @@ describe('auth-store: экшены профиля (B4)', () => {
     expect(result).toBeNull();
     expect(authApiMock.me).not.toHaveBeenCalled();
     expect(store.session).toBeNull();
+    expect(writeSessionCookieSpy).not.toHaveBeenCalled();
+  });
+
+  it('uploadAvatar: успех — user с avatarUrl мерджится, токены не меняются (O1)', async () => {
+    const store = useAuthStore();
+    store.session = session();
+    const updated = user({ avatarUrl: 'data:image/png;base64,AAA' });
+    authApiMock.uploadAvatar.mockResolvedValue(updated);
+    const file = new File([new Uint8Array([1, 2, 3])], 'a.png', { type: 'image/png' });
+
+    const result = await store.uploadAvatar(file);
+
+    expect(result.avatarUrl).toBe('data:image/png;base64,AAA');
+    expect(store.user?.avatarUrl).toBe('data:image/png;base64,AAA');
+    expect(store.session?.accessToken).toBe('a');
+    expect(store.session?.refreshToken).toBe('r-1');
+    expect(writeSessionCookieSpy).toHaveBeenCalledOnce();
+    expect(authApiMock.uploadAvatar).toHaveBeenCalledWith(file);
+  });
+
+  it('uploadAvatar: FILE_TOO_LARGE — состояние не мутирует, ошибка пробрасывается (O1)', async () => {
+    const store = useAuthStore();
+    store.session = session();
+    const before = store.session;
+    authApiMock.uploadAvatar.mockRejectedValue(apiError('FILE_TOO_LARGE', 'Файл больше 5 МБ', 413));
+    const file = new File([new Uint8Array(16)], 'big.png', { type: 'image/png' });
+
+    await expect(store.uploadAvatar(file)).rejects.toMatchObject({ code: 'FILE_TOO_LARGE', status: 413 });
+    expect(store.session).toBe(before);
+    expect(store.user?.avatarUrl).toBeNull();
     expect(writeSessionCookieSpy).not.toHaveBeenCalled();
   });
 });
