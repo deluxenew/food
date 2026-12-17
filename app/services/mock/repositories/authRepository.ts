@@ -6,9 +6,10 @@ import type {
   CustomerRegisterRequest,
   LoginRequest,
   PasswordResetRequestResult,
+  ProfileUpdateRequest,
   RegisterRequest,
 } from '../../../types/domains/auth';
-import { readSessionCookie } from '../../api/cookies';
+import { readSessionCookie, writeSessionCookie } from '../../api/cookies';
 import { simulateLatency } from '../mockMode';
 
 /**
@@ -65,8 +66,12 @@ function buildUser(email: string, role: AuthUser['role'], name?: string): AuthUs
     id: `usr-${prefix}`,
     name: name ?? prefix,
     email,
+    // У персонала mock-телефона нет (как у owner/manager в backend-сидах).
+    phone: null,
     role,
     tenantSlug: role === 'platform_admin' ? null : (email.endsWith('@platform.local') ? null : 'demo-shaurma'),
+    // Персонал входит паролем (mock принимает любой) — аккаунт С паролем.
+    hasPassword: true,
     avatarUrl: null,
     createdAt: new Date().toISOString(),
   };
@@ -76,7 +81,30 @@ function clientToUser(client: MockClient): AuthUser {
   const user = buildUser(client.email, 'client', client.name);
   user.id = client.id;
   user.tenantSlug = client.tenantSlug;
+  user.phone = client.phone;
+  // Клиент зарегистрирован паролем; пустой пароль (гость) — passwordless.
+  user.hasPassword = client.password.length > 0;
   return user;
+}
+
+/** Демо-аккаунты, которые в mock считаются «занятыми» email (как owner@/manager@ backend). */
+const DEMO_EMAILS = ['owner@example.local', 'manager@example.local', 'admin@platform.local'];
+
+/** Нормализация телефона как на backend (пробелы/скобки/дефисы убраны). */
+function normalizeMockPhone(phone: string): string {
+  return phone.replace(/[\s()-]/g, '');
+}
+
+/**
+ * Ошибка в форме ApiError (code/message/status/details) — паритет с
+ * toApiError реального API (занятый email/phone → CONFLICT + details.field).
+ */
+function mockApiError(code: string, message: string, status?: number, details?: unknown): Error {
+  const error = new Error(message) as Error & { code: string; status?: number; details?: unknown };
+  error.code = code;
+  error.status = status;
+  error.details = details;
+  return error;
 }
 
 /** Регистрирует refresh-токен в реестре (sessionStorage) и возвращает его. */
@@ -227,6 +255,82 @@ export const authRepository = {
       throw error;
     }
     return session.user;
+  },
+
+  /**
+   * Редактирование собственного профиля (паритет backend PATCH /auth/me, B1/B2):
+   *  - белый список name/email/phone; минимум одно поле (иначе VALIDATION_ERROR 422);
+   *  - уникальность глобальная: демо-аккаунты (owner@/manager@example.local,
+   *    admin@platform.local) и зарегистрированные клиенты — занятый email/phone
+   *    → CONFLICT 409 с details.field = 'email' | 'phone';
+   *  - ГЕЙТ ПАРОЛЯ: аккаунт С паролем (hasPassword=true) при смене email/phone
+   *    требует currentPassword (mock-пароль — любой непустой, как в mock-login);
+   *    гость (hasPassword=false) и смена только name — без пароля;
+   *  - обновляются mock-пользователь СЕССИИ (cookie sp_refresh + реестр
+   *    refresh-токенов) и запись зарегистрированного клиента (если есть).
+   */
+  async updateProfile(input: ProfileUpdateRequest): Promise<AuthUser> {
+    await simulateLatency();
+    const session = readSessionCookie();
+    if (!session) {
+      throw mockApiError('UNAUTHORIZED', 'Требуется авторизация', 401);
+    }
+    const user: AuthUser = { ...session.user };
+
+    const name = input.name !== undefined ? input.name.trim() : undefined;
+    const email = input.email !== undefined ? input.email.trim().toLowerCase() : undefined;
+    const phone = input.phone !== undefined ? normalizeMockPhone(input.phone) : undefined;
+
+    if (name === undefined && email === undefined && phone === undefined) {
+      throw mockApiError('VALIDATION_ERROR', 'Нечего обновлять', 422);
+    }
+
+    // «Меняется» = поле передано И значение отличается от текущего.
+    const emailChanged = email !== undefined && email !== user.email;
+    const phoneChanged = phone !== undefined && phone !== user.phone;
+
+    // Гейт пароля: смена email/phone у аккаунта С паролем — currentPassword обязателен.
+    if (user.hasPassword && (emailChanged || phoneChanged) && !input.currentPassword) {
+      throw mockApiError('UNAUTHORIZED', 'Для смены email/phone требуется текущий пароль', 401);
+    }
+    // Mock: непустой currentPassword принимается без сверки (как mock-login персонала).
+
+    // Уникальность email/phone: демо-аккаунты + зарегистрированные клиенты (кроме себя).
+    const clients = readJson<MockClient>(CLIENTS_KEY);
+    if (emailChanged) {
+      // emailChanged ⇒ email ≠ user.email: демо-адрес занят другим аккаунтом.
+      const demoTaken = DEMO_EMAILS.includes(email!);
+      const clientTaken = clients.some((c) => c.id !== user.id && c.email.toLowerCase() === email);
+      if (demoTaken || clientTaken) {
+        throw mockApiError('CONFLICT', 'Email уже используется', 409, { field: 'email' });
+      }
+    }
+    if (phoneChanged) {
+      const clientTaken = clients.some((c) => c.id !== user.id && c.phone === phone);
+      if (clientTaken) {
+        throw mockApiError('CONFLICT', 'Телефон уже используется', 409, { field: 'phone' });
+      }
+    }
+
+    if (name !== undefined) user.name = name;
+    if (emailChanged) user.email = email!;
+    if (phoneChanged) user.phone = phone!;
+
+    // Сессия: тот же refresh-токен, обновлённый user (cookie sp_refresh).
+    writeSessionCookie({ ...session, user });
+    // Реестр refresh-токенов: пользователь обновляется (refresh вернёт свежие данные).
+    const tokens = readJson<MockRefreshToken>(REFRESH_TOKENS_KEY).map((t) =>
+      t.user.id === user.id ? { ...t, user } : t,
+    );
+    writeJson(REFRESH_TOKENS_KEY, tokens);
+    // Зарегистрированный клиент (если пользователь — клиент витрины).
+    const clientIndex = clients.findIndex((c) => c.id === user.id);
+    if (clientIndex >= 0) {
+      clients[clientIndex] = { ...clients[clientIndex]!, name: user.name, email: user.email, phone: user.phone ?? clients[clientIndex]!.phone };
+      writeJson(CLIENTS_KEY, clients);
+    }
+
+    return user;
   },
 
   /**

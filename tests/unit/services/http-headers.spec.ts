@@ -6,7 +6,7 @@ vi.mock('../../../app/services/api/cookies', () => ({
   readSessionCookie: () => ({
     accessToken: 'access-token',
     refreshToken: 'refresh-token-1234567890',
-    user: { id: 'u1', name: 'И', email: 'i@x.ru', role: 'client', tenantSlug: null, avatarUrl: null, createdAt: '2026-01-01T00:00:00.000Z' },
+    user: { id: 'u1', name: 'И', email: 'i@x.ru', phone: null, role: 'client', tenantSlug: null, hasPassword: true, avatarUrl: null, createdAt: '2026-01-01T00:00:00.000Z' },
     expiresAt: '2026-01-01T00:15:00.000Z',
   }),
   readTenantCookie: () => 'demo-shaurma',

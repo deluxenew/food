@@ -11,6 +11,7 @@ import type {
   CustomerRegisterRequest,
   LoginRequest,
   PasswordResetRequestResult,
+  ProfileUpdateRequest,
   RegisterRequest,
 } from '../../../types/domains/auth';
 
@@ -87,6 +88,24 @@ export const authApi = {
   async me(): Promise<AuthUser> {
     if (isMockMode()) return authRepository.me();
     const payload = await apiFetch<{ user: BackendAuthUser; plan: string | null }>('/auth/me');
+    return mapAuthUser(payload.user);
+  },
+
+  /**
+   * Редактирование собственного профиля (backend PATCH /auth/me, B1/B2):
+   * белый список name/email/phone + currentPassword-гейт при смене email/phone.
+   * Ответ — { user } (envelope {data:{user}} разворачивает apiFetch) → AuthUser.
+   * Ошибки: 422 (пустое тело), 401 (гейт пароля), 409 CONFLICT с details.field
+   * ('email' | 'phone' — занятый email/phone глобально).
+   */
+  async updateProfile(input: ProfileUpdateRequest): Promise<AuthUser> {
+    if (isMockMode()) return authRepository.updateProfile(input);
+    const payload = await apiFetch<{ user: BackendAuthUser }>('/auth/me', {
+      method: 'PATCH',
+      // Спрейд в литерал: interface не совместим с Record<string, unknown>
+      // (нет implicit index signature) — так же, как тела остальных эндпоинтов.
+      body: { ...input },
+    });
     return mapAuthUser(payload.user);
   },
 };

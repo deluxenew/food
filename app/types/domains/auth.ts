@@ -6,9 +6,13 @@ export interface AuthUser {
   id: ID;
   name: string;
   email: string;
+  /** Телефон (backend UserResponse.phone); null — не задан. */
+  phone: string | null;
   role: UserRole;
   /** Тенант, к которому привязан пользователь (null — платформенный админ). */
   tenantSlug: TenantSlug | null;
+  /** У аккаунта есть пароль (false — passwordless-гость): смена email/phone требует currentPassword. */
+  hasPassword: boolean;
   avatarUrl: string | null;
   createdAt: ISODateTime;
 }
@@ -44,6 +48,21 @@ export interface CustomerRegisterRequest {
   phone: string;
   email: string;
   password: string;
+}
+
+/**
+ * Редактирование собственного профиля (backend PATCH /auth/me, задачи B1/B2).
+ * Белый список: name/email/phone; минимум одно поле (иначе backend 422).
+ * currentPassword — только гейт: у аккаунта С паролем смена email/phone без
+ * верного пароля → 401; гость (hasPassword=false) меняет без пароля.
+ * Занятый email/phone → CONFLICT с details.field ('email' | 'phone').
+ */
+export interface ProfileUpdateRequest {
+  name?: string;
+  email?: string;
+  phone?: string;
+  /** Гейт пароля (не сохраняется как поле профиля). */
+  currentPassword?: string;
 }
 
 /** Результат запроса ссылки сброса пароля. В mock-режиме token возвращается сразу (писем нет). */

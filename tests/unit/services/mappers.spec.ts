@@ -172,18 +172,32 @@ describe('auth', () => {
   });
 
   it('mapAuthUser переносит tenantSlug', () => {
-    const user = mapAuthUser({ id: 'u1', name: 'Иван', email: 'i@x.ru', role: 'CUSTOMER', tenantId: 't1', tenantSlug: 'demo-shaurma' });
+    const user = mapAuthUser({ id: 'u1', name: 'Иван', email: 'i@x.ru', phone: '+79001234567', role: 'CUSTOMER', tenantId: 't1', tenantSlug: 'demo-shaurma', hasPassword: true });
     expect(user.role).toBe('client');
     expect(user.tenantSlug).toBe('demo-shaurma');
   });
 
+  it('mapAuthUser (B3): phone и hasPassword переходят в домен', () => {
+    const withPhone = mapAuthUser({ id: 'u1', name: 'Иван', email: 'i@x.ru', phone: '+79001234567', role: 'CUSTOMER', tenantId: 't1', tenantSlug: null, hasPassword: false });
+    expect(withPhone.phone).toBe('+79001234567');
+    expect(withPhone.hasPassword).toBe(false);
+
+    // Старый backend без phone/отсутствующий phone → null.
+    const noPhone = mapAuthUser({ id: 'u2', name: 'Без телефона', email: 'n@x.ru', role: 'CUSTOMER', tenantId: 't1', tenantSlug: null, hasPassword: true });
+    expect(noPhone.phone).toBeNull();
+    expect(noPhone.hasPassword).toBe(true);
+  });
+
   it('buildSession: override tenantSlug и TTL expiresAt', () => {
     const session = buildSession(
-      { accessToken: 'a', refreshToken: 'r', user: { id: 'u1', name: 'И', email: 'i@x.ru', role: 'CUSTOMER', tenantId: null, tenantSlug: null } },
+      { accessToken: 'a', refreshToken: 'r', user: { id: 'u1', name: 'И', email: 'i@x.ru', phone: '+79001234567', role: 'CUSTOMER', tenantId: null, tenantSlug: null, hasPassword: true } },
       'override-slug',
     );
     expect(session.user.tenantSlug).toBe('override-slug');
     expect(session.accessToken).toBe('a');
+    // phone/hasPassword доезжают и через сессию (B3).
+    expect(session.user.phone).toBe('+79001234567');
+    expect(session.user.hasPassword).toBe(true);
   });
 });
 

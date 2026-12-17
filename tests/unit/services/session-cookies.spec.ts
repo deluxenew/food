@@ -46,8 +46,10 @@ const USER: AuthUser = {
   id: 'usr-1',
   name: 'Demo Owner',
   email: 'owner@example.local',
+  phone: null,
   role: 'tenant_owner',
   tenantSlug: 'demo-shaurma',
+  hasPassword: true,
   avatarUrl: null,
   createdAt: '2026-01-01T00:00:00.000Z',
 };

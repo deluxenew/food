@@ -37,6 +37,18 @@
 | `POST /auth/password-reset` | `{ token, password }` | `{ message }` |
 | `POST /auth/logout` | `{ refreshToken }` (≥32 символа, иначе no-op) | 204 |
 | `GET /auth/me` | — | `{ user: BackendAuthUser, plan }` |
+| `PATCH /auth/me` (B1/B3) | `ProfileUpdateRequest`: `{ name?, email?, phone?, currentPassword? }` (минимум одно поле; throttle 10/мин) | `{ user: BackendAuthUser }` → `AuthUser` через `mapAuthUser` |
+
+Профиль (B1–B3): `BackendAuthUser` несёт `phone: string | null` и
+`hasPassword: boolean` (аккаунт С паролем; false — passwordless-гость); в
+домене `AuthUser` те же поля (`mapAuthUser` нормализует отсутствующий
+phone → null). Ошибки `PATCH /auth/me`: 422 (пустое тело), 401 (смена
+email/phone у аккаунта С паролем без верного `currentPassword`), 409
+CONFLICT с `details.field = 'email' | 'phone'` (email/phone занят глобально).
+Mock-паритет: `authRepository.updateProfile` повторяет те же правила (демо-
+аккаунты `owner@`/`manager@example.local` + зарегистрированные клиенты —
+«занятые»; mock-пароль — любой непустой) и обновляет cookie-сессию.
+
 
 ### Тенант (`endpoints/tenants.ts`, `endpoints/platform.ts`)
 

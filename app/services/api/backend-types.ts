@@ -14,6 +14,8 @@ export interface BackendAuthUser {
   tenantId: string | null;
   /** Слаг точки пользователя (backend резолвит по tenantId). */
   tenantSlug?: string | null;
+  /** У аккаунта есть пароль (backend UserResponse.hasPassword; хеш не отдаётся). */
+  hasPassword: boolean;
 }
 
 export interface BackendTokenPayload {

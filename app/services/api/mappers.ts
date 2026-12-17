@@ -102,9 +102,13 @@ export function mapAuthUser(user: BackendAuthUser): AuthUser {
     id: user.id,
     name: user.name,
     email: user.email,
+    // Backend phone может отсутствовать (старый backend) — нормализуем в null.
+    phone: user.phone ?? null,
     role: mapUserRole(user.role),
     // Backend возвращает slug точки пользователя — им резолвится X-Tenant-Slug.
     tenantSlug: user.tenantSlug ?? null,
+    // Гейт пароля на фронте: hasPassword=false — passwordless-гость (B1/B2).
+    hasPassword: user.hasPassword,
     avatarUrl: null,
     createdAt: new Date().toISOString(),
   };

@@ -18,8 +18,10 @@ describe('mock authRepository.me (N9-4): сессия из cookie, без сес
       id: 'usr-1',
       name: 'Owner',
       email: 'owner@example.local',
+      phone: null,
       role: 'tenant_owner' as const,
       tenantSlug: 'demo-shaurma',
+      hasPassword: true,
       avatarUrl: null,
       createdAt: new Date().toISOString(),
     };
