@@ -347,3 +347,130 @@ test('stop-list товар: витрина скрывает, админка ви
   await page.getByTestId('confirm-delete').click();
   await expect(productRow(page, 'E2E Stoplist Burger')).toHaveCount(0);
 });
+
+/** Модалка пикера иконок: вложенная [role=dialog], отличается от модалки формы. */
+function pickerModal(page: Page): Locator {
+  return page.locator('[role="dialog"]').filter({ has: page.getByTestId('icon-picker') });
+}
+
+/** Строка карточки категории по названию (id неизвестен заранее). */
+function categoryRow(page: Page, name: string): Locator {
+  return page.locator('[data-testid^="category-row-"]').filter({ hasText: name });
+}
+
+test('категория: иконка через пикер → submit → персистентность после reload → правка → очистка', async ({ page }) => {
+  await loginAsTenantStaff(page);
+
+  // 1. Создание категории с иконкой (поиск в пикере: «taco» → fluent-emoji:taco).
+  await gotoReady(page, '/admin/menu/categories');
+  await expect(page.getByTestId(/^category-edit-/).first()).toBeVisible({ timeout: 15_000 });
+  await clickUntil(page, 'category-create-open', (t) =>
+    expect(page.getByTestId('category-form')).toBeVisible({ timeout: t }),
+  );
+  await page.getByTestId('category-name').fill('E2E Icon Category');
+  await clickUntil(page, 'category-icon-open', (t) =>
+    expect(page.getByTestId('icon-picker')).toBeVisible({ timeout: t }),
+  );
+  await page.getByTestId('icon-search').fill('taco');
+  await expect(page.getByTestId('icon-option-fluent-emoji-taco')).toBeVisible({ timeout: 10_000 });
+  await page.getByTestId('icon-option-fluent-emoji-taco').click();
+  await expect(page.getByTestId('icon-selected')).toContainText('fluent-emoji:taco');
+
+  // 2. Закрыть модалку пикера (✕ с testid modal-close) и сохранить категорию.
+  await pickerModal(page).getByTestId('modal-close').click();
+  await expect(page.getByTestId('icon-picker')).toHaveCount(0);
+  await page.getByTestId('category-submit').click();
+  await expect(page.getByTestId('category-form')).toHaveCount(0);
+  await expect(page.getByText('E2E Icon Category', { exact: true })).toBeVisible();
+
+  // 3. Персистентность: reload (mock-меню живёт в sessionStorage) → иконка на месте.
+  await page.reload();
+  await expect(categoryRow(page, 'E2E Icon Category')).toBeVisible({ timeout: 15_000 });
+  const editButton = categoryRow(page, 'E2E Icon Category').getByTestId(/^category-edit-/);
+  await clickUntil(page, editButton, (t) => expect(page.getByTestId('category-form')).toBeVisible({ timeout: t }));
+  await expect(page.getByTestId('category-icon-preview')).toBeVisible();
+  await expect(page.getByTestId('category-icon-name')).toHaveText('fluent-emoji:taco');
+
+  // 4. Очистка: пикер → «Убрать» → submit.
+  await clickUntil(page, 'category-icon-open', (t) =>
+    expect(page.getByTestId('icon-picker')).toBeVisible({ timeout: t }),
+  );
+  await page.getByTestId('icon-clear').click();
+  await expect(page.getByTestId('icon-selected')).toHaveCount(0);
+  await pickerModal(page).getByTestId('modal-close').click();
+  await page.getByTestId('category-submit').click();
+  await expect(page.getByTestId('category-form')).toHaveCount(0);
+
+  // 5. После reload иконка очищена.
+  await page.reload();
+  await expect(categoryRow(page, 'E2E Icon Category')).toBeVisible({ timeout: 15_000 });
+  const editAgain = categoryRow(page, 'E2E Icon Category').getByTestId(/^category-edit-/);
+  await clickUntil(page, editAgain, (t) => expect(page.getByTestId('category-form')).toBeVisible({ timeout: t }));
+  await expect(page.getByTestId('category-icon-preview')).toHaveCount(0);
+  await page.getByTestId('category-cancel').click();
+
+  // 6. Уборка: удалить категорию.
+  const deleteButton = categoryRow(page, 'E2E Icon Category').getByTestId(/^category-delete-/);
+  await clickUntil(page, deleteButton, (t) => expect(page.getByTestId('confirm-delete')).toBeVisible({ timeout: t }));
+  await page.getByTestId('confirm-delete').click();
+  await expect(categoryRow(page, 'E2E Icon Category')).toHaveCount(0);
+});
+
+test('товар: сегмент «Иконка» → выбор → подсказка → submit → персистентность → правка', async ({ page }) => {
+  await loginAsTenantStaff(page);
+
+  // 1. Создание товара: вкладка «Иконка», выбор через пикер.
+  await gotoReady(page, '/admin/menu/products');
+  await expect(page.getByTestId(/^product-edit-/).first()).toBeVisible({ timeout: 15_000 });
+  await clickUntil(page, 'product-create-open', (t) =>
+    expect(page.getByTestId('product-form')).toBeVisible({ timeout: t }),
+  );
+  await submitWithRetry(
+    page,
+    'product-submit',
+    (t) => expect(page.getByTestId('product-form')).toHaveCount(0, { timeout: t }),
+    {
+      fill: async () => {
+        await page.getByTestId('product-name').fill('E2E Icon Burger');
+        await page.getByTestId('product-price').fill('250');
+        await page.getByTestId('product-media-icon').click();
+        await expect(page.getByTestId('icon-picker')).toBeVisible({ timeout: 10_000 });
+        await page.getByTestId('icon-search').fill('taco');
+        await expect(page.getByTestId('icon-option-fluent-emoji-taco')).toBeVisible({ timeout: 10_000 });
+        await page.getByTestId('icon-option-fluent-emoji-taco').click();
+        await expect(page.getByTestId('icon-selected')).toContainText('fluent-emoji:taco');
+      },
+    },
+  );
+  await expect(productRow(page, 'E2E Icon Burger')).toBeVisible();
+
+  // 2. Персистентность: reload → правка → иконка на месте, подсказка на вкладке.
+  await page.reload();
+  await expect(productRow(page, 'E2E Icon Burger')).toBeVisible({ timeout: 15_000 });
+  const editButton = productRow(page, 'E2E Icon Burger').getByTestId(/^product-edit-/);
+  await clickUntil(page, editButton, (t) => expect(page.getByTestId('product-form')).toBeVisible({ timeout: t }));
+  await expect(page.getByTestId('product-icon-preview')).toBeVisible();
+  await page.getByTestId('product-media-icon').click();
+  await expect(page.getByTestId('icon-selected')).toContainText('fluent-emoji:taco');
+  await expect(page.getByText('Иконка показывается на витрине, если фото не загружено')).toBeVisible();
+
+  // 3. Иконка не зависит от фото: сохранить без изменений (оба поля независимы).
+  await submitWithRetry(
+    page,
+    'product-submit',
+    (t) => expect(page.getByTestId('product-form')).toHaveCount(0, { timeout: t }),
+    {
+      fill: async () => {
+        await page.getByTestId('product-name').fill('E2E Icon Burger');
+        await page.getByTestId('product-price').fill('250');
+      },
+    },
+  );
+  await expect(productRow(page, 'E2E Icon Burger')).toContainText('250,00');
+
+  // 4. Уборка: удалить товар.
+  const deleteButton = productRow(page, 'E2E Icon Burger').getByTestId(/^product-delete-/);
+  await clickUntil(page, deleteButton, (t) => expect(page.getByTestId('confirm-delete')).toBeVisible({ timeout: t }));
+  await page.getByTestId('confirm-delete').click();
+  await expect(productRow(page, 'E2E Icon Burger')).toHaveCount(0);
+});

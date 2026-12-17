@@ -40,6 +40,25 @@
       </label>
     </div>
 
+    <!-- Иконка категории (A6): выбор через IconPicker в модалке, payload.icon. -->
+    <div class="flex flex-col gap-1" data-testid="category-icon-field">
+      <span class="text-sm font-medium text-ink-2">Иконка категории</span>
+      <div class="flex flex-wrap items-center gap-3">
+        <template v-if="icon">
+          <AppIcon :name="icon" :size="32" data-testid="category-icon-preview" />
+          <span class="text-xs text-ink-3" data-testid="category-icon-name">{{ icon }}</span>
+        </template>
+        <p v-else class="text-xs text-ink-3">Иконка не выбрана — на витрине будет иконка по умолчанию.</p>
+        <AppButton
+          variant="secondary"
+          size="sm"
+          :label="icon ? 'Изменить иконку' : 'Выбрать иконку'"
+          data-testid="category-icon-open"
+          @click="pickerOpen = true"
+        />
+      </div>
+    </div>
+
     <div class="flex items-center gap-3 sm:justify-end">
       <AppButton variant="ghost" label="Отмена" data-testid="category-cancel" @click="emit('cancel')" />
       <AppButton
@@ -54,10 +73,16 @@
     <p v-if="validationError" class="text-sm text-danger" data-testid="category-form-error">
       {{ validationError }}
     </p>
+
+    <!-- Пикер иконок: вложенная модалка поверх формы ( teleport в body — сверху). -->
+    <AppModal :open="pickerOpen" title="Иконка категории" @close="pickerOpen = false">
+      <IconPicker v-model="icon" />
+    </AppModal>
   </form>
 </template>
 
 <script setup lang="ts">
+import { computed, ref } from 'vue';
 import { isValidMenuSlug, slugify } from '../../../utils/slugify';
 import type { Category, CategoryPayload } from '../../../types/domains/menu';
 
@@ -79,6 +104,9 @@ const slug = ref(props.category?.slug ?? '');
 const description = ref(props.category?.description ?? '');
 const sortOrderInput = ref(String(props.category?.sortOrder ?? 0));
 const isActive = ref(props.category?.isActive ?? true);
+/** Иконка (A6): null — не задана; пикер выдаёт только валидные имена subset. */
+const icon = ref<string | null>(props.category?.icon ?? null);
+const pickerOpen = ref(false);
 const slugTouched = ref(Boolean(props.category));
 const validationError = ref<string | null>(null);
 
@@ -123,8 +151,8 @@ function onSubmit(): void {
     description: trimmedDescription || null,
     sortOrder: Number.isFinite(sortOrder) ? sortOrder : 0,
     isActive: isActive.value,
-    // Пикер и валидация формата icon — A5/A6; пока сохраняем существующее значение.
-    icon: props.category?.icon ?? null,
+    // Строка — установить, null — очистить (backend patch-семантика, mappers).
+    icon: icon.value,
   });
 }
 </script>

@@ -56,7 +56,7 @@
     <!-- Сетка превью: role=listbox/option, стрелки перемещают фокус, Enter выбирает -->
     <div
       v-if="visibleIcons.length > 0"
-      class="grid grid-cols-6 gap-2 sm:grid-cols-8"
+      class="grid max-h-72 grid-cols-6 gap-2 overflow-y-auto sm:grid-cols-8"
       role="listbox"
       aria-label="Иконки"
       @keydown="onGridKeydown"
@@ -109,7 +109,7 @@
  * Enter — выбор, Escape — сброс поиска), focus-visible на токенах бренда.
  *
  * Иконки рендерятся из subset (A4) — компонент полностью офлайн.
- * В формы не подключается до A6.
+ * Подключён к формам категории и товара (A6).
  */
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 // Явный импорт вместо авто-import Nuxt — компонент покрыт unit-тестами

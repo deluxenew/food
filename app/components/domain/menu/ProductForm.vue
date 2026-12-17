@@ -79,23 +79,62 @@
 
     <AppInput v-model="tagsInput" label="Теги (через запятую, максимум 20)" test-id="product-tags" />
 
+    <!-- Медиа товара (A6): сегмент «Фото | Иконка». Поля независимы: imageUrl
+         (фото) и icon (иконка) — оба уходят в payload. -->
     <div class="flex flex-col gap-2">
-      <span class="text-sm font-medium text-ink-2">Фото товара</span>
-      <input
-        type="file"
-        accept="image/png,image/jpeg,image/webp"
-        data-testid="product-photo"
-        class="text-sm text-ink-2"
-        @change="onPhotoChange"
-      />
-      <img
-        v-if="imageUrl"
-        :src="imageUrl"
-        :alt="`Превью фото: ${name || 'товар'}`"
-        data-testid="product-photo-preview"
-        class="h-24 w-24 rounded-lg border border-line object-cover"
-      />
-      <p v-if="photoError" class="text-sm text-danger" data-testid="product-photo-error">{{ photoError }}</p>
+      <div class="flex items-end justify-between gap-2">
+        <div class="flex gap-1 border-b border-line" role="tablist" aria-label="Медиа товара">
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="mediaTab === 'photo'"
+            data-testid="product-media-photo"
+            class="px-3 py-2 text-sm font-medium"
+            :class="mediaTab === 'photo' ? 'border-b-2 border-brand text-brand' : 'text-ink-3'"
+            @click="mediaTab = 'photo'"
+          >
+            Фото
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="mediaTab === 'icon'"
+            data-testid="product-media-icon"
+            class="px-3 py-2 text-sm font-medium"
+            :class="mediaTab === 'icon' ? 'border-b-2 border-brand text-brand' : 'text-ink-3'"
+            @click="mediaTab = 'icon'"
+          >
+            Иконка
+          </button>
+        </div>
+        <!-- Превью выбранной иконки — видно на обеих вкладках. -->
+        <div v-if="icon" class="flex items-center gap-2 pb-1" data-testid="product-icon-preview">
+          <AppIcon :name="icon" :size="24" />
+          <span class="text-xs text-ink-3">{{ icon }}</span>
+        </div>
+      </div>
+
+      <template v-if="mediaTab === 'photo'">
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          data-testid="product-photo"
+          class="text-sm text-ink-2"
+          @change="onPhotoChange"
+        />
+        <img
+          v-if="imageUrl"
+          :src="imageUrl"
+          :alt="`Превью фото: ${name || 'товар'}`"
+          data-testid="product-photo-preview"
+          class="h-24 w-24 rounded-lg border border-line object-cover"
+        />
+        <p v-if="photoError" class="text-sm text-danger" data-testid="product-photo-error">{{ photoError }}</p>
+      </template>
+      <template v-else>
+        <IconPicker v-model="icon" />
+        <p class="text-xs text-ink-3">Иконка показывается на витрине, если фото не загружено.</p>
+      </template>
     </div>
 
     <label class="flex items-center gap-2 text-sm text-ink-2">
@@ -121,6 +160,7 @@
 </template>
 
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue';
 import { isValidMenuSlug, slugify } from '../../../utils/slugify';
 import { formatAmount, toCents } from '../../../utils/money';
 import type { Category, Product, ProductPayload } from '../../../types/domains/menu';
@@ -173,6 +213,10 @@ const sortOrderInput = ref(String(props.product?.sortOrder ?? 0));
 const tagsInput = ref((props.product?.tags ?? []).join(', '));
 const isAvailable = ref(props.product ? !props.product.isStopList : true);
 const imageUrl = ref<string | null>(props.product?.imageUrl ?? null);
+/** Иконка (A6): независима от фото; пикер выдаёт только валидные имена subset. */
+const icon = ref<string | null>(props.product?.icon ?? null);
+/** Вкладка медиа-блока: «Фото» (загрузка, не меняется) или «Иконка» (пикер). */
+const mediaTab = ref<'photo' | 'icon'>('photo');
 const photoError = ref<string | null>(null);
 const slugTouched = ref(Boolean(props.product));
 const validationError = ref<string | null>(null);
@@ -303,8 +347,8 @@ function onSubmit(): void {
     priceCents,
     oldPriceCents,
     imageUrl: imageUrl.value,
-    // Пикер и валидация формата icon — A5/A6; пока сохраняем существующее значение.
-    icon: props.product?.icon ?? null,
+    // Строка — установить, null — очистить (backend patch-семантика, mappers).
+    icon: icon.value,
     preparationTimeMin: prepTime,
     weightGrams: weightResult.value,
     calories: caloriesResult.value,
