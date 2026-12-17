@@ -35,7 +35,7 @@
 | `POST /auth/customer-register?tenant=<slug>` | `{ name, email, phone, password }` | `BackendTokenPayload` |
 | `POST /auth/password-request` | `{ identifier }` (email или телефон) | `PasswordResetRequestResult` |
 | `POST /auth/password-reset` | `{ token, password }` | `{ message }` |
-| `POST /auth/logout` | `{ refreshToken }` (≥32 символа, иначе no-op) | 204 |
+| `POST /auth/logout` | `{ refreshToken }` (≥32 символа, иначе no-op) | 201 с пустым телом (дефолт Nest) |
 | `GET /auth/me` | — | `{ user: BackendAuthUser, plan }` |
 | `PATCH /auth/me` (B1/B3) | `ProfileUpdateRequest`: `{ name?, email?, phone?, currentPassword? }` (минимум одно поле; throttle 10/мин) | `{ user: BackendAuthUser }` → `AuthUser` через `mapAuthUser` |
 

@@ -42,6 +42,7 @@ Mock-режим включён по умолчанию (`NUXT_PUBLIC_ENABLE_MOCK
 | `npm test` | Vitest — юнит-тесты (stores, utils, services/api, mappers, interceptors) |
 | `npm run test:e2e` | Playwright E2E в mock-режиме (client-order, admin-menu, queue, platform, tenant-switch, guest-token, early-submit, platform-redirect, promo, admin-settings и др.) |
 | `npm run icons:generate` | PWA-иконки без внешних зависимостей |
+| `npm run icons:subset` | пересборка offline-подмножества Iconify (`app/assets/icons/*.json`) |
 
 Первый запуск e2e: `npx playwright install chromium`.
 
@@ -93,6 +94,14 @@ API-ответы (меню, заказы, очередь) не кэшируют�
   готов к подключению реальной 3D-сцены.
 - Push-уведомления — placeholder разрешения (реальный VAPID-push с backend).
 - UI-тексты на русском, валюта RUB, стили нейтральные (без сторонних UI-китов).
+- Иконки меню (A2–A8): у категорий и товаров поле `icon` (`set:name`, iconify); витрина
+  рендерит плитками, админ-формы — IconPicker. Источник — offline-подмножество
+  `app/assets/icons` (пересборка `npm run icons:subset`), запросов к api.iconify.design нет.
+- Профиль клиента (B3–B5): `/client/profile` — просмотр + редактирование
+  (`PATCH /auth/me`): гейт `currentPassword` при смене email/phone у аккаунта С паролем,
+  inline-ошибки 409/422/401 под полями; экшены `updateProfile`/`refreshUser` в auth-store.
+- Новых env-переменных эпики A/B не добавили: переключение mock/real осталось
+  `NUXT_PUBLIC_ENABLE_MOCKS` (см. `.env.example`).
 
 ## CI
 
