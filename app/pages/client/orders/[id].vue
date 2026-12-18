@@ -6,6 +6,7 @@ import { useUiStore } from '../../../stores/ui';
 import { ORDER_STATUS_META, isQueueDoneStatus, isReadyStatus } from '../../../composables/domain/orders/useOrderStatus';
 import { formatDateTime } from '../../../utils/dates';
 import { ordersApi, readOrderToken } from '../../../services/api/endpoints/orders';
+import { useReorder } from '../../../composables/domain/orders/useReorder';
 import OrderStatusTimeline from '../../../components/domain/orders/OrderStatusTimeline.vue';
 import type { Order } from '../../../types/domains/orders';
 
@@ -25,6 +26,9 @@ const queuePosition = ref<{ position: number; eta: number } | null>(null);
 /** Оценка доставки клиентом: null — не оценён. */
 const orderRating = ref<number | null>(null);
 const ratingBusy = ref(false);
+/** R1.4a: состояние повтора заказа. */
+const reorderBusy = ref(false);
+const reorderToast = ref<string | null>(null);
 let offRealtime: (() => void) | null = null;
 
 /** Оценка доступна для доставок в финальных статусах (backend сверяет DELIVERED). */
@@ -43,6 +47,27 @@ async function submitRating(stars: number): Promise<void> {
     uiStore.addToast(error instanceof Error ? error.message : 'Не удалось отправить оценку', 'danger');
   } finally {
     ratingBusy.value = false;
+  }
+}
+
+async function onReorder(): Promise<void> {
+  if (!order.value || reorderBusy.value) return;
+  reorderBusy.value = true;
+  reorderToast.value = null;
+  try {
+    const { repeat } = useReorder();
+    const outcome = await repeat(order.value, tenantStore.slug ?? '');
+    if (!outcome) {
+      reorderToast.value = 'Заказ относится к другой точке';
+    } else if (outcome.added === 0) {
+      reorderToast.value = 'Все позиции недоступны в текущем меню';
+    } else {
+      reorderToast.value = outcome.skipped > 0
+        ? `Добавлено ${outcome.added} позиций, ${outcome.skipped} недоступны`
+        : `Добавлено ${outcome.added} позиций в корзину`;
+    }
+  } finally {
+    reorderBusy.value = false;
   }
 }
 
@@ -156,6 +181,21 @@ watch(
           <AppMoney :amount="item.unitPrice * item.quantity" />
         </li>
       </ul>
+
+      <!-- R1.4a: повторить заказ с актуальными ценами/модификаторами -->
+      <div class="border-t border-line pt-3">
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          :data-testid="`reorder-${order.id}`"
+          :disabled="reorderBusy"
+          @click="onReorder"
+        >
+          {{ reorderBusy ? 'Загрузка…' : 'Повторить заказ' }}
+        </button>
+      </div>
+
+      <p v-if="reorderToast" class="text-sm text-ink-2" data-testid="reorder-toast">{{ reorderToast }}</p>
 
       <dl class="space-y-1 border-t border-line pt-3 text-sm">
         <div class="flex justify-between">

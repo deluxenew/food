@@ -179,6 +179,14 @@ OTP и Telegram (R1.2b/c): вход по коду — `OtpLoginForm` в `/client
   (открытая страница, имя + пароль min 8). Mock `staffRepository` повторяет
   одноразовость инвайта, RBAC, уникальность и защиту последнего OWNER.
 
+### Мои заказы (`pages/client/orders/*`)
+
+- Р1.4a: кнопка «Повторить» (`reorder-{orderId}`) в списке и детали: снапшот
+  позиций сопоставляется с актуальным меню по `productId` (fallback — имя),
+  цены/модификаторы берутся из текущего меню, недоступные позиции пропускаются
+  с тостом, при изменении цены — отдельный тост. Чистая функция — `app/utils/reorder.ts`,
+  композебл `useReorder` (tenant guard: заказ другой точки не добавляется).
+
 ### Доставка (`endpoints/delivery.ts`)
 
 - `GET /tenant/couriers` — курьеры (`BackendCourierRow[]`).
