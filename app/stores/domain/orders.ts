@@ -118,6 +118,29 @@ export const useOrdersStore = defineStore('orders', {
       }
     },
 
+    /**
+     * R1.5b: отмена клиентом (backend R1.5a). Обновляет и список, и current;
+     * ошибку пробрасываем — UI показывает причину (409/422/404).
+     */
+    async cancelByCustomer(
+      tenantSlug: string,
+      id: string,
+      reason: string,
+      opts: { version?: number; guestToken?: string } = {},
+    ): Promise<Order> {
+      this.error = null;
+      try {
+        const order = await ordersApi.cancelByCustomer(tenantSlug, id, reason, opts);
+        const index = this.orders.findIndex((entry) => entry.id === id);
+        if (index >= 0) this.orders[index] = order;
+        if (this.current?.id === id) this.current = order;
+        return order;
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'ORDER_CANCEL_FAILED';
+        throw error;
+      }
+    },
+
     setStatusFilter(status: OrderStatus | null): void {
       this.statusFilter = status;
     },

@@ -50,7 +50,14 @@ test('сердечко: избранное сохраняется после rel
 test('адрес из профиля доступен в checkout', async ({ page }) => {
   await register(page, 'addr-ui@example.com');
   await gotoReady(page, '/client/profile');
-  await page.getByTestId('address-add').click();
+
+  // Клик до гидрации ленивой страницы теряется — ретраим до появления формы.
+  const deadline = Date.now() + 20_000;
+  for (;;) {
+    await page.getByTestId('address-add').click();
+    if (await page.getByTestId('address-form-label').isVisible().catch(() => false)) break;
+    if (Date.now() >= deadline) throw new Error('форма адреса не открылась за 20s');
+  }
   await page.getByTestId('address-form-label').fill('Дом');
   await page.getByTestId('address-form-text').fill('ул. Тестовая, 5');
   await page.getByTestId('address-form-submit').click();

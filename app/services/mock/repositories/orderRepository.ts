@@ -8,7 +8,8 @@ import type {
   OrderStatus,
 } from '../../../types/domains/orders';
 import { orders } from '../data/orders';
-import { MockNotFoundError, simulateLatency } from '../mockMode';
+import { MockApiError, MockNotFoundError, simulateLatency } from '../mockMode';
+import { CANCEL_WINDOW_MIN, canCancelByCustomer, cancelInputError } from '../../../utils/order-cancel';
 import { PROMO_RATES } from '../../../stores/cart';
 
 function nextNumber(tenantSlug: string): number {
@@ -87,6 +88,8 @@ export const orderRepository = {
       number: nextNumber(tenantSlug),
       channel: checkout.channel,
       status: 'created',
+      /** R1.5b: версия с первого заказа — оптимистичная блокировка и отмена (как backend). */
+      version: 1,
       paymentStatus: checkout.paymentMethodId ? 'paid' : 'pending',
       items: items.map((item) => ({
         productId: item.productId,
@@ -126,6 +129,36 @@ export const orderRepository = {
     if (status === 'cancelled') {
       order.paymentStatus = order.paymentStatus === 'paid' ? 'refunded' : order.paymentStatus;
     }
+    return { ...order };
+  },
+
+  /**
+   * R1.5b: отмена клиентом — mock-паритет POST /orders/:id/cancel-by-customer.
+   * Правила (статус CREATED/CONFIRMED, окно, причина, version) — как у
+   * backend R1.5a; fetch-слой и UI видят те же коды 404/409/422.
+   */
+  async cancelByCustomer(
+    tenantSlug: string,
+    id: string,
+    reason: string,
+    opts: { version?: number } = {},
+  ): Promise<Order> {
+    await simulateLatency();
+    const order = orders.find((item) => item.tenantSlug === tenantSlug && item.id === id);
+    if (!order) throw new MockApiError(404, 'Заказ не найден');
+
+    const inputError = cancelInputError(reason, opts.version, order.version);
+    if (inputError) {
+      throw new MockApiError(opts.version !== undefined && order.version !== opts.version ? 409 : 422, inputError);
+    }
+    if (!canCancelByCustomer(order, { windowMin: CANCEL_WINDOW_MIN })) {
+      throw new MockApiError(409, 'Отмена доступна только для созданного/подтверждённого заказа в окне отмены');
+    }
+
+    order.status = 'cancelled';
+    order.paymentStatus = order.paymentStatus === 'paid' ? 'refunded' : order.paymentStatus;
+    order.version = (order.version ?? 1) + 1;
+    order.updatedAt = new Date().toISOString();
     return { ...order };
   },
 

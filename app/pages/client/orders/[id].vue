@@ -8,6 +8,7 @@ import { formatDateTime } from '../../../utils/dates';
 import { ordersApi, readOrderToken } from '../../../services/api/endpoints/orders';
 import { useReorder } from '../../../composables/domain/orders/useReorder';
 import OrderStatusTimeline from '../../../components/domain/orders/OrderStatusTimeline.vue';
+import OrderCancelControl from '../../../components/domain/orders/OrderCancelControl.vue';
 import type { Order } from '../../../types/domains/orders';
 
 definePageMeta({ layout: 'client' });
@@ -29,6 +30,8 @@ const ratingBusy = ref(false);
 /** R1.4a: состояние повтора заказа. */
 const reorderBusy = ref(false);
 const reorderToast = ref<string | null>(null);
+/** R1.5b: гостевой токен из ссылки — нужен для отмены без JWT. */
+const guestToken = ref<string | undefined>(undefined);
 let offRealtime: (() => void) | null = null;
 
 /** Оценка доступна для доставок в финальных статусах (backend сверяет DELIVERED). */
@@ -71,6 +74,12 @@ async function onReorder(): Promise<void> {
   }
 }
 
+/** R1.5b: после отмены перерисовываем деталь (статус/версия пришли из API). */
+function onCancelled(updated: Order): void {
+  order.value = updated;
+  queuePosition.value = null;
+}
+
 onMounted(async () => {
   if (!tenantStore.slug) {
     loading.value = false;
@@ -78,9 +87,9 @@ onMounted(async () => {
   }
   // Гостевой токен из ссылки (?token=...): работает на другом устройстве.
   const queryToken = route.query['token'];
-  const guestToken = typeof queryToken === 'string' && queryToken.length > 0 ? queryToken : undefined;
+  guestToken.value = typeof queryToken === 'string' && queryToken.length > 0 ? queryToken : undefined;
   const orderId = String(route.params['id'] ?? '');
-  order.value = await orders.loadById(orderId, { guestToken });
+  order.value = await orders.loadById(orderId, { guestToken: guestToken.value });
   loading.value = false;
   if (!order.value) {
     throw createError({ statusCode: 404, statusMessage: 'Заказ не найден' });
@@ -95,12 +104,12 @@ onMounted(async () => {
   }
   // Токен сохранён локально — убираем из адреса, чтобы не светить его
   // в истории браузера и при шаринге ссылки.
-  if (guestToken) {
+  if (guestToken.value) {
     void router.replace({ path: route.path });
   }
 
   // Realtime-трекинг заказа (mock-режим: connectClientOrder — no-op).
-  const orderToken = guestToken ?? readOrderToken(orderId) ?? null;
+  const orderToken = guestToken.value ?? readOrderToken(orderId) ?? null;
   realtime.connectClientOrder({ tenantSlug: tenantStore.slug, orderId, orderToken });
   offRealtime = realtime.on((event, payload) => {
     if (payload['orderId'] !== orderId) return;
@@ -196,6 +205,15 @@ watch(
       </div>
 
       <p v-if="reorderToast" class="text-sm text-ink-2" data-testid="reorder-toast">{{ reorderToast }}</p>
+
+      <!-- R1.5b: отмена заказа клиентом (только CREATED/CONFIRMED в окне) -->
+      <OrderCancelControl
+        v-if="order"
+        :order="order"
+        :tenant-slug="tenantStore.slug ?? ''"
+        :guest-token="guestToken"
+        @cancelled="onCancelled"
+      />
 
       <dl class="space-y-1 border-t border-line pt-3 text-sm">
         <div class="flex justify-between">

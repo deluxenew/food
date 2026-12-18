@@ -171,6 +171,35 @@ export const ordersApi = {
     return mapOrder(row, tenantSlug);
   },
 
+  /**
+   * R1.5b: отмена заказа клиентом (backend R1.5a). Guest-токен — из ссылки
+   * или localStorage; version подтягивается, если вызывающий не передал.
+   */
+  async cancelByCustomer(
+    tenantSlug: string,
+    id: string,
+    reason: string,
+    opts: { version?: number; guestToken?: string } = {},
+  ): Promise<Order> {
+    if (isMockMode()) return orderRepository.cancelByCustomer(tenantSlug, id, reason, opts);
+    const token = opts.guestToken ?? readOrderToken(id) ?? undefined;
+    let version = opts.version;
+    if (version === undefined) {
+      try {
+        version = (await ordersApi.getById(tenantSlug, id, token ? { guestToken: token } : undefined)).version;
+      } catch {
+        version = undefined;
+      }
+    }
+    const row = await apiFetch<BackendOrderResponse>(`/orders/${encodeURIComponent(id)}/cancel-by-customer`, {
+      tenantSlug,
+      method: 'POST',
+      query: token ? { token } : undefined,
+      body: { reason, ...(version !== undefined ? { version } : {}) },
+    });
+    return mapOrder(row, tenantSlug);
+  },
+
   /** Уже оставленная оценка заказа (null — не оценён). Публичный, витрина. */
   async getOrderRating(tenantSlug: string, orderId: string): Promise<number | null> {
     if (isMockMode()) return orderRepository.getRating(orderId);

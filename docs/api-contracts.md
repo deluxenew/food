@@ -187,6 +187,13 @@ OTP и Telegram (R1.2b/c): вход по коду — `OtpLoginForm` в `/client
   с тостом, при изменении цены — отдельный тост. Чистая функция — `app/utils/reorder.ts`,
   композебл `useReorder` (tenant guard: заказ другой точки не добавляется).
 
+- R1.5b: «Отменить заказ» (`order-cancel-{orderId}`) в списке/детали — только
+  для `created`/`accepted` в окне 5 минут (backend R1.5a). Форма причины
+  (`order-cancel-reason-*` / `order-cancel-confirm-*`) с маппингом 404/409/422;
+  после успеха статус/version обновляются в store и детали. Guest-токен из
+  `?token=`/localStorage пробрасывается в `cancelByCustomer`. Чистые правила —
+  `app/utils/order-cancel.ts`, mock-паритет — `orderRepository.cancelByCustomer`.
+
 ### Избранное и адреса (`endpoints/favorites.ts`, `endpoints/addresses.ts`, R1.4c)
 
 - `GET/POST/DELETE /client/favorites` + `GET/POST/PATCH/DELETE /client/addresses`

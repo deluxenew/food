@@ -13,21 +13,26 @@
       </div>
       <AppMoney :amount="order.total" class="shrink-0 text-sm font-semibold" />
     </NuxtLink>
-    <button
-      type="button"
-      class="btn btn-secondary btn-sm shrink-0"
-      :data-testid="`reorder-${order.id}`"
-      :disabled="busy"
-      @click="onReorder"
-    >
-      {{ busy ? '…' : 'Повторить' }}
-    </button>
+    <div class="flex shrink-0 flex-col gap-1">
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm"
+        :data-testid="`reorder-${order.id}`"
+        :disabled="busy"
+        @click="onReorder"
+      >
+        {{ busy ? '…' : 'Повторить' }}
+      </button>
+      <!-- R1.5b: отмена клиентом (только в окне отмены) -->
+      <OrderCancelControl :order="order" :tenant-slug="tenant.slug ?? ''" />
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ORDER_STATUS_META } from '../../../composables/domain/orders/useOrderStatus';
 import { useReorder } from '../../../composables/domain/orders/useReorder';
+import OrderCancelControl from './OrderCancelControl.vue';
 import { useTenantStore } from '../../../stores/tenant';
 import { formatDateTime } from '../../../utils/dates';
 import type { Order } from '../../../types/domains/orders';
