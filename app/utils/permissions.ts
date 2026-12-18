@@ -47,6 +47,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     'menu:read',
     'orders:read',
   ],
+  // R1.1b: курьер видит только свои доставки и заработок (кабинет /courier).
+  courier: ['delivery:read_own', 'delivery:accept', 'delivery:update_own', 'courier:earnings'],
 };
 
 export function hasPermission(role: UserRole | null, permission: Permission): boolean {
@@ -65,11 +67,12 @@ export function roleAllowed(role: UserRole | null, required: readonly UserRole[]
   return required.includes(role);
 }
 
-export const AREA_LOGIN_PATHS: Record<'admin' | 'platform', string> = {
+export const AREA_LOGIN_PATHS: Record<'admin' | 'platform' | 'courier', string> = {
   admin: '/admin/login',
   platform: '/platform/login',
+  courier: '/courier/login',
 };
 
-export function loginPathForArea(area: 'admin' | 'platform'): string {
+export function loginPathForArea(area: 'admin' | 'platform' | 'courier'): string {
   return AREA_LOGIN_PATHS[area];
 }

@@ -18,11 +18,17 @@ export default defineNuxtRouteMiddleware((to) => {
   auth.hydrate();
 
   if (!auth.isAuthenticated) {
-    const area = to.path.startsWith('/platform') ? 'platform' : 'admin';
+    const area = to.path.startsWith('/platform') ? 'platform' : to.path.startsWith('/courier') ? 'courier' : 'admin';
     return navigateTo({
       path: loginPathForArea(area),
       query: { redirect: to.fullPath },
     });
+  }
+
+  // R1.1b: не-курьер в курьерской зоне → на логин курьера (не 403: у него
+  // может быть сессия другой зоны, вход курьером её заменит).
+  if (to.path.startsWith('/courier') && auth.role !== 'courier') {
+    return navigateTo({ path: '/courier/login', query: { redirect: to.fullPath } });
   }
 
   if (!roleAllowed(auth.role, required)) {

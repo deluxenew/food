@@ -10,12 +10,13 @@ import { loginPathForArea } from '../utils/permissions';
 export default defineNuxtRouteMiddleware((to) => {
   const isAdminArea = to.path.startsWith('/admin');
   const isPlatformArea = to.path.startsWith('/platform');
-  if (!isAdminArea && !isPlatformArea) {
+  const isCourierArea = to.path.startsWith('/courier');
+  if (!isAdminArea && !isPlatformArea && !isCourierArea) {
     return;
   }
 
   // Login-страницы зон открыты всем.
-  if (to.path === '/admin/login' || to.path === '/admin/register' || to.path === '/platform/login') {
+  if (to.path === '/admin/login' || to.path === '/admin/register' || to.path === '/platform/login' || to.path === '/courier/login') {
     return;
   }
 
@@ -23,7 +24,7 @@ export default defineNuxtRouteMiddleware((to) => {
   auth.hydrate();
 
   if (!auth.isAuthenticated) {
-    const area = isPlatformArea ? 'platform' : 'admin';
+    const area = isPlatformArea ? 'platform' : isCourierArea ? 'courier' : 'admin';
     return navigateTo({
       path: loginPathForArea(area),
       query: { redirect: to.fullPath },

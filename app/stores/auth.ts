@@ -23,6 +23,7 @@ export const useAuthStore = defineStore('auth', {
     isTenantStaff: (state): boolean =>
       state.session?.user.role === 'tenant_owner' || state.session?.user.role === 'tenant_manager',
     isPlatformAdmin: (state): boolean => state.session?.user.role === 'platform_admin',
+    isCourier: (state): boolean => state.session?.user.role === 'courier',
   },
 
   actions: {

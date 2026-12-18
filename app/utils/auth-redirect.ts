@@ -28,5 +28,9 @@ export function resolveStaffLoginTarget(role: UserRole | null, target: string): 
   if (role === 'tenant_owner' || role === 'tenant_manager') {
     return target.startsWith('/platform') ? ADMIN_HOME : target;
   }
+  // R1.1b: курьер после входа всегда в своём кабинете.
+  if (role === 'courier') {
+    return target.startsWith('/courier') ? target : '/courier';
+  }
   return target;
 }

@@ -204,10 +204,25 @@ export interface BackendQueueEntry {
 
 export interface BackendDeliveryRow {
   id: string;
+  /** R1.1a: алиас id в курьерских ответах. */
+  deliveryId?: string;
   orderId: string;
   status: string;
   courierId: string | null;
   courierName: string | null;
+  /** R1.1a: клиент заказа (карточка customers). */
+  customerName?: string | null;
+  customerPhone?: string | null;
+  /** R1.1a: сумма заказа строкой рублей. */
+  amount?: string;
+  /** R1.1a: тариф доставки строкой (дубль fee). */
+  tariff?: string;
+  createdAt?: string;
+  deliveryAddressText?: string | null;
+  lat?: number | null;
+  lon?: number | null;
+  /** R1.1a: только деталь — история статусов по таймстампам. */
+  history?: Array<{ status: string; at: string }>;
   distanceMeters: number | null;
   estimatedMinutes: number | null;
   actualMinutes: number | null;
@@ -216,6 +231,15 @@ export interface BackendDeliveryRow {
   assignedAt: string | null;
   pickedUpAt: string | null;
   deliveredAt: string | null;
+}
+
+/** R1.1a: ответ GET /courier/earnings (деньги — строки рублей). */
+export interface BackendCourierEarnings {
+  deliveriesCount: number;
+  totalTariff: string;
+  totalTips: string;
+  total: string;
+  period: { from: string; to: string };
 }
 
 export interface BackendCourierRow {

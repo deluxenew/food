@@ -31,7 +31,8 @@ export default defineNuxtPlugin(() => {
   }
 
   function isStaffRole(): boolean {
-    return auth.role === 'tenant_owner' || auth.role === 'tenant_manager';
+    // R1.1b: курьер тоже на /staff (backend STAFF_ROLES включает COURIER).
+    return auth.role === 'tenant_owner' || auth.role === 'tenant_manager' || auth.role === 'courier';
   }
 
   /** Синхронизирует соединения с текущей ролью/тенантом. */

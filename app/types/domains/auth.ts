@@ -1,6 +1,6 @@
 import type { ID, ISODateTime, TenantSlug } from '../common';
 
-export type UserRole = 'client' | 'tenant_owner' | 'tenant_manager' | 'platform_admin';
+export type UserRole = 'client' | 'tenant_owner' | 'tenant_manager' | 'platform_admin' | 'courier';
 
 export interface AuthUser {
   id: ID;

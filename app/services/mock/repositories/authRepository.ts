@@ -219,11 +219,14 @@ export const authRepository = {
       throw new Error('EMAIL_REQUIRED');
     }
     // N7: manager@ → tenant_manager (read-only в настройках), admin@ → platform_admin.
+    // R1.1b: courier@ → courier (кабинет курьера; как демо-курьер backend-сида).
     const role: AuthUser['role'] = email.startsWith('admin@')
       ? 'platform_admin'
-      : email.startsWith('manager@')
-        ? 'tenant_manager'
-        : 'tenant_owner';
+      : email.startsWith('courier@')
+        ? 'courier'
+        : email.startsWith('manager@')
+          ? 'tenant_manager'
+          : 'tenant_owner';
     return sessionFor(buildUser(email, role));
   },
 

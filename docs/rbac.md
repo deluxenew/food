@@ -8,6 +8,7 @@
 | `tenant_owner` | /admin | полный контроль тенанта (меню, заказы, настройки) |
 | `tenant_manager` | /admin | операционка без настроек тенанта |
 | `platform_admin` | /platform | SaaS-владелец: тенанты, биллинг, аудит |
+| `courier` | /courier | курьерский кабинет: свои доставки + свободные, заработок (R1.1b) |
 
 ## Матрица прав
 
@@ -18,10 +19,11 @@
 
 ## Middleware
 
-1. `auth.global.ts` — защищает `/admin` и `/platform` (кроме login-страниц);
-   нет сессии → редирект на `/admin/login` или `/platform/login` с `?redirect=`.
+1. `auth.global.ts` — защищает `/admin`, `/platform` и `/courier` (кроме login-страниц);
+   нет сессии → редирект на login зоны с `?redirect=`.
 2. `rbac.ts` — именной middleware для страниц: `definePageMeta({ rbac: [...] })`;
-   роль пользователя должна входить в список, иначе 403.
+   роль пользователя должна входить в список, иначе 403. Исключение — зона
+   `/courier`: аутентифицированный не-курьер редиректится на `/courier/login`.
 3. `tenant.global.ts` — резолвит тенант до входа в зону.
 
 ## Компонент
@@ -33,5 +35,6 @@
 
 `app/services/mock/repositories/authRepository.ts` (префикс email):
 `admin@…` → `platform_admin`; `manager@…` → `tenant_manager` (операционка,
-настройки read-only); любой другой email → `tenant_owner` (привязан к
+настройки read-only); `courier@…` → `courier` (кабинет курьера, R1.1b);
+любой другой email → `tenant_owner` (привязан к
 `demo-shaurma`). Пароль любой непустой. Демо-учётки — в README.md.

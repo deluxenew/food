@@ -167,6 +167,19 @@ reset-токены пользователя (F2).
   доставки (frontend находит его по `orderId` через GET /tenant/delivery).
 - `PATCH /tenant/delivery/:id/status` — `{ status: PICKED_UP|DELIVERING|DELIVERED }`.
 
+### Курьерский кабинет (`endpoints/courier.ts`, R1.1b)
+
+- `GET /courier/delivery` — свои задания + свободные WAITING (`BackendDeliveryRow[]` → `CourierTask[]`).
+- `GET /courier/delivery/:id` — деталь своего назначения (+ `history`); чужая → 404.
+- `POST /courier/delivery/:id/accept` — принять свободное задание (204/201 по backend).
+- `PATCH /tenant/delivery/:id/status` — цепочка курьера `assigned→picked_up→delivering→delivered`.
+- `GET /courier/earnings?from&to` — `{ deliveriesCount, totalTariff, totalTips, total, period }` (строки → копейки в домене).
+
+Роль `courier` отдельна (backend `COURIER`); зона `/courier` защищена глобально +
+`rbac: ['courier']`, не-курьер → `/courier/login`. Realtime: курьер на `/staff`
+(плагин подключает роль `courier`), события `delivery:*` перезагружают ленту.
+Mock: `courierRepository` (sessionStorage) — паритет accept/цепочки/earnings/404.
+
 ### Платежи и подписки (`endpoints/payments.ts`)
 
 - `GET /payments` — платежи точки (`BackendPaymentResponse[]`).

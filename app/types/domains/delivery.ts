@@ -1,4 +1,4 @@
-import type { ID, ISODateTime } from '../common';
+import type { ID, ISODateTime, MoneyCents } from '../common';
 
 export type CourierStatus = 'free' | 'busy' | 'offline';
 
@@ -40,4 +40,42 @@ export interface DeliveryAssignment {
   status: DeliveryAssignmentStatus;
   etaMinutes: number | null;
   updatedAt: ISODateTime;
+}
+
+/* --------------------------- R1.1b: кабинет курьера --------------------------- */
+
+/** Статус задачи курьера — зеркало backend-цепочки (lowercase на фронте). */
+export type CourierTaskStatus = 'waiting' | 'assigned' | 'picked_up' | 'delivering' | 'delivered' | 'cancelled';
+
+export interface CourierTaskHistoryEntry {
+  status: CourierTaskStatus;
+  at: ISODateTime;
+}
+
+/** Задание доставки в кабинете курьера (GET /courier/delivery). */
+export interface CourierTask {
+  deliveryId: ID;
+  orderId: ID;
+  status: CourierTaskStatus;
+  customerName: string | null;
+  customerPhone: string | null;
+  addressText: string | null;
+  lat: number | null;
+  lon: number | null;
+  /** Сумма заказа, копейки. */
+  amount: MoneyCents;
+  /** Тариф доставки, копейки. */
+  tariff: MoneyCents;
+  createdAt: ISODateTime;
+  /** Только в детали (GET /courier/delivery/:id). */
+  history?: CourierTaskHistoryEntry[];
+}
+
+/** Заработок курьера за период (GET /courier/earnings); деньги — копейки. */
+export interface CourierEarnings {
+  deliveriesCount: number;
+  totalTariff: MoneyCents;
+  totalTips: MoneyCents;
+  total: MoneyCents;
+  period: { from: string; to: string };
 }

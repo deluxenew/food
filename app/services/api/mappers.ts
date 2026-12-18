@@ -32,7 +32,7 @@ import type {
   ProductWithModifiers,
 } from '../../types/domains/menu';
 import type { KitchenStation, QueueItem, QueueItemStatus } from '../../types/domains/queue';
-import type { Courier, DeliveryAssignment, DeliveryAssignmentStatus } from '../../types/domains/delivery';
+import type { Courier, CourierEarnings, CourierTask, CourierTaskStatus, DeliveryAssignment, DeliveryAssignmentStatus } from '../../types/domains/delivery';
 import type {
   Payment,
   PaymentMethod,
@@ -52,6 +52,7 @@ import type {
   BackendAdminProductRow,
   BackendAuthUser,
   BackendAuditRow,
+  BackendCourierEarnings,
   BackendCourierRow,
   BackendCreateOrderBody,
   BackendDeliveryRow,
@@ -89,7 +90,8 @@ const ROLE_MAP: Record<string, UserRole> = {
   MANAGER: 'tenant_manager',
   // STAFF прижат к tenant_manager: отдельной роли во фронтенде нет.
   STAFF: 'tenant_manager',
-  COURIER: 'client',
+  // R1.1b: курьер — отдельная роль кабинета /courier (ранее прижат к client).
+  COURIER: 'courier',
   CUSTOMER: 'client',
 };
 
@@ -565,6 +567,70 @@ export function mapDelivery(row: BackendDeliveryRow): DeliveryAssignment {
     status: mapDeliveryStatus(row.status),
     etaMinutes: row.estimatedMinutes,
     updatedAt: row.deliveredAt ?? row.pickedUpAt ?? row.assignedAt ?? new Date().toISOString(),
+  };
+}
+
+/* --------------------- R1.1b: кабинет курьера --------------------- */
+
+const COURIER_TASK_STATUS_MAP: Record<string, CourierTaskStatus> = {
+  WAITING: 'waiting',
+  ASSIGNED: 'assigned',
+  PICKED_UP: 'picked_up',
+  DELIVERING: 'delivering',
+  DELIVERED: 'delivered',
+  CANCELLED: 'cancelled',
+};
+
+export function mapCourierTaskStatus(status: string): CourierTaskStatus {
+  return COURIER_TASK_STATUS_MAP[status] ?? 'waiting';
+}
+
+/** Следующий статус цепочки курьера (null — терминальный/недоступный). */
+export const COURIER_NEXT_STATUS: Record<CourierTaskStatus, CourierTaskStatus | null> = {
+  waiting: null, // сначала accept (ASSIGNED ставит backend)
+  assigned: 'picked_up',
+  picked_up: 'delivering',
+  delivering: 'delivered',
+  delivered: null,
+  cancelled: null,
+};
+
+/** Фронтенд-статус задачи → backend-enum для PATCH /tenant/delivery/:id/status. */
+export function toCourierTaskBackendStatus(status: CourierTaskStatus): string {
+  const map: Partial<Record<CourierTaskStatus, string>> = {
+    picked_up: 'PICKED_UP',
+    delivering: 'DELIVERING',
+    delivered: 'DELIVERED',
+  };
+  const mapped = map[status];
+  if (!mapped) throw new Error(`Статус курьера "${status}" не отправляется в backend`);
+  return mapped;
+}
+
+export function mapCourierTask(row: BackendDeliveryRow): CourierTask {
+  return {
+    deliveryId: row.deliveryId ?? row.id,
+    orderId: row.orderId,
+    status: mapCourierTaskStatus(row.status),
+    customerName: row.customerName ?? null,
+    customerPhone: row.customerPhone ?? null,
+    addressText: row.deliveryAddressText ?? mapAddressText(row.deliveryAddress),
+    lat: row.lat ?? null,
+    lon: row.lon ?? null,
+    amount: toCents(row.amount ?? '0.00'),
+    tariff: toCents(row.tariff ?? row.fee ?? '0.00'),
+    createdAt: row.createdAt ?? row.assignedAt ?? new Date().toISOString(),
+    history: row.history?.map((h) => ({ status: mapCourierTaskStatus(h.status), at: h.at })),
+  };
+}
+
+export function mapCourierEarnings(row: BackendCourierEarnings): CourierEarnings {
+  return {
+    deliveriesCount: row.deliveriesCount,
+    totalTariff: toCents(row.totalTariff),
+    totalTips: toCents(row.totalTips),
+    total: toCents(row.total),
+    period: row.period,
   };
 }
 
