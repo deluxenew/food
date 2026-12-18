@@ -24,6 +24,8 @@ import {
 import { mapPasswordError, validatePasswordForm, type PasswordFormValues, type PasswordFormErrors } from '../../utils/password-validation';
 import type { ProfileUpdateRequest } from '../../types/domains/auth';
 import TelegramLinkBlock from '../../components/domain/auth/TelegramLinkBlock.vue';
+import FavoritesBlock from '../../components/domain/auth/FavoritesBlock.vue';
+import AddressesBlock from '../../components/domain/auth/AddressesBlock.vue';
 
 definePageMeta({ layout: 'client' });
 
@@ -380,6 +382,18 @@ async function onSubmitPassword(): Promise<void> {
           {{ auth.user.hasPassword ? 'Сменить пароль' : 'Установить пароль' }}
         </AppButton>
       </form>
+    </div>
+
+    <!-- R1.4c: избранное и адресная книга клиента. -->
+    <div v-if="auth.user" class="card mt-4 flex flex-col gap-3 p-4">
+      <section data-testid="profile-favorites">
+        <h2 class="mb-2 text-base font-semibold text-ink-1">Избранное</h2>
+        <FavoritesBlock />
+      </section>
+      <section class="border-t border-line pt-3" data-testid="profile-addresses">
+        <h2 class="mb-2 text-base font-semibold text-ink-1">Адреса доставки</h2>
+        <AddressesBlock />
+      </section>
     </div>
 
     <!-- R1.2c: привязка Telegram (уведомления о заказах). -->

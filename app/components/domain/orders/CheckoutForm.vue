@@ -30,6 +30,27 @@
       data-testid="checkout-address"
       :error="errors.deliveryAddress"
     />
+    <!-- R1.4c: выбор сохранённого адреса и сохранение нового -->
+    <div v-if="channel === 'delivery' && auth.isAuthenticated" class="flex flex-col gap-2 rounded-lg border border-line p-3">
+      <label class="flex flex-col gap-1 text-sm">
+        <span class="font-medium text-ink-2">Сохранённый адрес</span>
+        <select
+          :value="selectedAddressId"
+          class="rounded-lg border border-line bg-surface px-3 py-2 text-ink-1"
+          data-testid="checkout-address-picker"
+          @change="onPickAddress"
+        >
+          <option value="">— не выбран —</option>
+          <option v-for="address in addresses.items" :key="address.id" :value="address.id">
+            {{ address.label }}: {{ address.text }}
+          </option>
+        </select>
+      </label>
+      <label class="flex items-center gap-2 text-sm text-ink-2">
+        <input v-model="saveAddress" type="checkbox" data-testid="checkout-address-save" />
+        Сохранить этот адрес в книге адресов
+      </label>
+    </div>
     <AppInput v-model="values.promoCode" label="Промокод" placeholder="SHAWARMA10" />
     <AppInput v-model="values.note" label="Комментарий к заказу" />
 
@@ -67,6 +88,9 @@ import { useCart } from '../../../composables/useCart';
 import { useCheckout, type CheckoutFormValues } from '../../../composables/domain/orders/useCheckout';
 import { usePayments } from '../../../composables/domain/payments/usePayments';
 import OtpLoginForm from '../auth/OtpLoginForm.vue';
+import { useAuthStore } from '../../../stores/auth';
+import { useTenantStore } from '../../../stores/tenant';
+import { useAddressesStore } from '../../../stores/addresses';
 import type { AuthSession } from '../../../types/domains/auth';
 import type { Order } from '../../../types/domains/orders';
 
@@ -81,6 +105,23 @@ const emit = defineEmits<{
 const cart = useCart();
 const checkout = useCheckout(() => props.tenantSlug);
 const payments = usePayments(() => props.tenantSlug);
+const auth = useAuthStore();
+const tenant = useTenantStore();
+const addresses = useAddressesStore();
+/** R1.4c: выбранный сохранённый адрес и флаг сохранения нового. */
+const selectedAddressId = ref('');
+const saveAddress = ref(false);
+
+onMounted(() => {
+  if (auth.isAuthenticated) void addresses.load(tenant.slug ?? '').catch(() => undefined);
+});
+
+function onPickAddress(event: Event): void {
+  const id = (event.target as HTMLSelectElement).value;
+  selectedAddressId.value = id;
+  const address = addresses.items.find((item) => item.id === id);
+  if (address) values.deliveryAddress = address.text;
+}
 
 const channel = computed(() => cart.channel.value);
 const setChannel = cart.setChannel;
@@ -124,6 +165,12 @@ async function onSubmit(): Promise<void> {
     errors.value = result.errors;
     formError.value = result.error ?? null;
     if (result.order) {
+      // R1.4c: сохраняем новый адрес по явному выбору пользователя (после заказа).
+      if (saveAddress.value && auth.isAuthenticated && values.deliveryAddress.trim()) {
+        void addresses
+          .add(tenant.slug ?? '', { label: 'Адрес доставки', text: values.deliveryAddress.trim() })
+          .catch(() => undefined);
+      }
       // Сначала emit (редирект), потом очистка корзины — иначе очистка
       // размонтирует форму до emit и navigation потеряется.
       emit('submitted', result.order);

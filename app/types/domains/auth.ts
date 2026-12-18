@@ -76,6 +76,25 @@ export interface PasswordResetRequestResult {
 
 export type StaffRole = 'TENANT_OWNER' | 'MANAGER' | 'STAFF' | 'COURIER';
 
+/** R1.4b: краткая карточка товара в избранном. */
+export interface Favorite {
+  productId: string;
+  name: string;
+  slug: string;
+  imageUrl: string | null;
+  basePrice: number;
+  createdAt: string;
+}
+
+/** R1.4b: адрес из адресной книги клиента (копейки не участвуют). */
+export interface Address {
+  id: string;
+  label: string;
+  text: string;
+  lat?: number;
+  lon?: number;
+}
+
 export interface StaffMember {
   id: string;
   name: string;

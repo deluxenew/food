@@ -187,6 +187,15 @@ OTP и Telegram (R1.2b/c): вход по коду — `OtpLoginForm` в `/client
   с тостом, при изменении цены — отдельный тост. Чистая функция — `app/utils/reorder.ts`,
   композебл `useReorder` (tenant guard: заказ другой точки не добавляется).
 
+### Избранное и адреса (`endpoints/favorites.ts`, `endpoints/addresses.ts`, R1.4c)
+
+- `GET/POST/DELETE /client/favorites` + `GET/POST/PATCH/DELETE /client/addresses`
+  (бэкенд R1.4b). ♡ на `ProductCard` — оптимистичный toggle с откатом при ошибке;
+  разделы профиля `profile-favorites`/`profile-addresses` (CRUD, лимит 10);
+  checkout — `checkout-address-picker` (подстановка текста адреса) и
+  `checkout-address-save` (сохранение после оформления). Stores tenant-scoped
+  (сброс при смене сессии/тенанта), mock-репозитории в sessionStorage.
+
 ### Доставка (`endpoints/delivery.ts`)
 
 - `GET /tenant/couriers` — курьеры (`BackendCourierRow[]`).

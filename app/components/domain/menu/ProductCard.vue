@@ -32,9 +32,23 @@
       <h3 class="text-sm font-semibold text-ink-1">
         <NuxtLink :to="`/client/menu/${product.slug}`" class="hover:text-brand" data-testid="product-link">{{ product.name }}</NuxtLink>
       </h3>
-      <span v-if="product.tags.length" class="rounded bg-brand-soft px-1.5 py-0.5 text-xs text-brand">
-        {{ product.tags[0] }}
-      </span>
+      <div class="flex items-center gap-1">
+        <button
+          type="button"
+          class="px-1 text-xl leading-none"
+          :class="favorites.has(product.id) ? 'text-danger' : 'text-ink-3'"
+          :aria-label="favorites.has(product.id) ? 'Убрать из избранного' : 'В избранное'"
+          :aria-pressed="favorites.has(product.id)"
+          :data-testid="`favorite-toggle-${product.id}`"
+          :disabled="favoriteBusy"
+          @click="onFavorite"
+        >
+          {{ favorites.has(product.id) ? '♥' : '♡' }}
+        </button>
+        <span v-if="product.tags.length" class="rounded bg-brand-soft px-1.5 py-0.5 text-xs text-brand">
+          {{ product.tags[0] }}
+        </span>
+      </div>
     </div>
     <p v-if="product.description" class="line-clamp-2 text-xs text-ink-3">{{ product.description }}</p>
     <!-- Чипы веса/калорий (A8): нейтральные (bg-surface-3, text-ink-3). -->
@@ -67,9 +81,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useCart } from '../../../composables/useCart';
 import { useUiStore } from '../../../stores/ui';
+import { useFavoritesStore } from '../../../stores/favorites';
+import { useAuthStore } from '../../../stores/auth';
+import { useTenantStore } from '../../../stores/tenant';
 import { resolveProductMedia } from '../../../utils/product-media';
 import type { Product } from '../../../types/domains/menu';
 
@@ -79,6 +96,32 @@ const props = defineProps<{
 
 const cart = useCart();
 const uiStore = useUiStore();
+const favorites = useFavoritesStore();
+const auth = useAuthStore();
+const tenant = useTenantStore();
+const favoriteBusy = ref(false);
+
+onMounted(() => {
+  if (auth.isAuthenticated) void favorites.load(tenant.slug ?? '').catch(() => undefined);
+});
+
+/** R1.4c: оптимистичный toggle; при ошибке store откатывает состояние. */
+async function onFavorite(): Promise<void> {
+  if (favoriteBusy.value) return;
+  if (!auth.isAuthenticated) {
+    uiStore.addToast('Войдите, чтобы сохранять избранное', 'warning');
+    return;
+  }
+  favoriteBusy.value = true;
+  try {
+    const added = await favorites.toggle(tenant.slug ?? '', props.product);
+    uiStore.addToast(added ? 'Добавлено в избранное' : 'Убрано из избранного', 'success');
+  } catch {
+    uiStore.addToast('Не удалось обновить избранное', 'danger');
+  } finally {
+    favoriteBusy.value = false;
+  }
+}
 
 const media = computed(() => resolveProductMedia(props.product));
 
