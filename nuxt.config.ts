@@ -57,6 +57,10 @@ export default defineNuxtConfig({
   pwa: {
     registerType: 'autoUpdate',
     injectRegister: 'auto',
+    // Главный клиентский чанк вырос до ~2.1 MiB (> дефолтных 2 MiB workbox) —
+    // без этого `nuxt build` (и CI) падал на precache. Опция верхнего уровня
+    // VitePWAOptions (внутри generateSW/workbox она Omit'ится типами плагина).
+    maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
     manifest: {
       name: 'Shawarma Platform',
       short_name: 'Shawarma',

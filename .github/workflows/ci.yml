@@ -1,8 +1,8 @@
 name: CI
 
 # N8: базовый CI — качество кода и сборка на каждый push/PR.
-# e2e в CI не включён: требует mock-сервер и Playwright-браузеры —
-# отдельный шаг после стабилизации flake-окна dev-режима.
+# E2E (mock-режим, webServer поднимает nuxt dev сам) — отдельный job:
+# требует Playwright-браузеров, но локально набор стабилен (65/65).
 
 on:
   push:
@@ -28,3 +28,22 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  e2e:
+    name: E2E (Playwright, mock)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - run: npm run test:e2e
