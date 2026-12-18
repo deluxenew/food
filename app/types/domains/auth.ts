@@ -13,6 +13,8 @@ export interface AuthUser {
   tenantSlug: TenantSlug | null;
   /** У аккаунта есть пароль (false — passwordless-гость): смена email/phone требует currentPassword. */
   hasPassword: boolean;
+  /** Привязанный Telegram chatId (R1.2a; backend в UserResponse не отдаёт — только mock-сессия). */
+  telegramChatId?: string | null;
   avatarUrl: string | null;
   createdAt: ISODateTime;
 }
@@ -70,4 +72,40 @@ export interface PasswordResetRequestResult {
   message: string;
   /** Только mock-режим: токен для e2e/демо без реальной почты. */
   token?: string;
+}
+
+/* ------------------------------- R1.2b/c: OTP + Telegram ------------------------------- */
+
+export type OtpChannel = 'telegram' | 'email';
+
+/** Запрос OTP-кода (backend POST /auth/otp-request). */
+export interface OtpRequestRequest {
+  identifier: string;
+  email?: string;
+}
+
+export interface OtpRequestResult {
+  channel: OtpChannel;
+  expiresAt: string;
+  /** Только mock/dev окружения — код для e2e без реальной доставки. */
+  code?: string;
+}
+
+export interface OtpVerifyRequest {
+  identifier: string;
+  code: string;
+  name?: string;
+  email?: string;
+}
+
+/** Результат выпуска ссылки привязки Telegram (POST /notifications/telegram/link). */
+export interface TelegramLinkResult {
+  url: string | null;
+  linkToken: string;
+  expiresAt: string;
+}
+
+/** Статус привязки Telegram своего аккаунта (chatId наружу не отдаётся). */
+export interface TelegramStatus {
+  linked: boolean;
 }

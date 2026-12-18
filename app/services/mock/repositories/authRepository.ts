@@ -5,9 +5,12 @@ import type {
   AuthUser,
   CustomerRegisterRequest,
   LoginRequest,
+  OtpRequestResult,
   PasswordResetRequestResult,
   ProfileUpdateRequest,
   RegisterRequest,
+  TelegramLinkResult,
+  TelegramStatus,
 } from '../../../types/domains/auth';
 import { readSessionCookie, writeSessionCookie } from '../../api/cookies';
 import { simulateLatency } from '../mockMode';
@@ -27,6 +30,10 @@ const REFRESH_TOKENS_KEY = 'mock-refresh-tokens';
  * data URL в cookie не влезет; me() накладывает аватар из этого реестра.
  */
 const AVATARS_KEY = 'mock-avatars';
+/** R1.2b mock: OTP-коды входа (sessionStorage; код в открытом виде — только mock). */
+const OTP_CODES_KEY = 'mock-otp-codes';
+/** R1.2a/c mock: одноразовые токены привязки Telegram. */
+const TELEGRAM_LINKS_KEY = 'mock-telegram-links';
 
 /** TTL access-токена мока (совпадает с backend и cookies.ts: 15 минут). */
 const MOCK_ACCESS_TTL_MS = 15 * 60_000;
@@ -43,6 +50,24 @@ interface MockClient {
   phone: string;
   password: string;
   tenantSlug: string;
+  /** R1.2a/c mock: привязанный Telegram chatId (null/undefined — не привязан). */
+  telegramChatId?: string | null;
+}
+
+interface MockOtpCode {
+  identifier: string;
+  code: string;
+  expiresAt: number;
+  attempts: number;
+  consumedAt: number | null;
+  createdAt: number;
+}
+
+interface MockTelegramLink {
+  token: string;
+  userId: string;
+  expiresAt: number;
+  consumedAt: number | null;
 }
 
 interface MockResetToken {
@@ -100,6 +125,7 @@ function clientToUser(client: MockClient): AuthUser {
   user.phone = client.phone;
   // Клиент зарегистрирован паролем; пустой пароль (гость) — passwordless.
   user.hasPassword = client.password.length > 0;
+  user.telegramChatId = client.telegramChatId ?? null;
   return user;
 }
 
@@ -517,6 +543,163 @@ export const authRepository = {
     user.hasPassword = true;
     persistPasswordSession(session, user);
     return user;
+  },
+
+  /**
+   * R1.2b mock: запрос OTP-кода — паритет backend:
+   * telegram привязанному клиенту, иначе email (явный/аккаунта/identifier);
+   * ≤3/мин на identifier → 429; код возвращается в ответе (mock).
+   */
+  async otpRequest(identifier: string, email?: string | null): Promise<OtpRequestResult> {
+    await simulateLatency();
+    const raw = identifier.trim();
+    const isEmail = raw.includes('@');
+    const key = isEmail ? raw.toLowerCase() : normalizeMockPhone(raw);
+    const clients = readJson<MockClient>(CLIENTS_KEY);
+    const found = clients.find((c) => (isEmail ? c.email.toLowerCase() === key : c.phone === key));
+
+    let channel: OtpRequestResult['channel'];
+    if (found?.telegramChatId) {
+      channel = 'telegram';
+    } else {
+      const emailTarget = email ?? found?.email ?? (isEmail ? key : null);
+      if (!emailTarget || !emailTarget.includes('@')) {
+        throw mockApiError('VALIDATION_ERROR', 'Не указан email для получения кода. Укажите email или привяжите Telegram.', 422);
+      }
+      channel = 'email';
+    }
+
+    const now = Date.now();
+    const codes = readJson<MockOtpCode>(OTP_CODES_KEY);
+    const recent = codes.filter((c) => c.identifier === key && now - c.createdAt < 60_000);
+    if (recent.length >= 3) {
+      throw mockApiError('RATE_LIMITED', 'Слишком частые запросы кода — попробуйте позже', 429);
+    }
+    for (const entry of codes) {
+      if (entry.identifier === key && entry.consumedAt === null) entry.consumedAt = now;
+    }
+    const code = String(Math.floor(Math.random() * 1_000_000)).padStart(6, '0');
+    const expiresAt = now + 5 * 60_000;
+    codes.push({ identifier: key, code, expiresAt, attempts: 0, consumedAt: null, createdAt: now });
+    writeJson(OTP_CODES_KEY, codes);
+    return { channel, expiresAt: new Date(expiresAt).toISOString(), code };
+  },
+
+  /**
+   * R1.2b mock: проверка кода → сессия CUSTOMER.
+   * Неверный → 401 (5-я попытка → 429); истёк/использован/нет → 422;
+   * парольный клиент → 401 после consume (как backend completeOtpCustomer).
+   */
+  async otpVerify(
+    identifier: string,
+    code: string,
+    tenantSlug?: string,
+    name?: string,
+    email?: string | null,
+  ): Promise<AuthSession> {
+    await simulateLatency();
+    const raw = identifier.trim();
+    const isEmail = raw.includes('@');
+    const key = isEmail ? raw.toLowerCase() : normalizeMockPhone(raw);
+    const codes = readJson<MockOtpCode>(OTP_CODES_KEY);
+    const latest = [...codes].filter((c) => c.identifier === key).sort((a, b) => b.createdAt - a.createdAt)[0];
+    if (!latest || latest.consumedAt !== null || latest.expiresAt <= Date.now()) {
+      throw mockApiError('VALIDATION_ERROR', 'Код не запрошен, истёк или уже использован', 422);
+    }
+    if (latest.attempts >= 5) {
+      throw mockApiError('RATE_LIMITED', 'Исчерпаны попытки ввода кода. Запросите новый код.', 429);
+    }
+    if (latest.code !== code) {
+      latest.attempts += 1;
+      writeJson(OTP_CODES_KEY, codes);
+      if (latest.attempts >= 5) {
+        throw mockApiError('RATE_LIMITED', 'Исчерпаны попытки ввода кода. Запросите новый код.', 429);
+      }
+      throw mockApiError('UNAUTHORIZED', 'Неверный код', 401);
+    }
+    latest.consumedAt = Date.now();
+    writeJson(OTP_CODES_KEY, codes);
+
+    const clients = readJson<MockClient>(CLIENTS_KEY);
+    const found = clients.find((c) => (isEmail ? c.email.toLowerCase() === key : c.phone === key));
+    if (found && found.password.length > 0) {
+      throw mockApiError('UNAUTHORIZED', 'Аккаунт с паролем — используйте вход с паролем', 401);
+    }
+    if (found) return sessionFor(clientToUser(found));
+
+    const client: MockClient = {
+      id: `usr-cli-${Date.now().toString(36)}`,
+      name: name?.trim() || 'Гость',
+      email: isEmail ? key : (email ?? ''),
+      phone: isEmail ? '' : key,
+      password: '',
+      tenantSlug: tenantSlug ?? 'demo-shaurma',
+    };
+    clients.push(client);
+    writeJson(CLIENTS_KEY, clients);
+    return sessionFor(clientToUser(client));
+  },
+
+  /** R1.2a/c mock: выпуск ссылки привязки Telegram (TTL 15 мин, одноразовая). */
+  async telegramLink(): Promise<TelegramLinkResult> {
+    await simulateLatency();
+    const session = readSessionCookie();
+    if (!session) throw mockApiError('UNAUTHORIZED', 'Требуется авторизация', 401);
+    const token = `mock-tg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+    const expiresAt = Date.now() + 15 * 60_000;
+    const links = readJson<MockTelegramLink>(TELEGRAM_LINKS_KEY);
+    links.push({ token, userId: session.user.id, expiresAt, consumedAt: null });
+    writeJson(TELEGRAM_LINKS_KEY, links);
+    return { url: `https://t.me/mock_bot?start=${token}`, linkToken: token, expiresAt: new Date(expiresAt).toISOString() };
+  },
+
+  /** R1.2a/c mock: статус привязки своего аккаунта (chatId наружу не отдаём). */
+  async telegramStatus(): Promise<TelegramStatus> {
+    await simulateLatency(50);
+    const session = readSessionCookie();
+    if (!session) throw mockApiError('UNAUTHORIZED', 'Требуется авторизация', 401);
+    const client = readJson<MockClient>(CLIENTS_KEY).find((c) => c.id === session.user.id);
+    return { linked: Boolean(client?.telegramChatId ?? session.user.telegramChatId) };
+  },
+
+  /** R1.2a/c mock: отвязка Telegram своего аккаунта. */
+  async telegramUnlink(): Promise<void> {
+    await simulateLatency();
+    const session = readSessionCookie();
+    if (!session) throw mockApiError('UNAUTHORIZED', 'Требуется авторизация', 401);
+    const clients = readJson<MockClient>(CLIENTS_KEY);
+    const index = clients.findIndex((c) => c.id === session.user.id);
+    if (index >= 0) {
+      clients[index] = { ...clients[index]!, telegramChatId: null };
+      writeJson(CLIENTS_KEY, clients);
+    }
+    writeSessionCookie({ ...session, user: { ...session.user, telegramChatId: null } });
+  },
+
+  /**
+   * R1.2a/c mock: симуляция /start бота — consume одноразового токена
+   * текущего пользователя и сохранение mock-chatId. Только для UI/e2e мока.
+   */
+  async telegramConsumeMock(token: string): Promise<TelegramStatus> {
+    await simulateLatency();
+    const session = readSessionCookie();
+    if (!session) throw mockApiError('UNAUTHORIZED', 'Требуется авторизация', 401);
+    const links = readJson<MockTelegramLink>(TELEGRAM_LINKS_KEY);
+    const link = links.find((l) => l.token === token && l.userId === session.user.id);
+    if (!link || link.consumedAt !== null || link.expiresAt <= Date.now()) {
+      throw mockApiError('VALIDATION_ERROR', 'Ссылка привязки недействительна или истекла', 422);
+    }
+    link.consumedAt = Date.now();
+    writeJson(TELEGRAM_LINKS_KEY, links);
+    const chatId = `mock-chat-${session.user.id}`;
+    const clients = readJson<MockClient>(CLIENTS_KEY);
+    const index = clients.findIndex((c) => c.id === session.user.id);
+    if (index >= 0) {
+      clients[index] = { ...clients[index]!, telegramChatId: chatId };
+      writeJson(CLIENTS_KEY, clients);
+    }
+    writeSessionCookie({ ...session, user: { ...session.user, telegramChatId: chatId } });
+    return { linked: true };
   },
 
   /**

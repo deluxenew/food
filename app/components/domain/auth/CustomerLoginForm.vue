@@ -1,5 +1,26 @@
 <template>
-  <form class="flex flex-col gap-3" data-testid="customer-login-form" @submit.prevent="onSubmit">
+  <div>
+    <div class="mb-3 flex gap-2" role="tablist" aria-label="Способ входа">
+      <button
+        type="button"
+        class="btn btn-sm flex-1"
+        :class="mode === 'password' ? 'btn-primary' : 'btn-secondary'"
+        data-testid="customer-login-mode-password"
+        @click="mode = 'password'"
+      >
+        По паролю
+      </button>
+      <button
+        type="button"
+        class="btn btn-sm flex-1"
+        :class="mode === 'otp' ? 'btn-primary' : 'btn-secondary'"
+        data-testid="customer-login-mode-otp"
+        @click="mode = 'otp'"
+      >
+        По коду
+      </button>
+    </div>
+    <form v-if="mode === 'password'" class="flex flex-col gap-3" data-testid="customer-login-form" @submit.prevent="onSubmit">
     <AppInput
       v-model="identifier"
       label="Email или телефон"
@@ -19,7 +40,9 @@
     <p v-if="mockMode" class="text-xs text-ink-3">
       Mock-режим: вход по зарегистрированному в этой вкладке клиенту.
     </p>
-  </form>
+    </form>
+    <OtpLoginForm v-else :redirect-on-success="redirectOnSuccess" />
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -31,6 +54,7 @@ import { useAuth } from '../../../composables/useAuth';
 import { useUiStore } from '../../../stores/ui';
 import { isEmail, isPhone } from '../../../utils/validators';
 import { isMockMode } from '../../../services/mock/mockMode';
+import OtpLoginForm from './OtpLoginForm.vue';
 
 const mockMode = isMockMode();
 
@@ -49,6 +73,8 @@ const router = useRouter();
 
 const identifier = ref('');
 const password = ref('');
+/** R1.2c: режим входа — пароль (дефолт) или OTP-код. */
+const mode = ref<'password' | 'otp'>('password');
 const loading = ref(false);
 /** До гидрации кнопка disabled — нативная отправка формы заблокирована. */
 const hydrated = ref(false);

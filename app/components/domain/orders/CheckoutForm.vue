@@ -35,6 +35,25 @@
 
     <PaymentMethodSelector v-model="values.paymentMethodId" :methods="paymentMethods" />
 
+    <!-- R1.2c: опциональный вход по OTP-коду перед оформлением (гость может не использовать) -->
+    <div class="rounded-lg border border-line p-3">
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm"
+        data-testid="checkout-otp-toggle"
+        @click="showOtp = !showOtp"
+      >
+        Войти по коду (необязательно)
+      </button>
+      <OtpLoginForm
+        v-if="showOtp"
+        no-redirect
+        :initial-identifier="values.customerPhone"
+        :name="values.customerName"
+        @authenticated="onOtpAuthenticated"
+      />
+    </div>
+
     <p v-if="formError" class="text-sm text-danger" data-testid="checkout-error">{{ formError }}</p>
 
     <AppButton type="submit" :loading="loading" :disabled="!hydrated" data-testid="checkout-submit">
@@ -47,6 +66,8 @@
 import { useCart } from '../../../composables/useCart';
 import { useCheckout, type CheckoutFormValues } from '../../../composables/domain/orders/useCheckout';
 import { usePayments } from '../../../composables/domain/payments/usePayments';
+import OtpLoginForm from '../auth/OtpLoginForm.vue';
+import type { AuthSession } from '../../../types/domains/auth';
 import type { Order } from '../../../types/domains/orders';
 
 const props = defineProps<{
@@ -74,6 +95,13 @@ const values = reactive<CheckoutFormValues>({
   note: '',
 });
 const errors = ref<Partial<Record<keyof CheckoutFormValues, string>>>({});
+/** R1.2c: раскрыт ли блок входа по OTP (по умолчанию закрыт — гость оформляет как раньше). */
+const showOtp = ref(false);
+
+function onOtpAuthenticated(session: AuthSession): void {
+  if (!values.customerName.trim()) values.customerName = session.user.name;
+  if (!values.customerPhone.trim() && session.user.phone) values.customerPhone = session.user.phone;
+}
 /** N9-5: ошибка целостности корзины (повреждённый модификатор). */
 const formError = ref<string | null>(null);
 const loading = ref(false);

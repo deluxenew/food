@@ -126,6 +126,50 @@ export const useAuthStore = defineStore('auth', {
       return user;
     },
 
+    /** R1.2b: запрос OTP-кода (прозрачная дельта mock/real в authApi). */
+    async otpRequest(identifier: string, tenantSlug?: string, email?: string | null) {
+      return authApi.otpRequest(identifier, tenantSlug, email);
+    },
+
+    /** R1.2b: проверка OTP-кода → сессия CUSTOMER персистится. */
+    async otpVerify(identifier: string, code: string, tenantSlug?: string, opts?: { name?: string; email?: string | null }) {
+      const session = await authApi.otpVerify(identifier, code, tenantSlug, opts);
+      this.persist(session);
+      this.hydrated = true;
+      return session;
+    },
+
+    /** R1.2a: ссылка привязки Telegram своего аккаунта. */
+    async telegramLink() {
+      return authApi.telegramLink();
+    },
+
+    /** R1.2a: статус привязки Telegram. */
+    async telegramStatus() {
+      return authApi.telegramStatus();
+    },
+
+    /** R1.2a: отвязка Telegram; после — refreshUser подтягивает сессию. */
+    async telegramUnlink(): Promise<void> {
+      await authApi.telegramUnlink();
+      try {
+        await this.refreshUser();
+      } catch {
+        // Статус уже изменён на сервере — сетевой сбой refresh не критичен.
+      }
+    },
+
+    /** R1.2c mock-only: симуляция /start бота → refreshUser. */
+    async telegramSimulateStart(token: string) {
+      const status = await authApi.telegramSimulateStart(token);
+      try {
+        await this.refreshUser();
+      } catch {
+        // Mock-сессия в cookie уже обновлена репозиторием.
+      }
+      return status;
+    },
+
     /**
      * Освежение пользователя по /auth/me: мерджит свежий user в сессию
      * (токены не трогаем). При 401 НЕ разлогинивает молча — http-слой уже

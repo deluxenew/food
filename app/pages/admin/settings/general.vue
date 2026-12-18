@@ -20,6 +20,7 @@ import {
 } from '../../../utils/tenant-settings';
 import { DAY_KEYS } from '../../../utils/dates';
 import { safeUUID } from '../../../utils/uuid';
+import TelegramLinkBlock from '../../../components/domain/auth/TelegramLinkBlock.vue';
 
 definePageMeta({ layout: 'admin', middleware: ['rbac'], rbac: ['tenant_owner', 'tenant_manager'] });
 
@@ -249,5 +250,11 @@ async function onSave(): Promise<void> {
         <span v-if="saveError" class="text-sm text-danger" data-testid="settings-error">{{ saveError }}</span>
       </div>
     </fieldset>
+
+    <!-- R1.2c: привязка Telegram ВЛАДЕЛЬЦА (вне fieldset: это личный аккаунт, не настройка точки). -->
+    <section class="card flex flex-col gap-3 p-4" data-testid="settings-telegram">
+      <h2 class="text-sm font-semibold text-ink-1">Telegram для уведомлений о заказах</h2>
+      <TelegramLinkBlock />
+    </section>
   </div>
 </template>

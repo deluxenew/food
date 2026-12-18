@@ -23,6 +23,7 @@ import {
 } from '../../utils/profile-validation';
 import { mapPasswordError, validatePasswordForm, type PasswordFormValues, type PasswordFormErrors } from '../../utils/password-validation';
 import type { ProfileUpdateRequest } from '../../types/domains/auth';
+import TelegramLinkBlock from '../../components/domain/auth/TelegramLinkBlock.vue';
 
 definePageMeta({ layout: 'client' });
 
@@ -379,6 +380,12 @@ async function onSubmitPassword(): Promise<void> {
           {{ auth.user.hasPassword ? 'Сменить пароль' : 'Установить пароль' }}
         </AppButton>
       </form>
+    </div>
+
+    <!-- R1.2c: привязка Telegram (уведомления о заказах). -->
+    <div v-if="auth.user" class="card mt-4 p-4" data-testid="profile-telegram">
+      <h2 class="mb-3 text-base font-semibold text-ink-1">Telegram</h2>
+      <TelegramLinkBlock />
     </div>
   </div>
 </template>

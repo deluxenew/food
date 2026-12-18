@@ -75,6 +75,17 @@ Mock-паритет: `authRepository.updateProfile` повторяет те же
 в реестре (аналог гашения чужих refresh-семей на backend), а также прежние
 reset-токены пользователя (F2).
 
+OTP и Telegram (R1.2b/c): вход по коду — `OtpLoginForm` в `/client/login`
+(переключатель «По коду») и опциональный блок в checkout; запрос →
+канал telegram привязанному аккаунту, иначе email; повторная отправка —
+таймер 60 с. `authApi.otpRequest/otpVerify` (+ store-экшены), типы
+`OtpRequestRequest/Result`, `OtpVerifyRequest` в `types/domains/auth.ts`.
+Привязка Telegram — `TelegramLinkBlock` в профиле клиента и настройках
+тенанта: статус, ссылка `t.me/…?start=…` + локальный QR (`qrcode`), отвязка;
+в mock-режиме есть кнопка симуляции `/start`. Mock-паритет:
+`authRepository.otpRequest/otpVerify/telegramLink/Status/Unlink/ConsumeMock`
+(sessionStorage) повторяет коды 401/422/429 и одноразовость токенов.
+
 
 ### Тенант (`endpoints/tenants.ts`, `endpoints/platform.ts`)
 

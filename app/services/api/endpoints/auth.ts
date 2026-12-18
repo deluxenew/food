@@ -10,9 +10,12 @@ import type {
   AuthUser,
   CustomerRegisterRequest,
   LoginRequest,
+  OtpRequestResult,
   PasswordResetRequestResult,
   ProfileUpdateRequest,
   RegisterRequest,
+  TelegramLinkResult,
+  TelegramStatus,
 } from '../../../types/domains/auth';
 
 export const authApi = {
@@ -157,5 +160,56 @@ export const authApi = {
       body: { newPassword },
     });
     return { user: mapAuthUser(payload.user), accessToken: payload.accessToken };
+  },
+
+  /**
+   * R1.2b: запрос OTP-кода входа (backend POST /auth/otp-request):
+   * канал telegram привязанному аккаунту, иначе email. Код в ответе — только mock/dev.
+   */
+  async otpRequest(identifier: string, tenantSlug?: string, email?: string | null): Promise<OtpRequestResult> {
+    if (isMockMode()) return authRepository.otpRequest(identifier, email ?? null);
+    return apiFetch<OtpRequestResult>('/auth/otp-request', {
+      method: 'POST',
+      body: { identifier, tenant: tenantSlug, email: email ?? undefined },
+    });
+  },
+
+  /** R1.2b: проверка OTP-кода → сессия CUSTOMER (backend POST /auth/otp-verify). */
+  async otpVerify(
+    identifier: string,
+    code: string,
+    tenantSlug?: string,
+    opts?: { name?: string; email?: string | null },
+  ): Promise<AuthSession> {
+    if (isMockMode()) return authRepository.otpVerify(identifier, code, tenantSlug, opts?.name, opts?.email ?? null);
+    const payload = await apiFetch<BackendTokenPayload>('/auth/otp-verify', {
+      method: 'POST',
+      body: { identifier, code, tenant: tenantSlug, name: opts?.name, email: opts?.email ?? undefined },
+    });
+    return buildSession(payload);
+  },
+
+  /** R1.2a: ссылка привязки Telegram своего аккаунта (POST /notifications/telegram/link). */
+  async telegramLink(): Promise<TelegramLinkResult> {
+    if (isMockMode()) return authRepository.telegramLink();
+    return apiFetch<TelegramLinkResult>('/notifications/telegram/link', { method: 'POST' });
+  },
+
+  /** R1.2a: статус привязки Telegram своего аккаунта. */
+  async telegramStatus(): Promise<TelegramStatus> {
+    if (isMockMode()) return authRepository.telegramStatus();
+    return apiFetch<TelegramStatus>('/notifications/telegram/status');
+  },
+
+  /** R1.2a: отвязка Telegram своего аккаунта. */
+  async telegramUnlink(): Promise<void> {
+    if (isMockMode()) return authRepository.telegramUnlink();
+    await apiFetch('/notifications/telegram/link', { method: 'DELETE' });
+  },
+
+  /** R1.2c mock-only: симуляция /start бота (в real-режиме недоступна). */
+  async telegramSimulateStart(token: string): Promise<TelegramStatus> {
+    if (isMockMode()) return authRepository.telegramConsumeMock(token);
+    throw new Error('Симуляция /start доступна только в mock-режиме');
   },
 };
