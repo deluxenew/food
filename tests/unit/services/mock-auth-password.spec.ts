@@ -128,6 +128,28 @@ describe('authRepository.changePassword (O2 mock-паритет)', () => {
     const tokens = JSON.parse(store.get('mock-refresh-tokens') ?? '[]') as Array<{ token: string; user: AuthUser }>;
     expect(tokens.map((t) => t.token)).toEqual(['r-current', 'r-other-1']);
   });
+
+  it('F2-паритет: ручная смена гасит прежние reset-токены пользователя', async () => {
+    const user = baseUser();
+    readSessionCookieSpy.mockReturnValue(withSession(user));
+    seedClient(user, 'Old12345');
+    store.set(
+      'mock-reset-tokens',
+      JSON.stringify([
+        { token: 'mock-reset-old', identifier: user.email, createdAt: 1 },
+        { token: 'mock-reset-other', identifier: 'other@example.com', createdAt: 2 },
+      ]),
+    );
+
+    await authRepository.changePassword('Old12345', 'NewSecret123!');
+
+    const resetTokens = JSON.parse(store.get('mock-reset-tokens') ?? '[]') as Array<{ token: string }>;
+    expect(resetTokens.map((t) => t.token)).toEqual(['mock-reset-other']);
+    // Прежняя ссылка больше не работает.
+    await expect(authRepository.resetPassword('mock-reset-old', 'Whatever123!')).rejects.toThrow(
+      'Ссылка сброса недействительна',
+    );
+  });
 });
 
 describe('authRepository.setPassword (O2 mock-паритет)', () => {
@@ -163,5 +185,29 @@ describe('authRepository.setPassword (O2 mock-паритет)', () => {
     // После апгрейда mock-вход по телефону+паролю работает.
     const session = await authRepository.login({ phone: guest.phone!, password: 'NewSecret123!' });
     expect(session.user.hasPassword).toBe(true);
+  });
+});
+
+describe('authRepository.resetPassword (F2-паритет)', () => {
+  it('успех: все reset-токены пользователя мертвы, его refresh-сессии отозваны', async () => {
+    const user = baseUser();
+    seedClient(user, 'Old12345');
+    seedTokens([user, baseUser({ id: 'usr-other' })]);
+    store.set(
+      'mock-reset-tokens',
+      JSON.stringify([
+        { token: 'mock-reset-1', identifier: user.email, createdAt: 1 },
+        { token: 'mock-reset-2', identifier: user.email, createdAt: 2 },
+      ]),
+    );
+
+    await authRepository.resetPassword('mock-reset-1', 'BrandNew123!');
+
+    expect(JSON.parse(store.get('mock-reset-tokens') ?? '[]')).toEqual([]);
+    const refreshTokens = JSON.parse(store.get('mock-refresh-tokens') ?? '[]') as Array<{ token: string }>;
+    expect(refreshTokens.map((t) => t.token)).toEqual(['r-other-1']);
+    await expect(authRepository.resetPassword('mock-reset-2', 'Whatever123!')).rejects.toThrow(
+      'Ссылка сброса недействительна',
+    );
   });
 });

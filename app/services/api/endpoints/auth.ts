@@ -128,29 +128,34 @@ export const authApi = {
 
   /**
    * O2: смена пароля парольного аккаунта (backend POST /auth/password-change):
-   * `{currentPassword,newPassword}` (min 8) → 201 {user}. Ошибки: 401 — неверный
-   * текущий пароль, 422 — гость/короткий новый пароль.
+   * `{currentPassword,newPassword}` (min 8) → 201 {user, accessToken}. Свежий
+   * accessToken переподписан с новым хешем (актуальный emailVerified без
+   * ожидания refresh-ротации, F3) — store обязан сохранить его в сессию.
+   * Ошибки: 401 — неверный текущий пароль, 422 — гость/короткий пароль.
    */
-  async changePassword(currentPassword: string, newPassword: string): Promise<AuthUser> {
-    if (isMockMode()) return authRepository.changePassword(currentPassword, newPassword);
-    const payload = await apiFetch<{ user: BackendAuthUser }>('/auth/password-change', {
+  async changePassword(
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<{ user: AuthUser; accessToken?: string }> {
+    if (isMockMode()) return { user: await authRepository.changePassword(currentPassword, newPassword) };
+    const payload = await apiFetch<{ user: BackendAuthUser; accessToken?: string }>('/auth/password-change', {
       method: 'POST',
       body: { currentPassword, newPassword },
     });
-    return mapAuthUser(payload.user);
+    return { user: mapAuthUser(payload.user), accessToken: payload.accessToken };
   },
 
   /**
    * O2: установка пароля passwordless-гостем (backend POST /auth/password-set):
-   * `{newPassword}` (min 8) → 201 {user} с hasPassword=true. 422 — аккаунт уже
-   * с паролем или короткий пароль.
+   * `{newPassword}` (min 8) → 201 {user, accessToken} с hasPassword=true.
+   * 422 — аккаунт уже с паролем или короткий пароль.
    */
-  async setPassword(newPassword: string): Promise<AuthUser> {
-    if (isMockMode()) return authRepository.setPassword(newPassword);
-    const payload = await apiFetch<{ user: BackendAuthUser }>('/auth/password-set', {
+  async setPassword(newPassword: string): Promise<{ user: AuthUser; accessToken?: string }> {
+    if (isMockMode()) return { user: await authRepository.setPassword(newPassword) };
+    const payload = await apiFetch<{ user: BackendAuthUser; accessToken?: string }>('/auth/password-set', {
       method: 'POST',
       body: { newPassword },
     });
-    return mapAuthUser(payload.user);
+    return { user: mapAuthUser(payload.user), accessToken: payload.accessToken };
   },
 };

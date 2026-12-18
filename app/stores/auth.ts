@@ -100,8 +100,9 @@ export const useAuthStore = defineStore('auth', {
      * me() после успешной мутации не превращает операцию в ошибку.
      */
     async changePassword(currentPassword: string, newPassword: string): Promise<AuthUser> {
-      const user = await authApi.changePassword(currentPassword, newPassword);
-      if (this.session) this.persist({ ...this.session, user });
+      const { user, accessToken } = await authApi.changePassword(currentPassword, newPassword);
+      // F3: свежий accessToken (актуальный emailVerified) сохраняем в сессию.
+      if (this.session) this.persist({ ...this.session, user, ...(accessToken ? { accessToken } : {}) });
       try {
         await this.refreshUser();
       } catch {
@@ -112,8 +113,10 @@ export const useAuthStore = defineStore('auth', {
 
     /** O2: установка пароля гостем (POST /auth/password-set) — как смена. */
     async setPassword(newPassword: string): Promise<AuthUser> {
-      const user = await authApi.setPassword(newPassword);
-      if (this.session) this.persist({ ...this.session, user });
+      const { user, accessToken } = await authApi.setPassword(newPassword);
+      // F3: свежий accessToken с emailVerified=true — без него realtime
+      // email-proof работал бы только после refresh-ротации (до 15 мин).
+      if (this.session) this.persist({ ...this.session, user, ...(accessToken ? { accessToken } : {}) });
       try {
         await this.refreshUser();
       } catch {

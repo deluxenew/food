@@ -185,7 +185,7 @@ describe('auth-store: экшены профиля (B4)', () => {
     const store = useAuthStore();
     store.session = session();
     const updated = user({ hasPassword: true });
-    authApiMock.changePassword.mockResolvedValue(updated);
+    authApiMock.changePassword.mockResolvedValue({ user: updated, accessToken: 'fresh-access' });
     authApiMock.me.mockResolvedValue(updated);
 
     const result = await store.changePassword('Old12345', 'NewSecret123!');
@@ -194,7 +194,7 @@ describe('auth-store: экшены профиля (B4)', () => {
     expect(authApiMock.me).toHaveBeenCalledOnce(); // refreshUser после успеха
     expect(result).toEqual(updated);
     expect(store.user).toEqual(updated);
-    expect(store.session?.accessToken).toBe('a');
+    expect(store.session?.accessToken).toBe('fresh-access'); // F3: свежий токен сохранён
     expect(store.session?.refreshToken).toBe('r-1');
     expect(writeSessionCookieSpy).toHaveBeenCalledTimes(2); // persist + refreshUser
   });
@@ -216,7 +216,7 @@ describe('auth-store: экшены профиля (B4)', () => {
     store.session = session();
     store.session.user = user({ hasPassword: false, email: '' });
     const updated = user({ hasPassword: true });
-    authApiMock.setPassword.mockResolvedValue(updated);
+    authApiMock.setPassword.mockResolvedValue({ user: updated, accessToken: 'fresh-access' });
     authApiMock.me.mockResolvedValue(updated);
 
     const result = await store.setPassword('NewSecret123!');
@@ -225,6 +225,7 @@ describe('auth-store: экшены профиля (B4)', () => {
     expect(authApiMock.me).toHaveBeenCalledOnce();
     expect(result.hasPassword).toBe(true);
     expect(store.user?.hasPassword).toBe(true);
+    expect(store.session?.accessToken).toBe('fresh-access'); // F3
     expect(store.session?.refreshToken).toBe('r-1');
     expect(writeSessionCookieSpy).toHaveBeenCalledTimes(2);
   });

@@ -173,6 +173,13 @@ function persistPasswordSession(session: AuthSession, user: AuthUser): void {
     .filter((t) => t.user.id !== user.id || t.token === session.refreshToken)
     .map((t) => (t.user.id === user.id ? { ...t, user } : t));
   writeJson(REFRESH_TOKENS_KEY, tokens);
+  // F2-паритет: ручная смена пароля гасит прежние reset-токены пользователя.
+  if (user.email) {
+    writeJson(
+      RESET_TOKENS_KEY,
+      readJson<MockResetToken>(RESET_TOKENS_KEY).filter((t) => t.identifier !== user.email),
+    );
+  }
 }
 
 /**
@@ -284,9 +291,15 @@ export const authRepository = {
     }
     client.password = password;
     writeJson(CLIENTS_KEY, clients);
+    // Паритет backend: все reset-токены пользователя мертвы, все его
+    // refresh-сессии отозваны (потребуется вход с новым паролем).
     writeJson(
       RESET_TOKENS_KEY,
-      tokens.filter((t) => t.token !== token),
+      tokens.filter((t) => t.identifier !== client.email),
+    );
+    writeJson(
+      REFRESH_TOKENS_KEY,
+      readJson<MockRefreshToken>(REFRESH_TOKENS_KEY).filter((t) => t.user.id !== client.id),
     );
     return { message: 'Пароль обновлён. Войдите с новым паролем.' };
   },

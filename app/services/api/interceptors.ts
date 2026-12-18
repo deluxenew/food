@@ -27,10 +27,12 @@ function readStatus(error: unknown): number | undefined {
 }
 
 /**
- * In-flight lock: если несколько запросов получили 401 одновременно,
- * refresh выполняется один раз, остальные переиспользуют тот же промис.
+ * In-flight lock: если несколько запросов получили 401 одновременно с ОДНИМ
+ * refresh-токеном, refresh выполняется один раз, остальные переиспользуют тот
+ * же промис. F6: lock ключуется по токену — параллельные 401 с разными
+ * токенами (смена сессии) не делят чужой промис.
  */
-let inFlightRefresh: Promise<AuthSession | null> | null = null;
+let inFlightRefresh: { token: string; promise: Promise<AuthSession | null> } | null = null;
 
 /**
  * Реальный refresh: POST /auth/refresh {refreshToken} → {accessToken, refreshToken}.
@@ -39,11 +41,12 @@ let inFlightRefresh: Promise<AuthSession | null> | null = null;
  * пустого пользователя убран — без user refresh не выполняется. Null при неудаче.
  */
 export function refreshAccessToken(refreshToken: string): Promise<AuthSession | null> {
-  if (inFlightRefresh) return inFlightRefresh;
-  inFlightRefresh = doRefresh(refreshToken).finally(() => {
-    inFlightRefresh = null;
+  if (inFlightRefresh && inFlightRefresh.token === refreshToken) return inFlightRefresh.promise;
+  const promise = doRefresh(refreshToken).finally(() => {
+    if (inFlightRefresh?.promise === promise) inFlightRefresh = null;
   });
-  return inFlightRefresh;
+  inFlightRefresh = { token: refreshToken, promise };
+  return promise;
 }
 
 async function doRefresh(refreshToken: string): Promise<AuthSession | null> {
