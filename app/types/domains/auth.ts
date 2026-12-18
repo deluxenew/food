@@ -74,6 +74,25 @@ export interface PasswordResetRequestResult {
   token?: string;
 }
 
+export type StaffRole = 'TENANT_OWNER' | 'MANAGER' | 'STAFF' | 'COURIER';
+
+export interface StaffMember {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  role: StaffRole;
+  isActive: boolean;
+  createdAt: string;
+}
+
+/** Результат приглашения: код (однократно показывается создателю) и срок. */
+export interface StaffInviteResult {
+  code: string;
+  role: Exclude<StaffRole, 'TENANT_OWNER'>;
+  expiresAt: string;
+}
+
 /* ------------------------------- R1.2b/c: OTP + Telegram ------------------------------- */
 
 export type OtpChannel = 'telegram' | 'email';

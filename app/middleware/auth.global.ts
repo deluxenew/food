@@ -15,8 +15,8 @@ export default defineNuxtRouteMiddleware((to) => {
     return;
   }
 
-  // Login-страницы зон открыты всем.
-  if (to.path === '/admin/login' || to.path === '/admin/register' || to.path === '/platform/login' || to.path === '/courier/login') {
+  // Login-страницы зон и приглашение открыты всем (приглашённый ещё без сессии).
+  if (to.path === '/admin/login' || to.path === '/admin/register' || to.path === '/platform/login' || to.path === '/courier/login' || to.path === '/admin/accept-invite') {
     return;
   }
 

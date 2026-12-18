@@ -170,6 +170,15 @@ OTP и Telegram (R1.2b/c): вход по коду — `OtpLoginForm` в `/client
 - `POST /tenant/queue/:orderId/advance` — «Начать»; ответ — полная очередь.
 - `POST /tenant/queue/:orderId/complete` — «Выдан»; ответ — полная очередь.
 
+### Персонал (`endpoints/staff.ts`, R1.3b)
+
+- `GET /tenant/staff`, `POST /tenant/staff/invite`, `POST /tenant/staff/accept`,
+  `PATCH /tenant/staff/:id/role`, `POST /tenant/staff/:id/deactivate|reactivate` —
+  контракт backend R1.3a. Страница `/admin/settings/staff` (OWNER — мутации,
+  MANAGER — read-only), приглашение принимается на `/admin/accept-invite?code=…`
+  (открытая страница, имя + пароль min 8). Mock `staffRepository` повторяет
+  одноразовость инвайта, RBAC, уникальность и защиту последнего OWNER.
+
 ### Доставка (`endpoints/delivery.ts`)
 
 - `GET /tenant/couriers` — курьеры (`BackendCourierRow[]`).
