@@ -71,6 +71,14 @@ export interface CourierTask {
   history?: CourierTaskHistoryEntry[];
 }
 
+/** R1.1c: последняя живая позиция курьера по заказу. */
+export interface CourierLocation {
+  orderId: ID;
+  lat: number;
+  lon: number;
+  recordedAt: ISODateTime;
+}
+
 /** Заработок курьера за период (GET /courier/earnings); деньги — копейки. */
 export interface CourierEarnings {
   deliveriesCount: number;

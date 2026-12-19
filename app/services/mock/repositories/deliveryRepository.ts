@@ -1,7 +1,8 @@
 /** Mock-репозиторий доставки: курьеры и активные назначения. */
 
-import type { Courier, DeliveryAssignment, DeliveryAssignmentStatus } from '../../../types/domains/delivery';
+import type { Courier, CourierLocation, DeliveryAssignment, DeliveryAssignmentStatus } from '../../../types/domains/delivery';
 import { couriers, deliveries } from '../data/couriers';
+import { courierLocationStore } from '../data/courier-locations';
 import { MockNotFoundError, simulateLatency } from '../mockMode';
 
 export const deliveryRepository = {
@@ -58,6 +59,25 @@ export const deliveryRepository = {
     delivery.status = status;
     delivery.updatedAt = new Date().toISOString();
     return { ...delivery };
+  },
+
+  /**
+   * R1.1d: последняя позиция курьера для клиента. Опубликованная точка
+   * перекрывает демо-точку заказа `ord-4` (доставка уже в пути).
+   */
+  async getCourierLocation(orderId: string): Promise<CourierLocation | null> {
+    await simulateLatency(60);
+    const published = courierLocationStore.get(orderId);
+    if (published) return { ...published };
+    if (orderId === 'ord-4') {
+      return {
+        orderId,
+        lat: 55.751,
+        lon: 37.601,
+        recordedAt: new Date(Date.now() - 90_000).toISOString(),
+      };
+    }
+    return null;
   },
 
   /** Ручная коррекция рейтинга курьера (in-memory): value 0.0–5.0 или null (сброс). */

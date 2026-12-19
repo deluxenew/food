@@ -9,6 +9,9 @@ import { ordersApi, readOrderToken } from '../../../services/api/endpoints/order
 import { useReorder } from '../../../composables/domain/orders/useReorder';
 import OrderStatusTimeline from '../../../components/domain/orders/OrderStatusTimeline.vue';
 import OrderCancelControl from '../../../components/domain/orders/OrderCancelControl.vue';
+import CourierLocationPanel from '../../../components/domain/orders/CourierLocationPanel.vue';
+import { deliveryApi } from '../../../services/api/endpoints/delivery';
+import type { CourierLocation } from '../../../types/domains/delivery';
 import type { Order } from '../../../types/domains/orders';
 
 definePageMeta({ layout: 'client' });
@@ -32,6 +35,8 @@ const reorderBusy = ref(false);
 const reorderToast = ref<string | null>(null);
 /** R1.5b: гостевой токен из ссылки — нужен для отмены без JWT. */
 const guestToken = ref<string | undefined>(undefined);
+/** R1.1d: последняя позиция курьера (REST-initial + realtime). */
+const courierLocation = ref<CourierLocation | null>(null);
 let offRealtime: (() => void) | null = null;
 
 /** Оценка доступна для доставок в финальных статусах (backend сверяет DELIVERED). */
@@ -108,6 +113,17 @@ onMounted(async () => {
     void router.replace({ path: route.path });
   }
 
+  // R1.1d: первичная позиция курьера (для доставки). Токен тот же, что и для
+  // realtime handshake; при отсутствии REST вернёт 404 — это не ломает страницу.
+  if (order.value?.channel === 'delivery') {
+    void deliveryApi
+      .getCourierLocation(tenantStore.slug ?? '', orderId, guestToken.value ?? readOrderToken(orderId) ?? undefined)
+      .then((location) => {
+        courierLocation.value = location;
+      })
+      .catch(() => undefined);
+  }
+
   // Realtime-трекинг заказа (mock-режим: connectClientOrder — no-op).
   const orderToken = guestToken.value ?? readOrderToken(orderId) ?? null;
   realtime.connectClientOrder({ tenantSlug: tenantStore.slug, orderId, orderToken });
@@ -131,6 +147,17 @@ onMounted(async () => {
       // N10: `to` нормализуется (backend UPPERCASE / frontend lowercase).
       if (isQueueDoneStatus(to)) queuePosition.value = null;
       if (isReadyStatus(to)) uiStore.addToast(`Заказ №${orderNumber ?? ''} готов!`, 'success');
+      return;
+    }
+
+    // R1.1d: живая позиция курьера приходит в комнату заказа.
+    if (event === 'courier:location' && payload['orderId'] === orderId) {
+      const lat = typeof payload['lat'] === 'number' ? payload['lat'] : null;
+      const lon = typeof payload['lon'] === 'number' ? payload['lon'] : null;
+      const recordedAt = typeof payload['recordedAt'] === 'string' ? payload['recordedAt'] : null;
+      if (lat !== null && lon !== null && recordedAt !== null) {
+        courierLocation.value = { orderId, lat, lon, recordedAt };
+      }
       return;
     }
 
@@ -160,6 +187,7 @@ watch(
   () => tenantStore.slug,
   (slug, prev) => {
     if (!slug || slug === prev) return;
+    courierLocation.value = null;
     void router.replace('/client/orders').catch(() => {
       // NavigationFailure (отменена/редирекнт) — ожидаемо, глотаем.
     });
@@ -214,6 +242,9 @@ watch(
         :guest-token="guestToken"
         @cancelled="onCancelled"
       />
+
+      <!-- R1.1d: карта/точка курьера (только для доставки) -->
+      <CourierLocationPanel v-if="order.channel === 'delivery'" :location="courierLocation" />
 
       <dl class="space-y-1 border-t border-line pt-3 text-sm">
         <div class="flex justify-between">

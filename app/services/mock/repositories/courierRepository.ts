@@ -8,8 +8,9 @@
  * Задания живут в sessionStorage (переживают reload в табе, как mock-auth).
  */
 
-import type { CourierEarnings, CourierTask, CourierTaskStatus } from '../../../types/domains/delivery';
+import type { CourierEarnings, CourierLocation, CourierTask, CourierTaskStatus } from '../../../types/domains/delivery';
 import { readSessionCookie } from '../../api/cookies';
+import { courierLocationStore } from '../data/courier-locations';
 import { simulateLatency } from '../mockMode';
 
 const TASKS_KEY = 'mock-courier-tasks';
@@ -220,6 +221,26 @@ export const courierRepository = {
     if (next === 'delivered') task.deliveredAt = new Date().toISOString();
     writeTasks(tasks);
     return toTask(task);
+  },
+
+  /** R1.1d: публикация позиции — только своё активное задание (mirror R1.1c). */
+  async publishLocation(deliveryId: string, point: { lat: number; lon: number }): Promise<CourierLocation> {
+    await simulateLatency();
+    if (!Number.isFinite(point.lat) || !Number.isFinite(point.lon) || Math.abs(point.lat) > 90 || Math.abs(point.lon) > 180) {
+      throw mockError('VALIDATION_ERROR', 'Некорректные координаты', 422);
+    }
+    const me = currentCourierId();
+    const task = readTasks().find((t) => t.deliveryId === deliveryId);
+    if (!task || task.courierId !== me) throw mockError('NOT_FOUND', 'Доставка не найдена', 404);
+    if (task.status !== 'assigned' && task.status !== 'picked_up' && task.status !== 'delivering') {
+      throw mockError('ORDER_INVALID_TRANSITION', 'Геопозиция доступна только для активной доставки', 409);
+    }
+    return courierLocationStore.put({
+      orderId: task.orderId,
+      lat: point.lat,
+      lon: point.lon,
+      recordedAt: new Date().toISOString(),
+    });
   },
 
   async earnings(from?: string, to?: string): Promise<CourierEarnings> {

@@ -211,6 +211,17 @@ OTP и Telegram (R1.2b/c): вход по коду — `OtpLoginForm` в `/client
   доставки (frontend находит его по `orderId` через GET /tenant/delivery).
 - `PATCH /tenant/delivery/:id/status` — `{ status: PICKED_UP|DELIVERING|DELIVERED }`.
 
+### Живая геопозиция курьера (`endpoints/courier.ts`, `endpoints/delivery.ts`, R1.1d)
+
+- `courierApi.publishLocation(deliveryId, {lat,lon})` → `POST /courier/delivery/:id/location`
+  (backend R1.1c); кабинет отправляет координаты через `navigator.geolocation.watchPosition`
+  после явного включения курьером (`courier-location-toggle`), с интервалом ≥10 с.
+- `deliveryApi.getCourierLocation(orderId, token)` → `GET /tenant/orders/:orderId/courier-location`
+  (guest-токен); страница заказа показывает схематичную карту с маркером
+  (`courier-location-panel`/`-marker`) и обновляет точку по realtime `courier:location`
+  из комнаты `order:{id}`. Смена тенанта сбрасывает точку. Mock-паритет — общий
+  стор `data/courier-locations.ts` (sessionStorage).
+
 ### Курьерский кабинет (`endpoints/courier.ts`, R1.1b)
 
 - `GET /courier/delivery` — свои задания + свободные WAITING (`BackendDeliveryRow[]` → `CourierTask[]`).

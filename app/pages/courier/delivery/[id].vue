@@ -6,14 +6,24 @@
 import { computed, onMounted } from 'vue';
 import { COURIER_NEXT_STATUS } from '../../../services/api/mappers';
 import { useCourierStore } from '../../../stores/courier';
+import { useAuthStore } from '../../../stores/auth';
+import { useCourierLocation } from '../../../composables/domain/delivery/useCourierLocation';
 import { formatMoney } from '../../../utils/money';
 import type { CourierTaskStatus } from '../../../types/domains/delivery';
 
 definePageMeta({ layout: 'courier', middleware: ['rbac'], rbac: ['courier'] });
 
 const courier = useCourierStore();
+const auth = useAuthStore();
 const route = useRoute();
 const deliveryId = computed(() => String(route.params.id ?? ''));
+/** R1.1d: публикация геопозиции (старт — по действию курьера). */
+const location = useCourierLocation({ tenantSlug: auth.user?.tenantSlug ?? undefined });
+
+function onToggleLocation(): void {
+  if (location.active.value) location.stop();
+  else location.start(deliveryId.value);
+}
 
 const STATUS_LABELS: Record<CourierTaskStatus, string> = {
   waiting: 'Ожидает курьера',
@@ -83,6 +93,26 @@ async function onAdvance(): Promise<void> {
         >
           {{ NEXT_LABELS[courier.detail.status] }}
         </button>
+      </div>
+
+      <!-- R1.1d: живая геопозиция для клиентского трекинга -->
+      <div class="mt-4 flex flex-col gap-1 rounded-lg border border-line p-3" data-testid="courier-location-control">
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          data-testid="courier-location-toggle"
+          :disabled="courier.detail.status === 'delivered' || courier.detail.status === 'cancelled'"
+          @click="onToggleLocation"
+        >
+          {{ location.active.value ? 'Выключить геопозицию' : 'Включить геопозицию' }}
+        </button>
+        <p v-if="location.error.value" class="text-sm text-danger" data-testid="courier-location-error">
+          {{ location.error.value }}
+        </p>
+        <p v-else-if="location.last.value" class="text-xs text-ink-3" data-testid="courier-location-sent">
+          Отправлено: {{ location.last.value.lat.toFixed(5) }}, {{ location.last.value.lon.toFixed(5) }}
+        </p>
+        <p v-else-if="location.active.value" class="text-xs text-ink-3">Ожидание координат…</p>
       </div>
 
       <h2 class="mt-6 text-base font-semibold text-ink-1">История статусов</h2>

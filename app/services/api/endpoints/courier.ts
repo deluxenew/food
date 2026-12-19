@@ -9,7 +9,7 @@ import { mapCourierEarnings, mapCourierTask, toCourierTaskBackendStatus } from '
 import type { BackendCourierEarnings, BackendDeliveryRow } from '../backend-types';
 import { isMockMode } from '../../mock/mockMode';
 import { courierRepository } from '../../mock/repositories/courierRepository';
-import type { CourierEarnings, CourierTask, CourierTaskStatus } from '../../../types/domains/delivery';
+import type { CourierEarnings, CourierLocation, CourierTask, CourierTaskStatus } from '../../../types/domains/delivery';
 
 export const courierApi = {
   async listTasks(tenantSlug?: string): Promise<CourierTask[]> {
@@ -42,6 +42,20 @@ export const courierApi = {
       body: { status: toCourierTaskBackendStatus(status) },
     });
     return mapCourierTask(row);
+  },
+
+  /** R1.1d: публикация живой позиции курьера (backend R1.1c). */
+  async publishLocation(
+    deliveryId: string,
+    point: { lat: number; lon: number },
+    tenantSlug?: string,
+  ): Promise<CourierLocation> {
+    if (isMockMode()) return courierRepository.publishLocation(deliveryId, point);
+    return apiFetch<CourierLocation>(`/courier/delivery/${encodeURIComponent(deliveryId)}/location`, {
+      tenantSlug,
+      method: 'POST',
+      body: { lat: point.lat, lon: point.lon },
+    });
   },
 
   async earnings(from?: string, to?: string, tenantSlug?: string): Promise<CourierEarnings> {

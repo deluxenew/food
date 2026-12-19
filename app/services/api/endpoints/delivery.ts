@@ -10,7 +10,7 @@ import { mapCourier, mapDelivery, toDeliveryStatus } from '../mappers';
 import type { BackendCourierRow, BackendDeliveryRow } from '../backend-types';
 import { isMockMode } from '../../mock/mockMode';
 import { deliveryRepository } from '../../mock/repositories/deliveryRepository';
-import type { Courier, DeliveryAssignment, DeliveryAssignmentStatus } from '../../../types/domains/delivery';
+import type { Courier, CourierLocation, DeliveryAssignment, DeliveryAssignmentStatus } from '../../../types/domains/delivery';
 
 export const deliveryApi = {
   async listCouriers(tenantSlug: string): Promise<Courier[]> {
@@ -45,6 +45,18 @@ export const deliveryApi = {
       body: { status: toDeliveryStatus(status) },
     });
     return mapDelivery(updated);
+  },
+
+  /**
+   * R1.1d: последняя позиция курьера (public-эндпоинт backend по guest-токену).
+   * Real-режим без токена вернёт 404 — вызывающая сторона ловит ошибку.
+   */
+  async getCourierLocation(tenantSlug: string, orderId: string, token?: string): Promise<CourierLocation | null> {
+    if (isMockMode()) return deliveryRepository.getCourierLocation(orderId);
+    return apiFetch<CourierLocation | null>(`/tenant/orders/${encodeURIComponent(orderId)}/courier-location`, {
+      tenantSlug,
+      query: token ? { token } : undefined,
+    });
   },
 
   /** Ручная коррекция рейтинга курьера (только owner; сотые 0–500 или null). */

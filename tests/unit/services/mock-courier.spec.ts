@@ -117,3 +117,17 @@ describe('courierRepository (R1.1b mock-паритет)', () => {
     expect(res.totalTariff).toBe(15000 + 18000);
   });
 });
+
+describe('courierRepository.publishLocation (R1.1d mock)', () => {
+  it('активная своя задача: точка сохраняется по orderId', async () => {
+    const point = await courierRepository.publishLocation('mct-1', { lat: 55.751, lon: 37.601 });
+    expect(point).toMatchObject({ orderId: 'ord-c1', lat: 55.751, lon: 37.601 });
+    expect(point.recordedAt).toBeTruthy();
+  });
+
+  it('чужая/завершённая задача → 404/409; невалидные координаты → 422', async () => {
+    expect((await expectMockError(courierRepository.publishLocation('mct-4', { lat: 1, lon: 1 }))).status).toBe(404);
+    expect((await expectMockError(courierRepository.publishLocation('mct-5', { lat: 1, lon: 1 }))).status).toBe(409);
+    expect((await expectMockError(courierRepository.publishLocation('mct-1', { lat: 99, lon: 1 }))).status).toBe(422);
+  });
+});
