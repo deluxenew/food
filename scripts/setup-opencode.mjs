@@ -1,4 +1,3 @@
-/* global process, console */
 // scripts/setup-opencode.mjs — Node >= 20, без зависимостей.
 // Использование: node scripts/setup-opencode.mjs [--force]
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
