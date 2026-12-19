@@ -74,6 +74,8 @@ export interface Order {
   updatedAt: ISODateTime;
   /** Версия для оптимистичной блокировки (real backend, mock — undefined). */
   version?: number;
+  /** R1.1c: последняя точка курьера (только GET /orders/:id, активная доставка). */
+  lastCourierLocation?: import('./delivery').CourierLocation | null;
 }
 
 /** Тело запроса оформления заказа. */

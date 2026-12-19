@@ -14,7 +14,8 @@ test.use({
 test('клиент видит точку курьера на странице заказа в пути', async ({ page }) => {
   await gotoReady(page, '/client/orders/ord-4');
   await expect(page.getByTestId('order-detail')).toBeVisible();
-  await expect(page.getByTestId('courier-location-panel')).toBeVisible();
+  await expect(page.getByTestId('delivery-map')).toBeVisible();
+  await expect(page.getByTestId('courier-location-map')).toBeVisible();
   await expect(page.getByTestId('courier-location-marker')).toBeVisible();
   await expect(page.getByTestId('courier-location-coords')).toContainText('55.75100');
 });

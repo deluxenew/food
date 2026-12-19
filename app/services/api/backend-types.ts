@@ -57,6 +57,8 @@ export interface BackendOrderResponse {
   customerPhone: string | null;
   createdAt: string;
   items: BackendOrderItem[];
+  /** R1.1c: последняя точка курьера (Redis, TTL 120 с) при активной доставке. */
+  lastCourierLocation?: { orderId: string; lat: number; lon: number; recordedAt: string } | null;
 }
 
 /** Тело POST /orders (см. backend createOrderSchema). */

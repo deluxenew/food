@@ -3,7 +3,7 @@ import { useTenantStore } from '../../../stores/tenant';
 import { useDelivery } from '../../../composables/domain/delivery/useDelivery';
 import { useUiStore } from '../../../stores/ui';
 import { formatDateTime } from '../../../utils/dates';
-import DeliveryMapPlaceholder from '../../../components/domain/delivery/DeliveryMapPlaceholder.vue';
+import DeliveryMap from '../../../components/domain/delivery/DeliveryMap.vue';
 import DeliveryStatusBadge from '../../../components/domain/delivery/DeliveryStatusBadge.vue';
 import type { TableColumn } from '../../../types/common';
 import type { DeliveryAssignment, DeliveryAssignmentStatus } from '../../../types/domains/delivery';
@@ -83,7 +83,7 @@ async function onAssignCourier(assignment: DeliveryAssignment): Promise<void> {
   <div class="flex flex-col gap-4">
     <h1 class="text-xl font-semibold text-ink-1">Активные доставки</h1>
 
-    <DeliveryMapPlaceholder />
+    <DeliveryMap :location="null" title="Карта доставки" />
 
     <AppTable :columns="columns" :rows="rows" row-key="id" data-testid="deliveries-table">
       <template #cell-status="{ row }">

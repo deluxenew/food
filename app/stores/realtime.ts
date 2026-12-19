@@ -167,6 +167,12 @@ export const useRealtimeStore = defineStore('realtime', {
       });
     },
 
+    /** R1.1c: отправить событие в /staff (курьер публикует courier:location). */
+    emitStaff(event: string, payload: unknown): void {
+      const socket = sockets.get('staff');
+      if (socket?.connected) socket.emit(event, payload);
+    },
+
     /** /platform — платформенный админ (глобальные события). */
     connectPlatform(): void {
       if (!import.meta.client || isMockMode()) return;

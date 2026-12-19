@@ -7,6 +7,8 @@ export default defineNuxtConfig({
   modules: ['@pinia/nuxt', '@nuxt/eslint', '@vite-pwa/nuxt'],
 
   css: [
+    // R1.1d: стили Leaflet (BSD-2) — только разметка/иконки, без внешних запросов.
+    'leaflet/dist/leaflet.css',
     // tokens.css импортируется внутри tailwind.css (для обработки @theme Tailwind-ом).
     '~/assets/styles/tailwind.css',
     '~/assets/styles/base.css',

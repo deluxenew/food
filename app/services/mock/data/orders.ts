@@ -107,6 +107,13 @@ const ordersBase: Order[] = [
     estimatedReadyAt: null,
     createdAt: minutes(40),
     updatedAt: minutes(6),
+    /** R1.1c: последняя точка курьера (мок-паритет Redis last-point). */
+    lastCourierLocation: {
+      orderId: 'ord-4',
+      lat: 55.751,
+      lon: 37.601,
+      recordedAt: new Date(Date.now() - 90_000).toISOString(),
+    },
   },
   {
     id: 'ord-5',

@@ -215,6 +215,7 @@ export function mapOrder(row: BackendOrderResponse, tenantSlug: string): Order {
     // updatedAt в ответе нет — createdAt как консервативная замена.
     updatedAt: mapDate(row.createdAt),
     version: row.version,
+    lastCourierLocation: row.lastCourierLocation ?? null,
   };
 }
 

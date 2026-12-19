@@ -9,8 +9,7 @@ import { ordersApi, readOrderToken } from '../../../services/api/endpoints/order
 import { useReorder } from '../../../composables/domain/orders/useReorder';
 import OrderStatusTimeline from '../../../components/domain/orders/OrderStatusTimeline.vue';
 import OrderCancelControl from '../../../components/domain/orders/OrderCancelControl.vue';
-import CourierLocationPanel from '../../../components/domain/orders/CourierLocationPanel.vue';
-import { deliveryApi } from '../../../services/api/endpoints/delivery';
+import DeliveryMap from '../../../components/domain/delivery/DeliveryMap.vue';
 import type { CourierLocation } from '../../../types/domains/delivery';
 import type { Order } from '../../../types/domains/orders';
 
@@ -113,16 +112,9 @@ onMounted(async () => {
     void router.replace({ path: route.path });
   }
 
-  // R1.1d: первичная позиция курьера (для доставки). Токен тот же, что и для
-  // realtime handshake; при отсутствии REST вернёт 404 — это не ломает страницу.
-  if (order.value?.channel === 'delivery') {
-    void deliveryApi
-      .getCourierLocation(tenantStore.slug ?? '', orderId, guestToken.value ?? readOrderToken(orderId) ?? undefined)
-      .then((location) => {
-        courierLocation.value = location;
-      })
-      .catch(() => undefined);
-  }
+  // R1.1c: первичная точка приходит в GET /orders/:id (Redis, TTL 120 с);
+  // последующие обновления — realtime delivery:location.
+  courierLocation.value = order.value?.lastCourierLocation ?? null;
 
   // Realtime-трекинг заказа (mock-режим: connectClientOrder — no-op).
   const orderToken = guestToken.value ?? readOrderToken(orderId) ?? null;
@@ -151,7 +143,7 @@ onMounted(async () => {
     }
 
     // R1.1d: живая позиция курьера приходит в комнату заказа.
-    if (event === 'courier:location' && payload['orderId'] === orderId) {
+    if (event === 'delivery:location' && payload['orderId'] === orderId) {
       const lat = typeof payload['lat'] === 'number' ? payload['lat'] : null;
       const lon = typeof payload['lon'] === 'number' ? payload['lon'] : null;
       const recordedAt = typeof payload['recordedAt'] === 'string' ? payload['recordedAt'] : null;
@@ -243,8 +235,8 @@ watch(
         @cancelled="onCancelled"
       />
 
-      <!-- R1.1d: карта/точка курьера (только для доставки) -->
-      <CourierLocationPanel v-if="order.channel === 'delivery'" :location="courierLocation" />
+      <!-- R1.1d: Leaflet+OSM карта с меткой курьера (только для доставки) -->
+      <DeliveryMap v-if="order.channel === 'delivery'" :location="courierLocation" />
 
       <dl class="space-y-1 border-t border-line pt-3 text-sm">
         <div class="flex justify-between">
