@@ -33,7 +33,10 @@
         <NuxtLink :to="`/client/menu/${product.slug}`" class="hover:text-brand" data-testid="product-link">{{ product.name }}</NuxtLink>
       </h3>
       <div class="flex items-center gap-1">
+        <!-- Избранное существует только у CUSTOMER (backend /client/*):
+             для других ролей кнопка скрыта, запрос не отправляется. -->
         <button
+          v-if="auth.isCustomer"
           type="button"
           class="px-1 text-xl leading-none"
           :class="favorites.has(product.id) ? 'text-danger' : 'text-ink-3'"
@@ -102,7 +105,7 @@ const tenant = useTenantStore();
 const favoriteBusy = ref(false);
 
 onMounted(() => {
-  if (auth.isAuthenticated) void favorites.load(tenant.slug ?? '').catch(() => undefined);
+  if (auth.isCustomer) void favorites.load(tenant.slug ?? '').catch(() => undefined);
 });
 
 /** R1.4c: оптимистичный toggle; при ошибке store откатывает состояние. */

@@ -20,6 +20,8 @@ export const useAuthStore = defineStore('auth', {
     user: (state): AuthUser | null => state.session?.user ?? null,
     role: (state): UserRole | null => state.session?.user.role ?? null,
     isAuthenticated: (state): boolean => state.session !== null,
+    /** Клиент витрины: только у него есть избранное/адреса (backend: /client/* — CUSTOMER). */
+    isCustomer: (state): boolean => state.session?.user.role === 'client',
     isTenantStaff: (state): boolean =>
       state.session?.user.role === 'tenant_owner' || state.session?.user.role === 'tenant_manager',
     isPlatformAdmin: (state): boolean => state.session?.user.role === 'platform_admin',

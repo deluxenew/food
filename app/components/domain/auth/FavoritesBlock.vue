@@ -3,6 +3,11 @@
     <p v-if="!auth.isAuthenticated" class="text-sm text-ink-3">
       Войдите, чтобы сохранять любимые товары.
     </p>
+    <!-- Избранное существует только у CUSTOMER (backend /client/*): другим ролям
+         список не запрашивается, показываем пояснение. -->
+    <p v-else-if="!auth.isCustomer" class="text-sm text-ink-3">
+      Избранное доступно только клиентам витрины.
+    </p>
     <template v-else>
       <AppSkeleton v-if="favorites.loading && favorites.items.length === 0" :lines="2" :height="48" />
       <ul v-else-if="favorites.items.length" class="flex flex-col gap-2">
@@ -43,7 +48,7 @@ const tenant = useTenantStore();
 const favorites = useFavoritesStore();
 
 onMounted(() => {
-  if (auth.isAuthenticated) void favorites.load(tenant.slug ?? '').catch(() => undefined);
+  if (auth.isCustomer) void favorites.load(tenant.slug ?? '').catch(() => undefined);
 });
 
 async function onRemove(productId: string): Promise<void> {
