@@ -115,7 +115,9 @@ async function onAdvance(): Promise<void> {
         <p v-if="location.fallback.value" class="text-xs text-ink-3" data-testid="courier-location-fallback">
           Связь с сервером восстанавливается — позиция отправлена резервным каналом.
         </p>
-        <p v-else-if="location.active.value" class="text-xs text-ink-3">Ожидание координат…</p>
+        <p v-else-if="location.active.value" class="text-xs text-ink-3" data-testid="courier-location-waiting">
+          Ожидание координат…
+        </p>
       </div>
 
       <h2 class="mt-6 text-base font-semibold text-ink-1">История статусов</h2>

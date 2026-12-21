@@ -15,6 +15,19 @@ export const COURIER_LOCATION_THROTTLE_MS = 5_000;
 /** Канал публикации: mock → репозиторий; real → socket /staff, при отсутствии соединения → REST. */
 export type CourierLocationChannel = 'mock' | 'socket' | 'rest';
 
+/**
+ * F3: понятный текст ошибки геолокации (GeolocationPositionError.code).
+ * Chrome не вызывает error-колбэк, пока ждёт ответа на permission-prompt,
+ * но после отказа/таймаута показываем причину, а не «Ожидание координат…».
+ */
+export function courierGeoErrorText(cause: unknown): string {
+  const code = typeof cause === 'object' && cause !== null ? (cause as { code?: unknown }).code : undefined;
+  if (code === 1) return 'Геолокация запрещена — разрешите доступ к местоположению в браузере';
+  if (code === 2) return 'Позиция сейчас недоступна — проверьте соединение и попробуйте снова';
+  if (code === 3) return 'Не удалось получить позицию вовремя — попробуйте ещё раз';
+  return cause instanceof Error && cause.message ? cause.message : 'Не удалось получить геопозицию';
+}
+
 export function resolveCourierLocationChannel(mockMode: boolean, socketConnected: boolean): CourierLocationChannel {
   if (mockMode) return 'mock';
   return socketConnected ? 'socket' : 'rest';
@@ -80,8 +93,9 @@ export function useCourierLocation(ctx: { tenantSlug?: string } = {}) {
     error.value = null;
     watchId = navigator.geolocation.watchPosition(
       (position) => void publish(position.coords.latitude, position.coords.longitude),
+      // F3: ошибка видна в UI (courier-location-error) — состояние «ожидание» не висит.
       (cause) => {
-        error.value = cause.message || 'Не удалось получить геопозицию';
+        error.value = courierGeoErrorText(cause);
         stop();
       },
       { enableHighAccuracy: false, maximumAge: 30_000, timeout: 10_000 },
