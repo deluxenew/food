@@ -43,7 +43,7 @@ import type {
 } from '../../types/domains/payments';
 import type { Tenant, TenantHours, TenantStatus, TenantSummary } from '../../types/domains/tenant';
 import type { AuditAction, AuditLogEntry, PlatformSettingRow, PlatformUser, PlatformUserRole } from '../../types/domains/platform';
-import type { AdCampaign, AdSlotType } from '../../types/domains/ads';
+import type { AdCampaign, AdSlotType, CampaignStatsRow } from '../../types/domains/ads';
 import type { AppNotification } from '../../types/domains/notifications';
 import type {
   BackendAdRow,
@@ -53,6 +53,7 @@ import type {
   BackendAdminProductRow,
   BackendAuthUser,
   BackendAuditRow,
+  BackendCampaignStatsRow,
   BackendCourierEarnings,
   BackendCourierRow,
   BackendCreateOrderBody,
@@ -792,6 +793,10 @@ const AUDIT_ACTION_MAP: Record<string, AuditAction> = {
   'setting.created': 'setting.created',
   'setting.updated': 'setting.updated',
   'setting.deleted': 'setting.deleted',
+  // B-SA4: удаление кампаний/креативов (эвристика «campaign» не должна
+  // перехватывать deleted-экшены — запись в map имеет приоритет).
+  'campaign.deleted': 'campaign.deleted',
+  'creative.deleted': 'creative.deleted',
 };
 
 /** Эвристика: действие аудита → фронтенд-категория. */
@@ -951,6 +956,16 @@ export function mapAdRow(row: BackendAdRow, scope: 'tenant' | 'platform', tenant
     clicks: 0,
     startsAt: mapDate(row.startsAt as string | Date | null),
     endsAt: mapDate(row.endsAt as string | Date | null),
+  };
+}
+
+/** Строка GET /platform/ads/stats (B-SA4) → CampaignStatsRow. Значения как есть (ctr уже округлён backend'ом). */
+export function mapCampaignStatsRow(row: BackendCampaignStatsRow): CampaignStatsRow {
+  return {
+    campaignId: row.campaignId,
+    impressions: row.impressions,
+    clicks: row.clicks,
+    ctr: row.ctr,
   };
 }
 

@@ -7,7 +7,13 @@
 import { defineStore } from 'pinia';
 import { adsApi } from '../../services/api/endpoints/ads';
 import type { CampaignQuery } from '../../services/mock/repositories/adRepository';
-import { MY_HOME_3D_SLOT, type AdCampaign, type AdSlotType } from '../../types/domains/ads';
+import {
+  MY_HOME_3D_SLOT,
+  type AdCampaign,
+  type AdSlotType,
+  type CampaignCreateRequest,
+  type CampaignStatsRow,
+} from '../../types/domains/ads';
 
 /** Ключ списка кампаний слота в state.slotCampaigns. */
 export function slotCampaignKey(tenantSlug: string, slot: AdSlotType): string {
@@ -19,6 +25,8 @@ interface AdsState {
   campaigns: AdCampaign[];
   /** Кампании слотов витрины: `${tenantSlug}:${slot}` → список. */
   slotCampaigns: Record<string, AdCampaign[]>;
+  /** F-SA7: агрегат показов/кликов/CTR платформы (loadCampaignStats, B-SA4). */
+  campaignStats: CampaignStatsRow[];
   loading: boolean;
   error: string | null;
   /** Дедуп impression: `${slot}:${campaignId}` (один campaignId в разных слотах не мешает). */
@@ -29,6 +37,7 @@ export const useAdsStore = defineStore('ads', {
   state: (): AdsState => ({
     campaigns: [],
     slotCampaigns: {},
+    campaignStats: [],
     loading: false,
     error: null,
     seenImpressions: new Set(),
@@ -52,11 +61,11 @@ export const useAdsStore = defineStore('ads', {
       return null;
     },
 
-    /** CTR в процентах (админские списки). */
+    /** CTR в процентах (админские списки); округление до 2 знаков — паритет backend (B-SA4). */
     ctrOf: (state) => (campaignId: string): number => {
       const campaign = state.campaigns.find((entry) => entry.id === campaignId);
       if (!campaign || campaign.impressions === 0) return 0;
-      return Math.round((campaign.clicks / campaign.impressions) * 1000) / 10;
+      return Math.round((campaign.clicks / campaign.impressions) * 10000) / 100;
     },
   },
 
@@ -71,6 +80,56 @@ export const useAdsStore = defineStore('ads', {
         this.error = error instanceof Error ? error.message : 'ADS_LOAD_FAILED';
       } finally {
         this.loading = false;
+      }
+    },
+
+    /* --------------------- F-SA7: мутации платформы (B-SA4) --------------------- */
+
+    /** Агрегат статистики кампаний (GET /platform/ads/stats); ошибка → error, пустой список. */
+    async loadCampaignStats(): Promise<void> {
+      try {
+        this.campaignStats = await adsApi.listCampaignStats();
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'ADS_STATS_FAILED';
+        this.campaignStats = [];
+      }
+    },
+
+    /** Создание кампании (POST /platform/ads): дописывает в список; ошибка → error, null. */
+    async createCampaign(request: CampaignCreateRequest): Promise<AdCampaign | null> {
+      try {
+        const created = await adsApi.createCampaign(request);
+        this.campaigns.push(created);
+        return created;
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'CAMPAIGN_CREATE_FAILED';
+        return null;
+      }
+    },
+
+    /** Пауза/возобновление (PUT /platform/ads/:id {isActive}); ошибка → error, null. */
+    async setCampaignActive(id: string, isActive: boolean): Promise<AdCampaign | null> {
+      try {
+        const updated = await adsApi.setCampaignActive(id, isActive);
+        const index = this.campaigns.findIndex((item) => item.id === id);
+        if (index >= 0) this.campaigns[index] = updated;
+        return updated;
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'CAMPAIGN_UPDATE_FAILED';
+        return null;
+      }
+    },
+
+    /** Удаление кампании (DELETE /platform/ads/:id); строка статистики снимается; ошибка → false. */
+    async deleteCampaign(id: string): Promise<boolean> {
+      try {
+        await adsApi.deleteCampaign(id);
+        this.campaigns = this.campaigns.filter((item) => item.id !== id);
+        this.campaignStats = this.campaignStats.filter((row) => row.campaignId !== id);
+        return true;
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'CAMPAIGN_DELETE_FAILED';
+        return false;
       }
     },
 

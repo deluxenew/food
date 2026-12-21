@@ -145,6 +145,10 @@ Realtime: namespace `/platform` (JWT SUPER_ADMIN), глобальные собы
 - **B-SA4. Ads delete + агрегаты**: DELETE кампаний/креативов, платформенная
   статистика показов/кликов/CTR по кампаниям. Фронт **F-SA7** (страница
   кампаний: создание/пауза/удаление + CTR-колонки; мок мутаций).
+  Backend — готов (B-SA4); фронт — готов (F-SA7: создание/пауза/удаление на
+  `/platform/ads/global-campaigns`, CTR из `GET /platform/ads/stats`, аудит
+  `campaign.deleted` в mock, mock-паритет; delete-креативов не зеркалим —
+  UI-потребителя нет).
 - **F-SA8. Notification templates**: платформенный CRUD шаблонов уведомлений
   (после B-SA3 или отдельный B-SA4′). Mock-first по контракту.
 

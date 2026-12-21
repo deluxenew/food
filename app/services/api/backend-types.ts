@@ -440,6 +440,14 @@ export interface BackendAdRow {
   createdAt: string | Date;
 }
 
+/** Строка GET /platform/ads/stats (B-SA4): агрегат показов/кликов/CTR по кампаниям. */
+export interface BackendCampaignStatsRow {
+  campaignId: string;
+  impressions: number;
+  clicks: number;
+  ctr: number;
+}
+
 export interface BackendSlotAd {
   campaignId: string;
   creativeId: string;

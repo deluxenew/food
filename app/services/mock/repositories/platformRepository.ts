@@ -16,6 +16,7 @@ import type {
 import type { Tenant, TenantSummary } from '../../../types/domains/tenant';
 import type { SubscriptionPlanId, SubscriptionStatusUpdate, TenantSubscription } from '../../../types/domains/payments';
 import { tenants } from '../data/tenants';
+import { AUDIT_ACTOR_EMAIL, auditLogs, pushAuditLog } from '../data/audit';
 import { paymentRepository } from './paymentRepository';
 import { tenantRepository } from './tenantRepository';
 import { isEmail, isInvitePhone, isRequired } from '../../../utils/validators';
@@ -23,7 +24,6 @@ import { MockApiError, MockNotFoundError, simulateLatency } from '../mockMode';
 
 /** Актёр мутаций в mock-зоне — залогиненный платформенный админ (admin@ → platform_admin). */
 const ACTOR_ID = 'usr-admin';
-const ACTOR_EMAIL = 'admin@example.local';
 
 /**
  * B-SA1: сид public.users — платформенный админ, клиенты и персонал
@@ -32,7 +32,7 @@ const ACTOR_EMAIL = 'admin@example.local';
 const users: PlatformUser[] = [
   {
     id: ACTOR_ID,
-    email: ACTOR_EMAIL,
+    email: AUDIT_ACTOR_EMAIL,
     phone: null,
     name: 'Platform Admin',
     role: 'SUPER_ADMIN',
@@ -135,35 +135,6 @@ const users: PlatformUser[] = [
     createdAt: new Date(Date.now() - 20 * 86_400_000).toISOString(),
   },
 ];
-
-const auditLogs: AuditLogEntry[] = [
-  { id: 'al-1', actorEmail: 'admin@platform.local', action: 'tenant.created', targetType: 'tenant', targetId: 'tn-2', tenantSlug: 'costroma-grill', meta: null, createdAt: '2026-10-15T09:05:00.000Z' },
-  { id: 'al-2', actorEmail: 'admin@platform.local', action: 'plan.changed', targetType: 'subscription', targetId: 'tn-1', tenantSlug: 'demo-shaurma', meta: { from: 'BASIC', to: 'BUSINESS' }, createdAt: '2026-11-02T12:30:00.000Z' },
-  { id: 'al-3', actorEmail: 'help@demo-shaurma.local', action: 'settings.updated', targetType: 'tenant_settings', targetId: 'tn-1', tenantSlug: 'demo-shaurma', meta: { field: 'hours' }, createdAt: '2026-11-20T18:00:00.000Z' },
-  { id: 'al-4', actorEmail: 'admin@platform.local', action: 'campaign.created', targetType: 'campaign', targetId: 'camp-3', tenantSlug: 'demo-shaurma', meta: { slot: 'promo_teaser' }, createdAt: '2026-12-08T10:15:00.000Z' },
-  { id: 'al-5', actorEmail: 'admin@platform.local', action: 'tenant.suspended', targetType: 'tenant', targetId: 'tn-1', tenantSlug: 'demo-shaurma', meta: null, createdAt: '2026-12-09T08:00:00.000Z' },
-];
-
-/** Новая запись аудита (актёр — залогиненный mock-админ; сиды выше — исторические). */
-function pushAudit(entry: {
-  action: AuditLogEntry['action'];
-  targetId: string | null;
-  tenantSlug: string | null;
-  meta: Record<string, unknown> | null;
-  /** objectType записи (B-SA3: 'setting'); по умолчанию — 'user' (пользовательские экшены). */
-  targetType?: string;
-}): void {
-  auditLogs.unshift({
-    id: `al-${auditLogs.length + 1}`,
-    actorEmail: ACTOR_EMAIL,
-    action: entry.action,
-    targetType: entry.targetType ?? 'user',
-    targetId: entry.targetId,
-    tenantSlug: entry.tenantSlug,
-    meta: entry.meta,
-    createdAt: new Date().toISOString(),
-  });
-}
 
 /* --------------------- B-SA3: глобальные настройки --------------------- */
 
@@ -333,7 +304,7 @@ export const platformRepository = {
     }
     const before = target.role;
     target.role = role;
-    pushAudit({
+    pushAuditLog({
       action: 'user.role_changed',
       targetId: target.id,
       tenantSlug: target.tenantSlug,
@@ -356,7 +327,7 @@ export const platformRepository = {
       }
     }
     target.isActive = isActive;
-    pushAudit({
+    pushAuditLog({
       action: isActive ? 'user.reactivated' : 'user.deactivated',
       targetId: target.id,
       tenantSlug: target.tenantSlug,
@@ -402,7 +373,7 @@ export const platformRepository = {
       createdAt: new Date().toISOString(),
     };
     users.push(user);
-    pushAudit({
+    pushAuditLog({
       action: 'owner.created',
       targetId: user.id,
       tenantSlug: tenant.slug,
@@ -431,7 +402,7 @@ export const platformRepository = {
     if (phone && users.some((item) => item.phone === phone)) {
       throw new MockApiError(409, 'Телефон уже зарегистрирован', { field: 'phone' });
     }
-    pushAudit({
+    pushAuditLog({
       action: 'staff.invited',
       targetId: tenant.id,
       tenantSlug: tenant.slug,
@@ -541,7 +512,7 @@ export const platformRepository = {
     } else {
       settings.push({ key, value, updatedAt });
     }
-    pushAudit({
+    pushAuditLog({
       action: existing ? 'setting.updated' : 'setting.created',
       targetId: key,
       tenantSlug: null,
@@ -561,7 +532,7 @@ export const platformRepository = {
     const removed = settings.find((item) => item.key === key);
     if (!removed) throw new MockNotFoundError(`platform-setting:${key}`);
     settings.splice(settings.indexOf(removed), 1);
-    pushAudit({
+    pushAuditLog({
       action: 'setting.deleted',
       targetId: key,
       tenantSlug: null,

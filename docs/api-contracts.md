@@ -309,6 +309,11 @@ Mock: `courierRepository` (sessionStorage) — паритет accept/цепоч�
 | `GET /platform/ads` | кампании платформы |
 | `POST /ads/impressions` | `{ creativeId, sessionId }` |
 | `POST /ads/clicks` | `{ creativeId, sessionId }` |
+| `POST /platform/ads` | создание кампании (F-SA7, SUPER_ADMIN): `CampaignCreateRequest` → строка кампании (`mapAdRow`) |
+| `PUT /platform/ads/:id` | пауза/возобновление (F-SA7): тело `{ isActive }` → строка кампании |
+| `DELETE /platform/ads/:id` | удаление кампании (F-SA7) → `{ id, deleted: true }`; аудит `campaign.deleted` (backend; create/update не аудируются) |
+| `GET /platform/ads/stats` | агрегат показов/кликов/CTR по всем кампаниям (F-SA7/B-SA4): `CampaignStatsRow[]`, ctr — 2 знака |
+| `POST /platform/ads/:id/creatives`, `DELETE /platform/ads/:id/creatives/:creativeId` | креативы кампании (B-SA4): frontend-потребителя нет — не зеркалены (UI вне объёма F-SA7) |
 
 ### Платформа — аудит (`endpoints/platform.ts`)
 

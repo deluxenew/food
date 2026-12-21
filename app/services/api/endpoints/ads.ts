@@ -5,12 +5,12 @@
  */
 
 import { apiFetch } from '../http';
-import { mapAdRow, mapSlotAd, toPlacement } from '../mappers';
+import { mapAdRow, mapCampaignStatsRow, mapSlotAd, toPlacement } from '../mappers';
 import { safeUUID } from '../../../utils/uuid';
-import type { BackendAdRow, BackendSlotAd } from '../backend-types';
+import type { BackendAdRow, BackendCampaignStatsRow, BackendSlotAd } from '../backend-types';
 import { isMockMode } from '../../mock/mockMode';
 import { adRepository, type CampaignQuery } from '../../mock/repositories/adRepository';
-import type { AdCampaign, AdSlotType } from '../../../types/domains/ads';
+import type { AdCampaign, AdSlotType, CampaignCreateRequest, CampaignStatsRow } from '../../../types/domains/ads';
 
 const SESSION_STORAGE_KEY = 'sp_ad_session';
 
@@ -66,5 +66,43 @@ export const adsApi = {
   async reportClick(id: string): Promise<void> {
     if (isMockMode()) return adRepository.reportClick(id);
     await apiFetch('/ads/clicks', { method: 'POST', body: { creativeId: id, sessionId: adSessionId() } });
+  },
+
+  /* ---------------- F-SA7: платформенные мутации кампаний (B-SA4) ---------------- */
+
+  /** POST /platform/ads — создание кампании (SUPER_ADMIN); ответ — строка кампании. */
+  async createCampaign(request: CampaignCreateRequest): Promise<AdCampaign> {
+    if (isMockMode()) return adRepository.createCampaign(request);
+    const row = await apiFetch<BackendAdRow>('/platform/ads', { method: 'POST', body: { ...request } });
+    return mapAdRow(row, 'platform', null);
+  },
+
+  /**
+   * PUT /platform/ads/:id — пауза/возобновление: тело `{isActive}`
+   * (campaignUpdateSchema — partial; фронт меняет только активность).
+   */
+  async setCampaignActive(id: string, isActive: boolean): Promise<AdCampaign> {
+    if (isMockMode()) return adRepository.setCampaignActive(id, isActive);
+    const row = await apiFetch<BackendAdRow>(`/platform/ads/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: { isActive },
+    });
+    return mapAdRow(row, 'platform', null);
+  },
+
+  /** DELETE /platform/ads/:id — удаление кампании (404/422 — маппинг в сторе). */
+  async deleteCampaign(id: string): Promise<void> {
+    if (isMockMode()) {
+      await adRepository.deleteCampaign(id);
+      return;
+    }
+    await apiFetch(`/platform/ads/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  /** GET /platform/ads/stats — агрегат показов/кликов/CTR по всем кампаниям (B-SA4). */
+  async listCampaignStats(): Promise<CampaignStatsRow[]> {
+    if (isMockMode()) return adRepository.listCampaignStats();
+    const rows = await apiFetch<BackendCampaignStatsRow[]>('/platform/ads/stats');
+    return rows.map(mapCampaignStatsRow);
   },
 };

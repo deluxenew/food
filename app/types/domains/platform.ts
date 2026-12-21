@@ -21,7 +21,10 @@ export type AuditAction =
   /** B-SA3: платформенные действия над глобальными настройками (entityType setting). */
   | 'setting.created'
   | 'setting.updated'
-  | 'setting.deleted';
+  | 'setting.deleted'
+  /** B-SA4: удаление кампаний/креативов платформенной рекламы (entityType campaign/creative). */
+  | 'campaign.deleted'
+  | 'creative.deleted';
 
 export interface AuditLogEntry {
   id: ID;
