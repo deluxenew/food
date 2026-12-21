@@ -5,10 +5,10 @@
 
 import { apiFetch } from '../http';
 import { mapAuditRow, mapSubscriptionRow, mapTenantRow, mapTenantSummary, toTenantStatus } from '../mappers';
-import type { BackendAuditRow, BackendSubscriptionRow, BackendTenantRow } from '../backend-types';
+import type { BackendAuditRow, BackendCreateTenantResponse, BackendSubscriptionRow, BackendTenantRow } from '../backend-types';
 import { isMockMode } from '../../mock/mockMode';
 import { platformRepository } from '../../mock/repositories/platformRepository';
-import type { AuditLogEntry } from '../../../types/domains/platform';
+import type { AuditLogEntry, CreateTenantRequest, CreateTenantResult } from '../../../types/domains/platform';
 import type { SubscriptionPlanId, TenantSubscription } from '../../../types/domains/payments';
 import type { Tenant, TenantSummary } from '../../../types/domains/tenant';
 
@@ -30,6 +30,31 @@ export const platformApi = {
     if (isMockMode()) return platformRepository.getTenant(id);
     const row = await apiFetch<BackendTenantRow>(`/platform/tenants/${encodeURIComponent(id)}`);
     return mapTenantRow(row);
+  },
+
+  /** F-SA1: создание тенанта платформой (SUPER_ADMIN). */
+  async createTenant(request: CreateTenantRequest): Promise<CreateTenantResult> {
+    if (isMockMode()) return platformRepository.createTenant(request);
+    const response = await apiFetch<BackendCreateTenantResponse>('/platform/tenants', {
+      method: 'POST',
+      body: {
+        name: request.name,
+        slug: request.slug,
+        plan: request.plan,
+        // Опциональные поля owner не отправляем, если не заданы (zod-схема backend).
+        ...(request.ownerName === undefined ? {} : { ownerName: request.ownerName }),
+        ...(request.ownerEmail === undefined ? {} : { ownerEmail: request.ownerEmail }),
+        ...(request.ownerPassword === undefined ? {} : { ownerPassword: request.ownerPassword }),
+      },
+    });
+    return {
+      tenantId: response.tenant.id,
+      slug: response.tenant.slug,
+      name: response.tenant.name,
+      planId: response.tenant.plan as SubscriptionPlanId,
+      ownerUserId: response.ownerUserId,
+      temporaryPassword: response.temporaryPassword,
+    };
   },
 
   async setTenantStatus(id: string, status: Tenant['status']): Promise<Tenant> {

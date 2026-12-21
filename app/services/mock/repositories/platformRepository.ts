@@ -1,6 +1,6 @@
 /** Mock-репозиторий платформенной зоны: тенанты, подписки, аудит. */
 
-import type { AuditLogEntry } from '../../../types/domains/platform';
+import type { AuditLogEntry, CreateTenantRequest, CreateTenantResult } from '../../../types/domains/platform';
 import type { Tenant, TenantSummary } from '../../../types/domains/tenant';
 import type { SubscriptionPlanId, TenantSubscription } from '../../../types/domains/payments';
 import { tenants } from '../data/tenants';
@@ -32,6 +32,36 @@ export const platformRepository = {
 
   async setTenantStatus(id: string, status: Tenant['status']): Promise<Tenant> {
     return tenantRepository.updateStatus(id, status);
+  },
+
+  /**
+   * F-SA1: создание тенанта (mock-паритет POST /platform/tenants):
+   * 409 при занятом slug (tenantRepository.create), аудит-запись tenant.created,
+   * временный пароль — когда ownerEmail задан без ownerPassword (как backend).
+   */
+  async createTenant(request: CreateTenantRequest): Promise<CreateTenantResult> {
+    const tenant = await tenantRepository.create({ name: request.name, slug: request.slug, planId: request.plan });
+    auditLogs.unshift({
+      id: `al-${auditLogs.length + 1}`,
+      actorEmail: 'admin@platform.local',
+      action: 'tenant.created',
+      targetType: 'tenant',
+      targetId: tenant.id,
+      tenantSlug: tenant.slug,
+      meta: { plan: request.plan },
+      createdAt: new Date().toISOString(),
+    });
+    const ownerEmail = request.ownerEmail?.trim();
+    return {
+      tenantId: tenant.id,
+      slug: tenant.slug,
+      name: tenant.name,
+      // Tenant.planId — string (ID); берём из запроса, где тип уже SubscriptionPlanId.
+      planId: request.plan,
+      // Паритет с mock-auth: usr-${префикс email}.
+      ownerUserId: ownerEmail ? `usr-${ownerEmail.split('@')[0]}` : null,
+      temporaryPassword: ownerEmail && !request.ownerPassword ? `tmp-${Math.random().toString(36).slice(2, 12)}` : null,
+    };
   },
 
   async listSubscriptions(): Promise<TenantSubscription[]> {

@@ -1,6 +1,7 @@
 /** Платформенные тенанты: список, детали, смена статуса. */
 
 import { usePlatformStore } from '../../../stores/domain/platform';
+import type { CreateTenantRequest, CreateTenantResult } from '../../../types/domains/platform';
 import type { Tenant, TenantStatus, TenantSummary } from '../../../types/domains/tenant';
 
 export function useTenantsAdmin() {
@@ -19,6 +20,11 @@ export function useTenantsAdmin() {
     await store.setTenantStatus(id, status);
   }
 
+  /** F-SA1: создание тенанта; null — ошибка (store.error). */
+  async function create(request: CreateTenantRequest): Promise<CreateTenantResult | null> {
+    return store.createTenant(request);
+  }
+
   return {
     tenants: computed(() => store.tenants),
     currentTenant: computed(() => store.currentTenant),
@@ -27,5 +33,6 @@ export function useTenantsAdmin() {
     load,
     loadTenant,
     setStatus,
+    create,
   };
 }

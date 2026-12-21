@@ -310,6 +310,14 @@ export interface BackendTenantRow {
   revenue30d?: string;
 }
 
+/** Ответ POST /platform/tenants (создание тенанта платформой, F-SA1). */
+export interface BackendCreateTenantResponse {
+  tenant: { id: string; slug: string; name: string; plan: string };
+  ownerUserId: string | null;
+  /** Только когда ownerEmail задан без ownerPassword (пароль сгенерирован платформой). */
+  temporaryPassword: string | null;
+}
+
 export interface BackendSubscriptionRow {
   tenantId: string;
   tenantSlug: string;

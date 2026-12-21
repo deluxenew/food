@@ -2,7 +2,8 @@
 
 import type { Tenant } from '../../../types/domains/tenant';
 
-const defaultHours: Tenant['hours'] = {
+/** Часы по умолчанию — переиспользуются при создании тенанта (tenantRepository.create). */
+export const defaultHours: Tenant['hours'] = {
   mon: { open: true, opensAt: '10:00', closesAt: '22:00' },
   tue: { open: true, opensAt: '10:00', closesAt: '22:00' },
   wed: { open: true, opensAt: '10:00', closesAt: '22:00' },

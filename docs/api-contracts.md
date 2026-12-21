@@ -94,6 +94,7 @@ OTP и Telegram (R1.2b/c): вход по коду — `OtpLoginForm` в `/client
 | `GET /tenant/info` | публичная инфа точки (`BackendTenantInfo`) |
 | `PATCH /tenant/settings` | настройки точки (TODO #5 — см. ниже) |
 | `GET /platform/tenants?pageSize=100` | список тенантов (SUPER_ADMIN); строки несут `ordersCount30d` (number) и `revenue30d` (строка рублей) — живая агрегация последних 30 дней без отменённых заказов; `mapTenantSummary` → `TenantSummary` |
+| `POST /platform/tenants` | F-SA1: создание тенанта (SUPER_ADMIN). Запрос `CreateTenantRequest`: `{ name, slug, plan: FREE\|BASIC\|BUSINESS\|PREMIUM, ownerName?, ownerEmail?, ownerPassword? }` (паритет zod `createTenantSchema`; владелец создаётся только с `ownerEmail`). Ответ `BackendCreateTenantResponse` → `{ tenant, ownerUserId, temporaryPassword }` (`temporaryPassword` — только когда `ownerEmail` без `ownerPassword`). 409 — занятый slug. Mock-паритет: `platformRepository.createTenant` → `tenantRepository.create` (`MockApiError(409)`), аудит `tenant.created`, нулевая статистика 30д у новых тенантов |
 | `GET /platform/tenants/:id` | один тенант |
 | `PATCH /platform/tenants/:id/status` | `{ status }` — активация/блокировка |
 | `PATCH /platform/tenants/:id/plan` | `{ plan: FREE\|BASIC\|BUSINESS\|PREMIUM }` |

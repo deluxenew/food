@@ -2,7 +2,7 @@
 
 import { defineStore } from 'pinia';
 import { platformApi } from '../../services/api/endpoints/platform';
-import type { AuditLogEntry } from '../../types/domains/platform';
+import type { AuditLogEntry, CreateTenantRequest, CreateTenantResult } from '../../types/domains/platform';
 import type { SubscriptionPlanId, TenantSubscription } from '../../types/domains/payments';
 import type { Tenant, TenantSummary, TenantStatus } from '../../types/domains/tenant';
 
@@ -48,6 +48,22 @@ export const usePlatformStore = defineStore('platform', {
         return null;
       } finally {
         this.loading = false;
+      }
+    },
+
+    /**
+     * F-SA1: создание тенанта; при успехе список перечитывается,
+     * при ошибке — error (null), страница показывает баннер/тост.
+     */
+    async createTenant(request: CreateTenantRequest): Promise<CreateTenantResult | null> {
+      this.error = null;
+      try {
+        const result = await platformApi.createTenant(request);
+        await this.loadTenants();
+        return result;
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'PLATFORM_TENANT_CREATE_FAILED';
+        return null;
       }
     },
 

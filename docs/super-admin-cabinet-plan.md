@@ -114,7 +114,7 @@ Realtime: namespace `/platform` (JWT SUPER_ADMIN), глобальные собы
 - **F-SA1. Создание тенанта**: форма на `/platform/tenants` (имя, slug с
   валидацией, план, опциональный owner: имя/email/временный пароль),
   `POST /platform/tenants` + mock-паритет (создание в mock-данных, аудит-запись
-  `tenant.created`, статус `pending`→`active`), testids
+  `tenant.created`, статус `active` — backend default ACTIVE), testids
   `tenant-create-*`, unit+e2e. Backend: готов (`POST /platform/tenants`).
 - **F-SA2. Карточка тенанта — полнота**: кнопка статуса `pending`, явный
   аудит-след при смене статуса/плана (тост + запись), fix: смена тарифа

@@ -1,8 +1,9 @@
 /** Mock-репозиторий тенантов. */
 
-import type { Tenant, TenantSettingsPatch, TenantSummary } from '../../../types/domains/tenant';
-import { findTenantBySlug, tenants } from '../data/tenants';
-import { MockNotFoundError, simulateLatency } from '../mockMode';
+import type { SubscriptionPlanId } from '../../../types/domains/payments';
+import type { Tenant, TenantBranding, TenantSettingsPatch, TenantSummary } from '../../../types/domains/tenant';
+import { defaultHours, findTenantBySlug, tenants } from '../data/tenants';
+import { MockApiError, MockNotFoundError, simulateLatency } from '../mockMode';
 
 export const tenantRepository = {
   async getBySlug(slug: string): Promise<Tenant> {
@@ -27,10 +28,46 @@ export const tenantRepository = {
       name: tenant.name,
       status: tenant.status,
       planId: tenant.planId,
-      ordersCount30d: tenant.slug === 'demo-shaurma' ? 1240 : 310,
-      revenue30d: tenant.slug === 'demo-shaurma' ? 12_450_000 : 3_120_000,
+      // Статистика — сиды по известным slug; у новых тенантов (F-SA1) истории нет → нули.
+      ordersCount30d: tenant.slug === 'demo-shaurma' ? 1240 : tenant.slug === 'costroma-grill' ? 310 : 0,
+      revenue30d: tenant.slug === 'demo-shaurma' ? 12_450_000 : tenant.slug === 'costroma-grill' ? 3_120_000 : 0,
       createdAt: tenant.createdAt,
     }));
+  },
+
+  /**
+   * F-SA1: создание тенанта платформой (mock-паритет POST /platform/tenants).
+   * Статус active — backend-default ACTIVE; занятый slug → 409 (паритет backend).
+   */
+  async create(input: { name: string; slug: string; planId: SubscriptionPlanId }): Promise<Tenant> {
+    await simulateLatency();
+    if (findTenantBySlug(input.slug)) {
+      throw new MockApiError(409, `Слаг "${input.slug}" уже занят`);
+    }
+    const nextId = `tn-${tenants.reduce((max, tenant) => Math.max(max, Number.parseInt(tenant.id.slice(3), 10) || 0), 0) + 1}`;
+    const branding: TenantBranding = {
+      logoUrl: null,
+      heroImageUrl: null,
+      primaryColor: '#c2703d',
+      accentColor: '#f4b04a',
+      themeMode: 'light',
+    };
+    const tenant: Tenant = {
+      id: nextId,
+      slug: input.slug,
+      name: input.name,
+      status: 'active',
+      subdomain: null,
+      branding,
+      hours: defaultHours,
+      deliveryZones: [],
+      pickupAddress: '',
+      supportEmail: null,
+      planId: input.planId,
+      createdAt: new Date().toISOString(),
+    };
+    tenants.push(tenant);
+    return { ...tenant };
   },
 
   async updateStatus(id: string, status: Tenant['status']): Promise<Tenant> {
