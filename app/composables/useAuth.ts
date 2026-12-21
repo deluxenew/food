@@ -13,6 +13,7 @@ export function useAuth() {
     isAuthenticated: computed(() => store.isAuthenticated),
     isTenantStaff: computed(() => store.isTenantStaff),
     isPlatformAdmin: computed(() => store.isPlatformAdmin),
+    isCourier: computed(() => store.isCourier),
     hydrate: () => store.hydrate(),
     login: (input: LoginRequest) => store.login(input),
     register: (input: RegisterRequest) => store.register(input),

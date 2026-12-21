@@ -31,6 +31,12 @@ describe('resolveStaffLoginTarget', () => {
     expect(resolveStaffLoginTarget('tenant_owner', '/platform?x=1')).toBe(ADMIN_HOME);
   });
 
+  it('курьер после входа остаётся в зоне /courier', () => {
+    expect(resolveStaffLoginTarget('courier', '/')).toBe('/courier');
+    expect(resolveStaffLoginTarget('courier', '/admin')).toBe('/courier');
+    expect(resolveStaffLoginTarget('courier', '/courier/delivery/mct-1')).toBe('/courier/delivery/mct-1');
+  });
+
   it('прочая роль (client) — цель без изменений', () => {
     expect(resolveStaffLoginTarget('client', '/client/menu')).toBe('/client/menu');
     expect(resolveStaffLoginTarget(null, '/')).toBe('/');

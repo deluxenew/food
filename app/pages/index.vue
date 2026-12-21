@@ -19,6 +19,10 @@ definePageMeta({
       if (auth.role === 'platform_admin') {
         return navigateTo('/platform/tenants', { replace: true });
       }
+      // Курьер — в свой кабинет: иначе витрина «/» оставляла его без работы.
+      if (auth.role === 'courier') {
+        return navigateTo('/courier', { replace: true });
+      }
       if (auth.role === 'tenant_owner' || auth.role === 'tenant_manager') {
         return navigateTo('/admin', { replace: true });
       }
