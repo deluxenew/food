@@ -34,7 +34,7 @@ export const tenants: Tenant[] = [
     ],
     pickupAddress: 'ул. Ленина, 10',
     supportEmail: 'help@demo-shaurma.local',
-    planId: 'growth',
+    planId: 'BUSINESS',
     createdAt: '2026-03-01T09:00:00.000Z',
   },
   {
@@ -56,7 +56,7 @@ export const tenants: Tenant[] = [
     ],
     pickupAddress: 'пр. Ленина, 42',
     supportEmail: 'help@costroma-grill.local',
-    planId: 'starter',
+    planId: 'BASIC',
     createdAt: '2026-10-15T09:00:00.000Z',
   },
 ];

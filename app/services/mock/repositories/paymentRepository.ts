@@ -24,39 +24,53 @@ const payments: Payment[] = [
   { id: 'pay-4', tenantSlug: 'demo-shaurma', orderId: 'ord-1', methodId: 'pm-1', amount: 47000, status: 'pending', createdAt: new Date().toISOString() },
 ];
 
+/**
+ * Тарифы mock (F-SA3) — паритет backend `PLAN_PRICES` и статики
+ * `endpoints/payments.ts`: цены в копейках (FREE 0, BASIC 99_000,
+ * BUSINESS 249_000, PREMIUM 499_000).
+ */
 const plans: SubscriptionPlan[] = [
   {
-    id: 'starter',
-    name: 'Starter',
-    pricePerMonth: 19_900,
+    id: 'FREE',
+    name: 'Free',
+    pricePerMonth: 0,
     currency: 'RUB',
-    features: ['1 точка', 'Меню до 50 товаров', 'Базовая аналитика', 'Email-поддержка'],
+    features: ['Базовое меню', 'Самовывоз'],
+    maxStaffAccounts: 1,
+    maxProducts: 20,
+  },
+  {
+    id: 'BASIC',
+    name: 'Basic',
+    pricePerMonth: 99_000,
+    currency: 'RUB',
+    features: ['Кухонная очередь', 'Аналитика'],
     maxStaffAccounts: 3,
-    maxProducts: 50,
+    maxProducts: 60,
   },
   {
-    id: 'growth',
-    name: 'Growth',
-    pricePerMonth: 49_900,
+    id: 'BUSINESS',
+    name: 'Business',
+    pricePerMonth: 249_000,
     currency: 'RUB',
-    features: ['До 3 точек', 'Меню без ограничений', 'Очередь кухни и доставка', 'Рекламные кампании', 'Приоритетная поддержка'],
+    features: ['Доставка', 'Реклама', 'Кухонная очередь'],
     maxStaffAccounts: 10,
-    maxProducts: 500,
+    maxProducts: 200,
   },
   {
-    id: 'pro',
-    name: 'Pro',
-    pricePerMonth: 99_900,
+    id: 'PREMIUM',
+    name: 'Premium',
+    pricePerMonth: 499_000,
     currency: 'RUB',
-    features: ['Без ограничений', 'API-доступ', 'Продвинутая аналитика', 'My Home 3D', 'Персональный менеджер'],
+    features: ['Расширенная аналитика', 'Приоритетная поддержка'],
     maxStaffAccounts: 50,
-    maxProducts: 5000,
+    maxProducts: 1000,
   },
 ];
 
 const subscriptions: TenantSubscription[] = [
-  { tenantSlug: 'demo-shaurma', planId: 'growth', status: 'active', renewsAt: new Date(Date.now() + 15 * 86_400_000).toISOString() },
-  { tenantSlug: 'costroma-grill', planId: 'starter', status: 'past_due', renewsAt: new Date(Date.now() + 3 * 86_400_000).toISOString() },
+  { tenantSlug: 'demo-shaurma', planId: 'BUSINESS', status: 'active', renewsAt: new Date(Date.now() + 15 * 86_400_000).toISOString() },
+  { tenantSlug: 'costroma-grill', planId: 'BASIC', status: 'past_due', renewsAt: new Date(Date.now() + 3 * 86_400_000).toISOString() },
 ];
 
 export const paymentRepository = {

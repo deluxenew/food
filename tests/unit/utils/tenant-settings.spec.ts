@@ -36,7 +36,7 @@ function tenantFixture(): Tenant {
     ],
     pickupAddress: 'ул. Ленина, 10',
     supportEmail: 'help@example.local',
-    planId: 'growth',
+    planId: 'BUSINESS',
     createdAt: '2026-01-01T00:00:00.000Z',
   };
 }

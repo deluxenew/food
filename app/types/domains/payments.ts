@@ -23,8 +23,11 @@ export interface Payment {
   createdAt: ISODateTime;
 }
 
-/** Mock-тарифы + реальные планы backend (FREE/BASIC/BUSINESS/PREMIUM). */
-export type SubscriptionPlanId = 'starter' | 'growth' | 'pro' | 'FREE' | 'BASIC' | 'BUSINESS' | 'PREMIUM';
+/**
+ * Тарифы — единый enum backend (F-SA3): zod `createTenantSchema` и `PLAN_PRICES`
+ * (`FREE/BASIC/BUSINESS/PREMIUM`). Легаси-значения `starter/growth/pro` удалены.
+ */
+export type SubscriptionPlanId = 'FREE' | 'BASIC' | 'BUSINESS' | 'PREMIUM';
 
 export interface SubscriptionPlan {
   id: SubscriptionPlanId;

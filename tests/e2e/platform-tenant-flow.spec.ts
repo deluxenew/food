@@ -44,6 +44,14 @@ test('платформенный админ проходит по раздела
   await expect(page.getByTestId('audit-log-table')).toBeVisible();
 });
 
+test('billing: подписки показывают тарифы backend-enum (F-SA3)', async ({ page }) => {
+  await loginAsPlatformAdmin(page);
+  await page.getByTestId('platform-nav-billing').click();
+  // Мок-подписки: demo-shaurma BUSINESS (active), costroma-grill BASIC (past_due).
+  await expect(page.getByTestId('subscriptions-table')).toContainText('Business');
+  await expect(page.getByTestId('subscriptions-table')).toContainText('Basic');
+});
+
 test('client-роль не получает доступ к платформе', async ({ page }) => {
   // Гость без сессии → редирект на логин платформы.
   await page.goto('/platform/tenants');

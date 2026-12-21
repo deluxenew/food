@@ -7,8 +7,13 @@
 
 | slug | Название | Статус | Тариф |
 |---|---|---|---|
-| `demo-shaurma` | Демо-Шаурма | active | growth |
-| `costroma-grill` | Кострома Grill | pending | starter |
+| `demo-shaurma` | Демо-Шаурма | active | BUSINESS |
+| `costroma-grill` | Кострома Grill | pending | BASIC |
+
+Тарифы — единый backend-enum `FREE/BASIC/BUSINESS/PREMIUM` (F-SA3): мок-планы
+`paymentRepository.plans` повторяют `PLAN_PRICES` backend (0 / 990 / 2 490 /
+4 990 ₽ в месяц), подписки: demo-shaurma BUSINESS (active), costroma-grill
+BASIC (past_due).
 
 ## Содержимое
 
