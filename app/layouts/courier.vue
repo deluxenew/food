@@ -1,10 +1,10 @@
 <template>
   <div class="flex min-h-screen flex-col bg-surface-2">
     <header class="border-b border-line bg-surface">
-      <div class="mx-auto flex w-full max-w-3xl items-center gap-3 px-4 py-3">
+      <div class="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
         <NuxtLink to="/courier" class="text-base font-semibold text-ink-1">Курьер</NuxtLink>
         <span v-if="auth.user" class="truncate text-sm text-ink-3">{{ auth.user.name }}</span>
-        <NuxtLink to="/courier" class="btn btn-ghost btn-sm ml-auto">Задания</NuxtLink>
+        <CourierNav class="ml-auto" />
         <button
           type="button"
           class="btn btn-secondary btn-sm"
@@ -22,7 +22,7 @@
 </template>
 
 <script setup lang="ts">
-/** R1.1b: минимальный layout кабинета курьера (имя, выход; заработок — на странице ленты). */
+/** Кабинет курьера: навигация (задания/заработок/профиль), имя и выход. */
 import { useAuthStore } from '../stores/auth';
 import { useCourierStore } from '../stores/courier';
 

@@ -19,7 +19,8 @@
     <p v-if="formError" class="text-sm text-danger">{{ formError }}</p>
     <AppButton type="submit" :loading="loading" :disabled="!hydrated" data-testid="login-submit">Войти</AppButton>
     <p v-if="mockMode" class="text-xs text-ink-3">
-      Mock-режим: любой непустой пароль; email с префиксом <code>admin@</code> даёт роль платформенного админа.
+      Mock-режим: любой непустой пароль; <code>admin@</code> — платформенный админ,
+      <code>manager@</code> — персонал точки, <code>courier@</code> — курьер.
     </p>
   </form>
 </template>
