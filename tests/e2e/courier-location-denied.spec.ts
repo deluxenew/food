@@ -31,4 +31,6 @@ test('отказ геолокации: ошибка видна, ожидание
 
   await expect(page.getByTestId('courier-location-error')).toContainText('Геолокация');
   await expect(page.getByTestId('courier-location-waiting')).toHaveCount(0);
+  // F8: предупреждение, что трекинг остановится при уходе со страницы.
+  await expect(page.getByTestId('courier-location-note')).toBeVisible();
 });

@@ -3,7 +3,7 @@
  * R1.1b: деталь назначения курьера — поля заказа, история статусов,
  * действия цепочки (accept/advance). Чужая доставка → ошибка 404 из API.
  */
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, watch } from 'vue';
 import { COURIER_NEXT_STATUS } from '../../../services/api/mappers';
 import { useCourierStore } from '../../../stores/courier';
 import { useAuthStore } from '../../../stores/auth';
@@ -20,10 +20,19 @@ const deliveryId = computed(() => String(route.params.id ?? ''));
 /** R1.1d: публикация геопозиции (старт — по действию курьера). */
 const location = useCourierLocation({ tenantSlug: auth.user?.tenantSlug ?? undefined });
 
-function onToggleLocation(): void {
+async function onToggleLocation(): Promise<void> {
   if (location.active.value) location.stop();
-  else location.start(deliveryId.value);
+  else await location.start(deliveryId.value);
 }
+
+// F8: автостоп watch при delivered/cancelled — иначе публикация будет
+// ошибаться каждые 5 с (mock/backend отдают 409 для завершённой доставки).
+watch(
+  () => courier.detail?.status,
+  (status) => {
+    if (status === 'delivered' || status === 'cancelled') location.stop();
+  },
+);
 
 const STATUS_LABELS: Record<CourierTaskStatus, string> = {
   waiting: 'Ожидает курьера',
@@ -118,6 +127,10 @@ async function onAdvance(): Promise<void> {
         </p>
         <p v-else-if="location.active.value" class="text-xs text-ink-3" data-testid="courier-location-waiting">
           Ожидание координат…
+        </p>
+        <!-- F8: предупреждение — трекинг живёт, пока открыта эта страница -->
+        <p class="text-xs text-ink-3" data-testid="courier-location-note">
+          Позиция публикуется, пока открыта эта страница — при уходе трекинг остановится.
         </p>
       </div>
 

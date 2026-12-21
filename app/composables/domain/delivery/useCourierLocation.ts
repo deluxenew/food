@@ -12,8 +12,24 @@ import type { CourierLocation } from '../../../types/domains/delivery';
 
 export const COURIER_LOCATION_THROTTLE_MS = 5_000;
 
+/** F8: watchdog — сколько ждём первый колбэк позиции до явной ошибки. */
+export const COURIER_GEO_WATCHDOG_MS = 15_000;
+
 /** Канал публикации: mock → репозиторий; real → socket /staff, при отсутствии соединения → REST. */
 export type CourierLocationChannel = 'mock' | 'socket' | 'rest';
+
+/** Состояние разрешения геолокации из permissions.query (или unsupported). */
+export type GeolocationPermissionState = 'granted' | 'denied' | 'prompt' | 'unsupported';
+
+/**
+ * F8: нормализация ответа navigator.permissions.query({name:'geolocation'}):
+ * 'denied' → не стартуем watch; 'prompt' → стартуем с watchdog; иначе как раньше.
+ */
+export function geolocationPermissionState(result: unknown): GeolocationPermissionState {
+  const state = typeof result === 'object' && result !== null ? (result as { state?: unknown }).state : undefined;
+  if (state === 'granted' || state === 'denied' || state === 'prompt') return state;
+  return 'unsupported';
+}
 
 /**
  * F3: понятный текст ошибки геолокации (GeolocationPositionError.code).
@@ -43,13 +59,33 @@ export function useCourierLocation(ctx: { tenantSlug?: string } = {}) {
   let watchId: number | null = null;
   let lastSentAt = 0;
   let deliveryId = '';
+  /** F8: таймер watchdog (ждём первый колбэк позиции при permission='prompt'). */
+  let watchdogTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function clearWatchdog(): void {
+    if (watchdogTimer !== null) {
+      clearTimeout(watchdogTimer);
+      watchdogTimer = null;
+    }
+  }
 
   function stop(): void {
+    clearWatchdog();
     if (watchId !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
       navigator.geolocation.clearWatch(watchId);
     }
     watchId = null;
     active.value = false;
+  }
+
+  /** F8: watchdog — колбэка нет COURIER_GEO_WATCHDOG_MS → браузер ждёт разрешения. */
+  function startWatchdog(): void {
+    clearWatchdog();
+    watchdogTimer = setTimeout(() => {
+      watchdogTimer = null;
+      error.value = 'Браузер ждёт разрешения — подтвердите доступ к геолокации';
+      stop();
+    }, COURIER_GEO_WATCHDOG_MS);
   }
 
   async function publish(lat: number, lon: number): Promise<void> {
@@ -82,7 +118,12 @@ export function useCourierLocation(ctx: { tenantSlug?: string } = {}) {
     }
   }
 
-  function start(id: string): void {
+  /**
+   * F8: старт с пре-проверкой разрешения. При явном отказе watch не запускаем
+   * (ошибка сразу); при 'prompt' — watchdog ~15 с (браузер ждёт ответа на
+   * permission-prompt, колбэки не приходят); иначе — как раньше.
+   */
+  async function start(id: string): Promise<void> {
     if (!import.meta.client || typeof navigator === 'undefined' || !navigator.geolocation) {
       error.value = 'Геолокация недоступна в этом браузере';
       return;
@@ -91,8 +132,27 @@ export function useCourierLocation(ctx: { tenantSlug?: string } = {}) {
     lastSentAt = 0; // первая публикация — сразу
     active.value = true;
     error.value = null;
+
+    let permission: GeolocationPermissionState = 'unsupported';
+    if (typeof navigator.permissions?.query === 'function') {
+      try {
+        permission = geolocationPermissionState(await navigator.permissions.query({ name: 'geolocation' }));
+      } catch {
+        permission = 'unsupported';
+      }
+    }
+    if (permission === 'denied') {
+      error.value = 'Геолокация запрещена — разрешите доступ к местоположению в браузере';
+      active.value = false;
+      return;
+    }
+
     watchId = navigator.geolocation.watchPosition(
-      (position) => void publish(position.coords.latitude, position.coords.longitude),
+      (position) => {
+        // F8: позиция пришла — ожидание закончено, watchdog не нужен.
+        clearWatchdog();
+        void publish(position.coords.latitude, position.coords.longitude);
+      },
       // F3: ошибка видна в UI (courier-location-error) — состояние «ожидание» не висит.
       (cause) => {
         error.value = courierGeoErrorText(cause);
@@ -100,6 +160,8 @@ export function useCourierLocation(ctx: { tenantSlug?: string } = {}) {
       },
       { enableHighAccuracy: false, maximumAge: 30_000, timeout: 10_000 },
     );
+
+    if (permission === 'prompt') startWatchdog();
   }
 
   onScopeDispose(stop);
