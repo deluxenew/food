@@ -34,6 +34,9 @@ const NEXT_LABELS: Partial<Record<CourierTaskStatus, string>> = {
   delivering: 'Доставлено',
 };
 
+/** Разбивка заработка по своим доставленным заданиям из ленты (агрегат — с backend). */
+const ownDeliveries = computed(() => courier.tasks.filter((task) => task.status === 'delivered'));
+
 let offRealtime: (() => void) | null = null;
 
 async function reload(): Promise<void> {
@@ -120,7 +123,7 @@ async function onRefreshEarnings(): Promise<void> {
     </ul>
     <p v-else-if="!courier.loading" class="mt-4 text-sm text-ink-3">Заданий пока нет.</p>
 
-    <section class="card mt-6 p-4" data-testid="courier-earnings">
+    <section id="earnings" class="card mt-6 p-4" data-testid="courier-earnings">
       <h2 class="text-base font-semibold text-ink-1">Заработок</h2>
       <div v-if="courier.earnings" class="mt-2 flex flex-col gap-1 text-sm text-ink-2">
         <p>
@@ -131,6 +134,18 @@ async function onRefreshEarnings(): Promise<void> {
         <p class="text-xs text-ink-3">
           Период: {{ courier.earnings.period.from }} — {{ courier.earnings.period.to }}
         </p>
+        <div v-if="ownDeliveries.length" class="mt-1 flex flex-col gap-1" data-testid="courier-earnings-detail">
+          <p class="text-xs font-medium text-ink-3">По доставкам:</p>
+          <p
+            v-for="task in ownDeliveries"
+            :key="task.deliveryId"
+            class="flex items-center justify-between gap-2 text-xs text-ink-2"
+            :data-testid="`courier-earnings-row-${task.deliveryId}`"
+          >
+            <span class="truncate">{{ task.addressText ?? task.deliveryId }}</span>
+            <span>{{ formatMoney(task.tariff) }}</span>
+          </p>
+        </div>
       </div>
       <div class="mt-3 flex flex-wrap items-end gap-2">
         <label class="flex flex-col gap-1 text-sm">
