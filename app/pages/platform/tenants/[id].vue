@@ -45,6 +45,8 @@ async function onPlanChange(planId: SubscriptionPlanId): Promise<void> {
   busy.value = true;
   try {
     await subscription.changePlan(tenant.value.slug, planId);
+    // F-SA2: карточка перечитывается — tenant.planId отражает новый тариф.
+    await tenants.loadTenant(tenant.value.id);
     uiStore.addToast('Тариф изменён', 'success');
   } finally {
     busy.value = false;
@@ -69,18 +71,24 @@ async function onPlanChange(planId: SubscriptionPlanId): Promise<void> {
         <TenantStatusBadge :status="tenant.status" />
       </header>
 
-      <section class="card flex flex-wrap gap-2 p-4">
+      <section class="card flex flex-wrap items-center gap-2 p-4">
+        <!-- F-SA2: pending offered как текущее состояние; backend PATCH /status
+             принимает только ACTIVE/SUSPENDED/CANCELLED → кнопка disabled. -->
         <AppButton
-          v-for="status in (['active', 'suspended', 'archived'] as TenantStatus[])"
+          v-for="status in (['pending', 'active', 'suspended', 'archived'] as TenantStatus[])"
           :key="status"
           size="sm"
           :variant="status === tenant.status ? 'secondary' : 'ghost'"
           :loading="busy"
+          :disabled="status === 'pending'"
           :data-testid="`tenant-status-${status}`"
           @click="onStatusChange(status)"
         >
           {{ status }}
         </AppButton>
+        <p class="w-full text-xs text-ink-3">
+          Статус pending нельзя установить через API — backend принимает ACTIVE/SUSPENDED/CANCELLED.
+        </p>
       </section>
 
       <section v-if="currentSubscription" class="card flex flex-col gap-2 p-4">

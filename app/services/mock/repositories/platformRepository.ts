@@ -30,8 +30,20 @@ export const platformRepository = {
     return tenant;
   },
 
+  /** F-SA2: смена статуса + аудит-запись (tenant.suspended / tenant.updated). */
   async setTenantStatus(id: string, status: Tenant['status']): Promise<Tenant> {
-    return tenantRepository.updateStatus(id, status);
+    const tenant = await tenantRepository.updateStatus(id, status);
+    auditLogs.unshift({
+      id: `al-${auditLogs.length + 1}`,
+      actorEmail: 'admin@platform.local',
+      action: status === 'suspended' ? 'tenant.suspended' : 'tenant.updated',
+      targetType: 'tenant',
+      targetId: tenant.id,
+      tenantSlug: tenant.slug,
+      meta: { status },
+      createdAt: new Date().toISOString(),
+    });
+    return tenant;
   },
 
   /**
@@ -68,8 +80,23 @@ export const platformRepository = {
     return paymentRepository.listSubscriptions();
   },
 
+  /** F-SA2: смена тарифа + аудит-запись plan.changed (from/to). */
   async changePlan(tenantSlug: string, planId: SubscriptionPlanId): Promise<TenantSubscription> {
-    return paymentRepository.changePlan(tenantSlug, planId);
+    const tenant = tenants.find((item) => item.slug === tenantSlug);
+    // from — до мутации (paymentRepository.changePlan обновляет tenant.planId).
+    const from = tenant?.planId ?? null;
+    const subscription = await paymentRepository.changePlan(tenantSlug, planId);
+    auditLogs.unshift({
+      id: `al-${auditLogs.length + 1}`,
+      actorEmail: 'admin@platform.local',
+      action: 'plan.changed',
+      targetType: 'subscription',
+      targetId: tenant?.id ?? null,
+      tenantSlug,
+      meta: { from, to: planId },
+      createdAt: new Date().toISOString(),
+    });
+    return subscription;
   },
 
   async listAuditLogs(): Promise<AuditLogEntry[]> {

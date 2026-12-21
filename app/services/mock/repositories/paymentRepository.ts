@@ -7,6 +7,7 @@ import type {
   SubscriptionPlanId,
   TenantSubscription,
 } from '../../../types/domains/payments';
+import { findTenantBySlug } from '../data/tenants';
 import { simulateLatency } from '../mockMode';
 
 const paymentMethods: PaymentMethod[] = [
@@ -102,6 +103,10 @@ export const paymentRepository = {
 
   async changePlan(tenantSlug: string, planId: SubscriptionPlanId): Promise<TenantSubscription> {
     await simulateLatency();
+    // Backend-паритет (tenants.changePlan): тариф пишется и в tenants.plan,
+    // и в subscriptions — иначе карточка тенанта показывает старый тариф.
+    const tenant = findTenantBySlug(tenantSlug);
+    if (tenant) tenant.planId = planId;
     const subscription = subscriptions.find((item) => item.tenantSlug === tenantSlug);
     if (subscription) {
       subscription.planId = planId;
