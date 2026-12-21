@@ -10,6 +10,11 @@ export function isPhone(value: string): boolean {
   return digits.length >= 10 && digits.length <= 12;
 }
 
+/** Телефон инвайта персонала — паритет backend staffInviteSchema: опциональный + и 10–15 цифр. */
+export function isInvitePhone(value: string): boolean {
+  return /^\+?[0-9]{10,15}$/.test(value.trim());
+}
+
 export function isRequired(value: string | null | undefined): boolean {
   return Boolean(value && value.trim().length > 0);
 }

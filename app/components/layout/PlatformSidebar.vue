@@ -53,6 +53,7 @@ const user = auth.user;
 
 const navItems = [
   { key: 'tenants', title: 'Tenants', to: '/platform/tenants', icon: '🏪' },
+  { key: 'users', title: 'Users', to: '/platform/users', icon: '👥' },
   { key: 'billing', title: 'Billing', to: '/platform/billing/subscriptions', icon: '💳' },
   { key: 'ads', title: 'Ads', to: '/platform/ads/global-campaigns', icon: '📣' },
   { key: 'analytics', title: 'Analytics', to: '/platform/analytics/platform-dashboard', icon: '📈' },

@@ -1,12 +1,139 @@
-/** Mock-репозиторий платформенной зоны: тенанты, подписки, аудит. */
+/** Mock-репозиторий платформенной зоны: тенанты, подписки, аудит, пользователи. */
 
-import type { AuditLogEntry, CreateTenantRequest, CreateTenantResult } from '../../../types/domains/platform';
+import type {
+  AuditLogEntry,
+  CreateOwnerRequest,
+  CreateOwnerResult,
+  CreateTenantRequest,
+  CreateTenantResult,
+  PlatformAssignableRole,
+  PlatformStaffInviteRequest,
+  PlatformStaffInviteResult,
+  PlatformUser,
+  PlatformUserQuery,
+} from '../../../types/domains/platform';
 import type { Tenant, TenantSummary } from '../../../types/domains/tenant';
 import type { SubscriptionPlanId, TenantSubscription } from '../../../types/domains/payments';
 import { tenants } from '../data/tenants';
 import { paymentRepository } from './paymentRepository';
 import { tenantRepository } from './tenantRepository';
-import { MockNotFoundError, simulateLatency } from '../mockMode';
+import { isEmail, isInvitePhone, isRequired } from '../../../utils/validators';
+import { MockApiError, MockNotFoundError, simulateLatency } from '../mockMode';
+
+/** Актёр мутаций в mock-зоне — залогиненный платформенный админ (admin@ → platform_admin). */
+const ACTOR_ID = 'usr-admin';
+const ACTOR_EMAIL = 'admin@example.local';
+
+/**
+ * B-SA1: сид public.users — платформенный админ, клиенты и персонал
+ * mock-тенантов (tn-1 demo-shaurma, tn-2 costroma-grill).
+ */
+const users: PlatformUser[] = [
+  {
+    id: ACTOR_ID,
+    email: ACTOR_EMAIL,
+    phone: null,
+    name: 'Platform Admin',
+    role: 'SUPER_ADMIN',
+    tenantId: null,
+    tenantSlug: null,
+    tenantName: null,
+    isActive: true,
+    lastLoginAt: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+    createdAt: new Date(Date.now() - 180 * 86_400_000).toISOString(),
+  },
+  {
+    id: 'usr-owner-demo',
+    email: 'owner@example.local',
+    phone: '+79000000001',
+    name: 'Владелец Демо',
+    role: 'TENANT_OWNER',
+    tenantId: 'tn-1',
+    tenantSlug: 'demo-shaurma',
+    tenantName: 'Демо Шаурма',
+    isActive: true,
+    lastLoginAt: new Date(Date.now() - 86_400_000).toISOString(),
+    createdAt: new Date(Date.now() - 90 * 86_400_000).toISOString(),
+  },
+  {
+    id: 'usr-manager-demo',
+    email: 'manager@example.local',
+    phone: '+79000000002',
+    name: 'Менеджер Демо',
+    role: 'MANAGER',
+    tenantId: 'tn-1',
+    tenantSlug: 'demo-shaurma',
+    tenantName: 'Демо Шаурма',
+    isActive: true,
+    lastLoginAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+    createdAt: new Date(Date.now() - 60 * 86_400_000).toISOString(),
+  },
+  {
+    id: 'usr-staff-demo',
+    email: 'staff@example.local',
+    phone: '+79000000003',
+    name: 'Сотрудник Демо',
+    role: 'STAFF',
+    tenantId: 'tn-1',
+    tenantSlug: 'demo-shaurma',
+    tenantName: 'Демо Шаурма',
+    isActive: true,
+    lastLoginAt: null,
+    createdAt: new Date(Date.now() - 30 * 86_400_000).toISOString(),
+  },
+  {
+    id: 'usr-courier-demo',
+    email: 'courier@example.local',
+    phone: '+79000000004',
+    name: 'Курьер Демо',
+    role: 'COURIER',
+    tenantId: 'tn-1',
+    tenantSlug: 'demo-shaurma',
+    tenantName: 'Демо Шаурма',
+    isActive: true,
+    lastLoginAt: new Date(Date.now() - 5 * 86_400_000).toISOString(),
+    createdAt: new Date(Date.now() - 45 * 86_400_000).toISOString(),
+  },
+  {
+    id: 'usr-staff-old-demo',
+    email: 'staff-old@example.local',
+    phone: null,
+    name: 'Бывший сотрудник',
+    role: 'STAFF',
+    tenantId: 'tn-1',
+    tenantSlug: 'demo-shaurma',
+    tenantName: 'Демо Шаурма',
+    isActive: false,
+    lastLoginAt: new Date(Date.now() - 120 * 86_400_000).toISOString(),
+    createdAt: new Date(Date.now() - 150 * 86_400_000).toISOString(),
+  },
+  {
+    id: 'usr-owner-costroma',
+    email: 'boss@costroma.local',
+    phone: '+79000000010',
+    name: 'Владелец Крострома',
+    role: 'TENANT_OWNER',
+    tenantId: 'tn-2',
+    tenantSlug: 'costroma-grill',
+    tenantName: 'Кострома Гриль',
+    isActive: true,
+    lastLoginAt: null,
+    createdAt: new Date(Date.now() - 70 * 86_400_000).toISOString(),
+  },
+  {
+    id: 'usr-client-demo',
+    email: 'client@example.local',
+    phone: '+79000000020',
+    name: 'Клиент Демо',
+    role: 'CUSTOMER',
+    tenantId: null,
+    tenantSlug: null,
+    tenantName: null,
+    isActive: true,
+    lastLoginAt: new Date(Date.now() - 10 * 86_400_000).toISOString(),
+    createdAt: new Date(Date.now() - 20 * 86_400_000).toISOString(),
+  },
+];
 
 const auditLogs: AuditLogEntry[] = [
   { id: 'al-1', actorEmail: 'admin@platform.local', action: 'tenant.created', targetType: 'tenant', targetId: 'tn-2', tenantSlug: 'costroma-grill', meta: null, createdAt: '2026-10-15T09:05:00.000Z' },
@@ -15,6 +142,33 @@ const auditLogs: AuditLogEntry[] = [
   { id: 'al-4', actorEmail: 'admin@platform.local', action: 'campaign.created', targetType: 'campaign', targetId: 'camp-3', tenantSlug: 'demo-shaurma', meta: { slot: 'promo_teaser' }, createdAt: '2026-12-08T10:15:00.000Z' },
   { id: 'al-5', actorEmail: 'admin@platform.local', action: 'tenant.suspended', targetType: 'tenant', targetId: 'tn-1', tenantSlug: 'demo-shaurma', meta: null, createdAt: '2026-12-09T08:00:00.000Z' },
 ];
+
+/** Новая запись аудита (актёр — залогиненный mock-админ; сиды выше — исторические). */
+function pushAudit(entry: {
+  action: AuditLogEntry['action'];
+  targetId: string | null;
+  tenantSlug: string | null;
+  meta: Record<string, unknown> | null;
+}): void {
+  auditLogs.unshift({
+    id: `al-${auditLogs.length + 1}`,
+    actorEmail: ACTOR_EMAIL,
+    action: entry.action,
+    targetType: 'user',
+    targetId: entry.targetId,
+    tenantSlug: entry.tenantSlug,
+    meta: entry.meta,
+    createdAt: new Date().toISOString(),
+  });
+}
+
+/** Паритет backend assertNotLastOwner: не понижаем/не деактивируем последнего owner точки. */
+function assertNotLastOwner(tenantId: string, action: string): void {
+  const owners = users.filter((item) => item.tenantId === tenantId && item.role === 'TENANT_OWNER' && item.isActive);
+  if (owners.length <= 1) {
+    throw new MockApiError(409, `Нельзя ${action} последнего владельца точки`);
+  }
+}
 
 export const platformRepository = {
   async listTenants(): Promise<TenantSummary[]> {
@@ -78,6 +232,159 @@ export const platformRepository = {
 
   async listSubscriptions(): Promise<TenantSubscription[]> {
     return paymentRepository.listSubscriptions();
+  },
+
+  /* -------------------------- F-SA4: пользователи -------------------------- */
+
+  /**
+   * Mock-паритет GET /platform/users: фильтры tenantId/role/isActive/search
+   * (ilike-подстрока по email/name/phone), сортировка createdAt desc, пагинация.
+   */
+  async listUsers(query: PlatformUserQuery = {}): Promise<PlatformUser[]> {
+    await simulateLatency(60);
+    let rows = [...users].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    if (query.tenantId) rows = rows.filter((item) => item.tenantId === query.tenantId);
+    if (query.role) rows = rows.filter((item) => item.role === query.role);
+    if (query.isActive !== undefined) rows = rows.filter((item) => item.isActive === query.isActive);
+    if (query.search) {
+      const needle = query.search.trim().toLowerCase();
+      rows = rows.filter(
+        (item) =>
+          (item.email ?? '').toLowerCase().includes(needle) ||
+          item.name.toLowerCase().includes(needle) ||
+          (item.phone ?? '').toLowerCase().includes(needle),
+      );
+    }
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 100;
+    return rows.slice((page - 1) * pageSize, page * pageSize).map((item) => ({ ...item }));
+  },
+
+  /**
+   * Mock-паритет PATCH /platform/users/:id/role: инварианты backend
+   * platform-users.service — 404, 409 self, 422 SUPER_ADMIN, 409 последний owner;
+   * аудит user.role_changed (before/after в meta).
+   */
+  async changeUserRole(id: string, role: PlatformAssignableRole): Promise<PlatformUser> {
+    await simulateLatency();
+    const target = users.find((item) => item.id === id);
+    if (!target) throw new MockNotFoundError(`user:${id}`);
+    if (id === ACTOR_ID) throw new MockApiError(409, 'Нельзя менять собственную роль');
+    if (target.role === 'SUPER_ADMIN') throw new MockApiError(422, 'Платформенную роль нельзя менять');
+    if (target.role === 'TENANT_OWNER' && role !== 'TENANT_OWNER' && target.tenantId) {
+      assertNotLastOwner(target.tenantId, 'понижения');
+    }
+    const before = target.role;
+    target.role = role;
+    pushAudit({
+      action: 'user.role_changed',
+      targetId: target.id,
+      tenantSlug: target.tenantSlug,
+      meta: { before: { role: before }, after: { role } },
+    });
+    return { ...target };
+  },
+
+  /** Mock-паритет PATCH /platform/users/:id/status: 404, 409 self-деактивация,
+   * 422 SUPER_ADMIN, 409 последний owner; аудит user.deactivated/user.reactivated. */
+  async setUserStatus(id: string, isActive: boolean): Promise<PlatformUser> {
+    await simulateLatency();
+    const target = users.find((item) => item.id === id);
+    if (!target) throw new MockNotFoundError(`user:${id}`);
+    if (!isActive) {
+      if (id === ACTOR_ID) throw new MockApiError(409, 'Нельзя деактивировать себя');
+      if (target.role === 'SUPER_ADMIN') throw new MockApiError(422, 'Платформенного администратора нельзя деактивировать');
+      if (target.role === 'TENANT_OWNER' && target.tenantId) {
+        assertNotLastOwner(target.tenantId, 'деактивации');
+      }
+    }
+    target.isActive = isActive;
+    pushAudit({
+      action: isActive ? 'user.reactivated' : 'user.deactivated',
+      targetId: target.id,
+      tenantSlug: target.tenantSlug,
+      meta: { before: { isActive: !isActive }, after: { isActive } },
+    });
+    return { ...target };
+  },
+
+  /**
+   * Mock-паритет POST /platform/tenants/:id/owner: 404 тенант, 409 email
+   * (details.field='email', раньше owner-конфликта — как backend), 409 активный
+   * owner уже есть; temporaryPassword — когда password не задан; аудит owner.created.
+   */
+  async createOwner(tenantId: string, request: CreateOwnerRequest): Promise<CreateOwnerResult> {
+    await simulateLatency();
+    const tenant = tenants.find((item) => item.id === tenantId);
+    if (!tenant) throw new MockNotFoundError(`tenant:${tenantId}`);
+    if (!isRequired(request.name)) throw new MockApiError(422, 'Укажите имя владельца');
+    if (request.name.trim().length > 200) throw new MockApiError(422, 'Имя — не длиннее 200 символов');
+    const email = request.email.trim().toLowerCase();
+    if (!isEmail(email) || email.length > 200) throw new MockApiError(422, 'Некорректный email');
+    if (request.password !== undefined && request.password.length < 8) {
+      throw new MockApiError(422, 'Пароль — минимум 8 символов');
+    }
+    if (users.some((item) => (item.email ?? '').toLowerCase() === email)) {
+      throw new MockApiError(409, 'Email уже зарегистрирован', { field: 'email' });
+    }
+    if (users.some((item) => item.tenantId === tenantId && item.role === 'TENANT_OWNER' && item.isActive)) {
+      throw new MockApiError(409, 'У точки уже есть активный владелец');
+    }
+    const temporaryPassword = request.password ? null : `tmp-${Math.random().toString(36).slice(2, 12)}`;
+    const user: PlatformUser = {
+      id: `usr-${Date.now().toString(36)}`,
+      email,
+      phone: null,
+      name: request.name.trim(),
+      role: 'TENANT_OWNER',
+      tenantId: tenant.id,
+      tenantSlug: tenant.slug,
+      tenantName: tenant.name,
+      isActive: true,
+      lastLoginAt: null,
+      createdAt: new Date().toISOString(),
+    };
+    users.push(user);
+    pushAudit({
+      action: 'owner.created',
+      targetId: user.id,
+      tenantSlug: tenant.slug,
+      meta: { role: 'TENANT_OWNER', email },
+    });
+    return { user: { ...user }, temporaryPassword };
+  },
+
+  /**
+   * Mock-паритет POST /platform/staff/invite: 404 тенант, 422 без контакта и по
+   * формату (email/phone паритет staffInviteSchema), 409 занятый контакт
+   * (details.field); код одноразовый, TTL 7 дней; аудит staff.invited.
+   */
+  async inviteStaff(request: PlatformStaffInviteRequest): Promise<PlatformStaffInviteResult> {
+    await simulateLatency();
+    const tenant = tenants.find((item) => item.id === request.tenantId);
+    if (!tenant) throw new MockNotFoundError(`tenant:${request.tenantId}`);
+    const email = request.email?.trim();
+    const phone = request.phone?.trim();
+    if (!email && !phone) throw new MockApiError(422, 'Нужен email или телефон');
+    if (email && !isEmail(email)) throw new MockApiError(422, 'Некорректный email');
+    if (phone && !isInvitePhone(phone)) throw new MockApiError(422, 'Некорректный телефон');
+    if (email && users.some((item) => (item.email ?? '').toLowerCase() === email.toLowerCase())) {
+      throw new MockApiError(409, 'Email уже зарегистрирован', { field: 'email' });
+    }
+    if (phone && users.some((item) => item.phone === phone)) {
+      throw new MockApiError(409, 'Телефон уже зарегистрирован', { field: 'phone' });
+    }
+    pushAudit({
+      action: 'staff.invited',
+      targetId: tenant.id,
+      tenantSlug: tenant.slug,
+      meta: { role: request.role, email: email ?? null, phone: phone ?? null },
+    });
+    return {
+      code: `mock-invite-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`,
+      role: request.role,
+      expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+    };
   },
 
   /** F-SA2: смена тарифа + аудит-запись plan.changed (from/to). */

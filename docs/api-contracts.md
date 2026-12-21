@@ -99,6 +99,28 @@ OTP и Telegram (R1.2b/c): вход по коду — `OtpLoginForm` в `/client
 | `PATCH /platform/tenants/:id/status` | `{ status }` — активация/блокировка; backend-enum `ACTIVE\|SUSPENDED\|CANCELLED` (PENDING не принимается — frontend-кнопка `pending` disabled, F-SA2). Mock-паритет: аудит-запись `tenant.suspended`/`tenant.updated` |
 | `PATCH /platform/tenants/:id/plan` | `{ plan: FREE\|BASIC\|BUSINESS\|PREMIUM }`. Mock-паритет (F-SA2): `paymentRepository.changePlan` пишет тариф и в `tenants.planId`, и в подписку (как backend `tenants.changePlan`), аудит `plan.changed` (`from`/`to`); карточка тенанта после смены тарифа перечитывается |
 
+### Платформенные пользователи (`endpoints/platform.ts`, F-SA4 / backend B-SA1)
+
+Страница `/platform/users`: кросс-тенантный список `public.users` (строка
+`BackendPlatformUserRow` → `PlatformUser` через `mapPlatformUserRow`; role —
+backend-enum `user_role` как есть: SUPER_ADMIN/TENANT_OWNER/MANAGER/STAFF/COURIER/CUSTOMER).
+
+| Метод и путь | Назначение |
+|---|---|
+| `GET /platform/users` | `?tenantId=`, `?role=`, `?isActive=true\|false`, `?search=` (≤200), `page`/`pageSize` (страница: 1/100). 422 — невалидный query |
+| `PATCH /platform/users/:id/role` | `{ role: TENANT_OWNER\|MANAGER\|STAFF\|COURIER }` (SUPER_ADMIN/CUSTOMER платформой не выдаются). 404; 409 — своя роль; 409 — понижение последнего активного владельца точки |
+| `PATCH /platform/users/:id/status` | `{ isActive }`. 404; 409 — своя деактивация; 409 — последний владелец; деактивация гасит refresh-семьи |
+| `POST /platform/tenants/:id/owner` | `{ name (1–200), email, password? (≥8) }` → `{ user, temporaryPassword }` (пароль генерирует платформа, когда не задан). 404 — тенант; 409 — email занят (`details.field='email'`); 409 — у точки уже есть активный владелец |
+| `POST /platform/staff/invite` | `{ tenantId, role: MANAGER\|STAFF\|COURIER, email?, phone? }` → `{ code, role, expiresAt }` (код одноразовый, TTL 7 дней). 404 — тенант; 409 — контакт зарегистрирован (`details.field`) |
+
+Mock-паритет (F-SA4): `platformRepository.listUsers/changeUserRole/setUserStatus/
+createOwner/inviteStaff` — сид пользователей тенантов + админ/клиент, те же
+инварианты (409 self/last-owner, 409 email с `details.field`, 422 без контакта),
+аудит `user.role_changed`/`user.deactivated`/`user.reactivated`/`owner.created`/
+`staff.invited`. UI: фильтры (тенант/роль/статус/поиск), inline-смена роли,
+ConfirmDelete для статуса, модалки «Создать владельца»/«Инвайт сотрудника»
+(`PlatformOwnerForm`, `PlatformStaffInviteForm`).
+
 ### Меню (`endpoints/menu.ts`)
 
 - `GET /menu` — публичное меню: категории с вложенными товарами и группами

@@ -7,6 +7,12 @@ export type AuditAction =
   | 'tenant.suspended'
   | 'plan.changed'
   | 'user.invited'
+  /** B-SA1: платформенные действия над пользователями (аудит user.role_changed и т.д.). */
+  | 'user.role_changed'
+  | 'user.deactivated'
+  | 'user.reactivated'
+  | 'owner.created'
+  | 'staff.invited'
   | 'settings.updated'
   | 'campaign.created';
 
@@ -48,4 +54,68 @@ export interface CreateTenantResult {
   ownerUserId: string | null;
   /** Временный пароль — только когда ownerEmail задан без ownerPassword. */
   temporaryPassword: string | null;
+}
+
+/** B-SA1: роль public.users — backend-enum `user_role` (как есть, UPPER_CASE). */
+export type PlatformUserRole = 'SUPER_ADMIN' | 'TENANT_OWNER' | 'MANAGER' | 'STAFF' | 'COURIER' | 'CUSTOMER';
+
+/** Роли, выдаваемые платформой — backend platformUserRoleSchema (SUPER_ADMIN/CUSTOMER не выдаются). */
+export type PlatformAssignableRole = 'TENANT_OWNER' | 'MANAGER' | 'STAFF' | 'COURIER';
+
+/** Роли инвайта персонала — backend staffInviteSchema.role. */
+export type PlatformInviteRole = 'MANAGER' | 'STAFF' | 'COURIER';
+
+/** F-SA4: строка GET /platform/users — public.users + joined-тенант (slug/name). */
+export interface PlatformUser {
+  id: ID;
+  email: string | null;
+  phone: string | null;
+  name: string;
+  role: PlatformUserRole;
+  tenantId: ID | null;
+  tenantSlug: ID | null;
+  tenantName: string | null;
+  isActive: boolean;
+  lastLoginAt: ISODateTime | null;
+  createdAt: ISODateTime;
+}
+
+/** F-SA4: фильтры GET /platform/users (паритет backend platformUserQuerySchema). */
+export interface PlatformUserQuery {
+  page?: number;
+  pageSize?: number;
+  tenantId?: ID;
+  role?: PlatformUserRole;
+  isActive?: boolean;
+  search?: string;
+}
+
+/** POST /platform/tenants/:id/owner (паритет backend platformOwnerSchema). */
+export interface CreateOwnerRequest {
+  name: string;
+  email: string;
+  /** Не задан — платформа сгенерирует временный пароль (паритет POST /platform/tenants). */
+  password?: string;
+}
+
+/** F-SA4: результат создания владельца (паритет ответа POST /platform/tenants/:id/owner). */
+export interface CreateOwnerResult {
+  user: PlatformUser;
+  /** Только когда password не задан (сгенерирован платформой). */
+  temporaryPassword: string | null;
+}
+
+/** POST /platform/staff/invite (паритет backend platformStaffInviteSchema = staffInviteSchema + tenantId). */
+export interface PlatformStaffInviteRequest {
+  tenantId: ID;
+  role: PlatformInviteRole;
+  email?: string;
+  phone?: string;
+}
+
+/** F-SA4: результат инвайта (паритет POST /platform/staff/invite): одноразовый код, TTL 7 дней. */
+export interface PlatformStaffInviteResult {
+  code: string;
+  role: PlatformInviteRole;
+  expiresAt: ISODateTime;
 }

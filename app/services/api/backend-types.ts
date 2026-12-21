@@ -342,6 +342,38 @@ export interface BackendAuditRow {
   createdAt: string;
 }
 
+/* ----------------------------- platform users ----------------------------- */
+
+/** Строка GET /platform/users (B-SA1): public.users + joined-тенант (slug/name). */
+export interface BackendPlatformUserRow {
+  id: string;
+  email: string | null;
+  phone: string | null;
+  name: string;
+  /** Backend-enum `user_role` как есть (SUPER_ADMIN, TENANT_OWNER, MANAGER, …). */
+  role: string;
+  tenantId: string | null;
+  tenantSlug: string | null;
+  tenantName: string | null;
+  isActive: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+/** Ответ POST /platform/tenants/:id/owner (B-SA1). */
+export interface BackendCreateOwnerResponse {
+  user: BackendPlatformUserRow;
+  /** Только когда password не задан (сгенерирован платформой). */
+  temporaryPassword: string | null;
+}
+
+/** Ответ POST /platform/staff/invite (B-SA1, паритет POST /tenant/staff/invite). */
+export interface BackendStaffInviteResponse {
+  code: string;
+  role: string;
+  expiresAt: string;
+}
+
 /* -------------------------------- analytics ------------------------------- */
 
 export interface BackendDailyStats {

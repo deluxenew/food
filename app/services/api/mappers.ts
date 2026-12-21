@@ -41,7 +41,7 @@ import type {
   TenantSubscription,
 } from '../../types/domains/payments';
 import type { Tenant, TenantHours, TenantStatus, TenantSummary } from '../../types/domains/tenant';
-import type { AuditAction, AuditLogEntry } from '../../types/domains/platform';
+import type { AuditAction, AuditLogEntry, PlatformUser, PlatformUserRole } from '../../types/domains/platform';
 import type { AdCampaign, AdSlotType } from '../../types/domains/ads';
 import type { AppNotification } from '../../types/domains/notifications';
 import type {
@@ -61,6 +61,7 @@ import type {
   BackendNotificationRow,
   BackendOrderResponse,
   BackendPaymentResponse,
+  BackendPlatformUserRow,
   BackendQueueEntry,
   BackendSettings,
   BackendSubscriptionRow,
@@ -794,6 +795,23 @@ export function mapAuditAction(action: string): AuditAction {
   if (normalized.includes('campaign')) return 'campaign.created';
   if (normalized.includes('register') || normalized.includes('tenant')) return 'tenant.updated';
   return 'tenant.updated';
+}
+
+/** Строка GET /platform/users (B-SA1) → PlatformUser. Role как есть (UPPER_CASE enum). */
+export function mapPlatformUserRow(row: BackendPlatformUserRow): PlatformUser {
+  return {
+    id: row.id,
+    email: row.email,
+    phone: row.phone,
+    name: row.name,
+    role: row.role as PlatformUserRole,
+    tenantId: row.tenantId,
+    tenantSlug: row.tenantSlug,
+    tenantName: row.tenantName,
+    isActive: row.isActive,
+    lastLoginAt: row.lastLoginAt,
+    createdAt: row.createdAt,
+  };
 }
 
 export function mapAuditRow(row: BackendAuditRow): AuditLogEntry {

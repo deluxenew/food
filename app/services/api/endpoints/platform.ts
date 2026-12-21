@@ -4,11 +4,30 @@
  */
 
 import { apiFetch } from '../http';
-import { mapAuditRow, mapSubscriptionRow, mapTenantRow, mapTenantSummary, toTenantStatus } from '../mappers';
-import type { BackendAuditRow, BackendCreateTenantResponse, BackendSubscriptionRow, BackendTenantRow } from '../backend-types';
+import { mapAuditRow, mapPlatformUserRow, mapSubscriptionRow, mapTenantRow, mapTenantSummary, toTenantStatus } from '../mappers';
+import type {
+  BackendAuditRow,
+  BackendCreateOwnerResponse,
+  BackendCreateTenantResponse,
+  BackendPlatformUserRow,
+  BackendStaffInviteResponse,
+  BackendSubscriptionRow,
+  BackendTenantRow,
+} from '../backend-types';
 import { isMockMode } from '../../mock/mockMode';
 import { platformRepository } from '../../mock/repositories/platformRepository';
-import type { AuditLogEntry, CreateTenantRequest, CreateTenantResult } from '../../../types/domains/platform';
+import type {
+  AuditLogEntry,
+  CreateOwnerRequest,
+  CreateOwnerResult,
+  CreateTenantRequest,
+  CreateTenantResult,
+  PlatformAssignableRole,
+  PlatformStaffInviteRequest,
+  PlatformStaffInviteResult,
+  PlatformUser,
+  PlatformUserQuery,
+} from '../../../types/domains/platform';
 import type { SubscriptionPlanId, TenantSubscription } from '../../../types/domains/payments';
 import type { Tenant, TenantSummary } from '../../../types/domains/tenant';
 
@@ -92,5 +111,75 @@ export const platformApi = {
     if (isMockMode()) return platformRepository.listAuditLogs();
     const rows = await apiFetch<BackendAuditRow[]>('/platform/audit', { query: { limit: 100 } });
     return rows.map((row) => mapAuditRow(row));
+  },
+
+  /* --------------------------- F-SA4: пользователи -------------------------- */
+
+  /** B-SA1: кросс-тенантный список пользователей (фильтры + пагинация). */
+  async listUsers(query: PlatformUserQuery): Promise<PlatformUser[]> {
+    if (isMockMode()) return platformRepository.listUsers(query);
+    const rows = await apiFetch<BackendPlatformUserRow[]>('/platform/users', {
+      query: {
+        tenantId: query.tenantId,
+        role: query.role,
+        isActive: query.isActive,
+        search: query.search,
+        page: query.page,
+        pageSize: query.pageSize,
+      },
+    });
+    return rows.map((row) => mapPlatformUserRow(row));
+  },
+
+  /** B-SA1: смена роли (SUPER_ADMIN/CUSTOMER не выдаются; 409 self/last-owner). */
+  async changeUserRole(id: string, role: PlatformAssignableRole): Promise<PlatformUser> {
+    if (isMockMode()) return platformRepository.changeUserRole(id, role);
+    const row = await apiFetch<BackendPlatformUserRow>(`/platform/users/${encodeURIComponent(id)}/role`, {
+      method: 'PATCH',
+      body: { role },
+    });
+    return mapPlatformUserRow(row);
+  },
+
+  /** B-SA1: де-/реактивация (409 self/last-owner; деактивация гасит refresh-семьи). */
+  async setUserStatus(id: string, isActive: boolean): Promise<PlatformUser> {
+    if (isMockMode()) return platformRepository.setUserStatus(id, isActive);
+    const row = await apiFetch<BackendPlatformUserRow>(`/platform/users/${encodeURIComponent(id)}/status`, {
+      method: 'PATCH',
+      body: { isActive },
+    });
+    return mapPlatformUserRow(row);
+  },
+
+  /** B-SA1: владелец для существующего тенанта (temporaryPassword — без password). */
+  async createOwner(tenantId: string, request: CreateOwnerRequest): Promise<CreateOwnerResult> {
+    if (isMockMode()) return platformRepository.createOwner(tenantId, request);
+    const response = await apiFetch<BackendCreateOwnerResponse>(`/platform/tenants/${encodeURIComponent(tenantId)}/owner`, {
+      method: 'POST',
+      body: {
+        name: request.name,
+        email: request.email,
+        ...(request.password === undefined ? {} : { password: request.password }),
+      },
+    });
+    return {
+      user: mapPlatformUserRow(response.user),
+      temporaryPassword: response.temporaryPassword,
+    };
+  },
+
+  /** B-SA1: кросс-тенантный инвайт персонала (код одноразовый, TTL 7 дней). */
+  async inviteStaff(request: PlatformStaffInviteRequest): Promise<PlatformStaffInviteResult> {
+    if (isMockMode()) return platformRepository.inviteStaff(request);
+    const response = await apiFetch<BackendStaffInviteResponse>('/platform/staff/invite', {
+      method: 'POST',
+      body: {
+        tenantId: request.tenantId,
+        role: request.role,
+        ...(request.email === undefined ? {} : { email: request.email }),
+        ...(request.phone === undefined ? {} : { phone: request.phone }),
+      },
+    });
+    return { code: response.code, role: response.role as PlatformStaffInviteResult['role'], expiresAt: response.expiresAt };
   },
 };
