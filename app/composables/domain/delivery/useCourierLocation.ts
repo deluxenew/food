@@ -12,11 +12,21 @@ import type { CourierLocation } from '../../../types/domains/delivery';
 
 export const COURIER_LOCATION_THROTTLE_MS = 5_000;
 
+/** Канал публикации: mock → репозиторий; real → socket /staff, при отсутствии соединения → REST. */
+export type CourierLocationChannel = 'mock' | 'socket' | 'rest';
+
+export function resolveCourierLocationChannel(mockMode: boolean, socketConnected: boolean): CourierLocationChannel {
+  if (mockMode) return 'mock';
+  return socketConnected ? 'socket' : 'rest';
+}
+
 export function useCourierLocation(ctx: { tenantSlug?: string } = {}) {
   const realtime = useRealtimeStore();
   const active = ref(false);
   const last = ref<CourierLocation | null>(null);
   const error = ref<string | null>(null);
+  /** REST-фолбэк сработал — показываем пояснение в UI. */
+  const fallback = ref(false);
   let watchId: number | null = null;
   let lastSentAt = 0;
   let deliveryId = '';
@@ -40,13 +50,18 @@ export function useCourierLocation(ctx: { tenantSlug?: string } = {}) {
       recordedAt: new Date().toISOString(),
     };
     try {
-      if (isMockMode()) {
-        const saved = await courierApi.publishLocation(deliveryId, { lat, lon }, ctx.tenantSlug);
-        last.value = saved;
-      } else {
-        realtime.connectStaff(ctx.tenantSlug ?? '');
+      const mockMode = isMockMode();
+      if (!mockMode) realtime.connectStaff(ctx.tenantSlug ?? '');
+      const channel = resolveCourierLocationChannel(mockMode, realtime.isConnected('staff'));
+      fallback.value = channel === 'rest';
+      if (channel === 'socket') {
         realtime.emitStaff('courier:location', { deliveryId, lat, lon });
         last.value = point;
+      } else {
+        // mock или отсутствие socket: REST пишет тот же Redis-key и делает
+        // проекцию в /client — позиция не теряется при нестабильной связи.
+        const saved = await courierApi.publishLocation(deliveryId, { lat, lon }, ctx.tenantSlug);
+        last.value = saved;
       }
       error.value = null;
     } catch (cause) {
@@ -75,5 +90,5 @@ export function useCourierLocation(ctx: { tenantSlug?: string } = {}) {
 
   onScopeDispose(stop);
 
-  return { active, last, error, start, stop };
+  return { active, last, error, fallback, start, stop };
 }
