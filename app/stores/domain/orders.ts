@@ -86,6 +86,10 @@ export const useOrdersStore = defineStore('orders', {
       }
     },
 
+    /**
+     * F1: ошибку пробрасываем — useCheckout маппит её в текст формы
+     * (422 с details.minOrder → «Минимальная сумма…»); состояние error тоже фиксируем.
+     */
     async create(tenantSlug: string, items: CartItem[], checkout: CheckoutRequest, idempotencyKey: string): Promise<Order | null> {
       this.loading = true;
       this.error = null;
@@ -98,7 +102,7 @@ export const useOrdersStore = defineStore('orders', {
         return order;
       } catch (error) {
         this.error = error instanceof Error ? error.message : 'ORDER_CREATE_FAILED';
-        return null;
+        throw error;
       } finally {
         this.loading = false;
       }

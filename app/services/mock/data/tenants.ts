@@ -28,7 +28,7 @@ export const tenants: Tenant[] = [
     },
     hours: defaultHours,
     deliveryZones: [
-      { id: 'dz-1', name: 'Центр', deliveryFee: 0, minOrderAmount: 50000, estimatedMinutes: 30 },
+      { id: 'dz-1', name: 'Центр', deliveryFee: 0, minOrderAmount: 30000, estimatedMinutes: 30 },
       { id: 'dz-2', name: 'Северный район', deliveryFee: 15000, minOrderAmount: 80000, estimatedMinutes: 45 },
     ],
     pickupAddress: 'ул. Ленина, 10',

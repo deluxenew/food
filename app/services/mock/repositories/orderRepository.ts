@@ -8,6 +8,7 @@ import type {
   OrderStatus,
 } from '../../../types/domains/orders';
 import { orders } from '../data/orders';
+import { findTenantBySlug } from '../data/tenants';
 import { MockApiError, MockNotFoundError, simulateLatency } from '../mockMode';
 import { CANCEL_WINDOW_MIN, canCancelByCustomer, cancelInputError } from '../../../utils/order-cancel';
 import { PROMO_RATES } from '../../../stores/cart';
@@ -81,6 +82,19 @@ export const orderRepository = {
     const promoCode = checkout.promoCode?.toUpperCase() ?? '';
     const promoRate = PROMO_RATES[promoCode] ?? 0;
     const discount = Math.round((subtotal * promoRate) / 100);
+    // F1: паритет backend — доставка ниже минимальной суммы зоны → 422 с
+    // details {minOrder, subtotal} (строки рублей, как реальный API).
+    if (checkout.channel === 'delivery') {
+      const zones = findTenantBySlug(tenantSlug)?.deliveryZones ?? [];
+      const minOrder = zones.reduce((min, zone) => Math.min(min, zone.minOrderAmount), Number.POSITIVE_INFINITY);
+      const payable = Math.max(0, subtotal - discount);
+      if (Number.isFinite(minOrder) && minOrder > 0 && payable < minOrder) {
+        throw new MockApiError(422, 'Сумма заказа ниже минимальной для доставки', {
+          minOrder: (minOrder / 100).toFixed(2),
+          subtotal: (payable / 100).toFixed(2),
+        });
+      }
+    }
     const deliveryFee = checkout.channel === 'delivery' ? 15_000 : 0;
     const order: Order = {
       id: `ord-${Date.now()}`,

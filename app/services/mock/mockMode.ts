@@ -27,10 +27,13 @@ export class MockNotFoundError extends Error {
 /** Ошибка mock-API с HTTP-статусом (для маппинга 404/409/422 в UI). */
 export class MockApiError extends Error {
   readonly status: number;
+  /** Details как у backend-конверта {error:{code,message,details}} — паритет UI-маппинга. */
+  readonly details?: unknown;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, details?: unknown) {
     super(message);
     this.name = 'MockApiError';
     this.status = status;
+    this.details = details;
   }
 }

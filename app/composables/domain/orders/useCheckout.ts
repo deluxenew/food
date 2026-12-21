@@ -3,8 +3,11 @@
 import { toValue, type MaybeRefOrGetter } from 'vue';
 import { useCartStore } from '../../../stores/cart';
 import { useOrdersStore } from '../../../stores/domain/orders';
+import { useTenantStore } from '../../../stores/tenant';
 import { isPhone, isRequired } from '../../../utils/validators';
 import { safeUUID } from '../../../utils/uuid';
+import { formatMoney, toCents } from '../../../utils/money';
+import type { DeliveryZone } from '../../../types/domains/tenant';
 import type { CartItem, CheckoutRequest, Order } from '../../../types/domains/orders';
 
 export interface CheckoutFormValues {
@@ -69,10 +72,58 @@ export function validateCartIntegrity(items: CartItem[]): CartIntegrityResult {
   return { ok: true };
 }
 
+/**
+ * F1: предпроверка минимальной суммы доставки до POST — корзина ниже
+ * минимума всех зон тенанта заведомо не пройдёт backend. Возвращает
+ * сообщение ошибки или null (самовывоз/нет зон/сумма достаточна).
+ */
+export function minOrderError(
+  subtotalCents: number,
+  discountCents: number,
+  zones: readonly DeliveryZone[],
+  channel: 'pickup' | 'delivery',
+): string | null {
+  if (channel !== 'delivery' || zones.length === 0) return null;
+  const min = zones.reduce((acc, zone) => Math.min(acc, zone.minOrderAmount), Number.POSITIVE_INFINITY);
+  if (!Number.isFinite(min) || min <= 0) return null;
+  const payable = Math.max(0, subtotalCents - discountCents);
+  if (payable >= min) return null;
+  return `Минимальная сумма доставки — ${formatMoney(min)}`;
+}
+
+/**
+ * F1: текст ошибки оформления. Backend 422 несёт details {minOrder, subtotal}
+ * (строки рублей) — показываем понятную сумму; иначе сообщение ошибки.
+ */
+export function checkoutErrorText(error: unknown, channel: 'pickup' | 'delivery'): string {
+  const details = typeof error === 'object' && error !== null ? (error as { details?: unknown }).details : undefined;
+  if (details && typeof details === 'object') {
+    const minOrder = (details as { minOrder?: unknown }).minOrder;
+    if (typeof minOrder === 'string' && minOrder.trim() !== '') {
+      const cents = toCents(minOrder);
+      if (cents > 0) {
+        const label = channel === 'delivery' ? 'доставки' : 'заказа';
+        return `Минимальная сумма ${label} — ${formatMoney(cents)}`;
+      }
+    }
+  }
+  return error instanceof Error && error.message
+    ? error.message
+    : readMessage(error) ?? 'Не удалось оформить заказ';
+}
+
+/** ApiError — plain-object {code,message,...} (не экземпляр Error): читаем message. */
+function readMessage(error: unknown): string | null {
+  if (typeof error !== 'object' || error === null) return null;
+  const message = (error as { message?: unknown }).message;
+  return typeof message === 'string' && message ? message : null;
+}
+
 /** @param tenantSlug — ref/getter (N4): slug резолвится в момент вызова. */
 export function useCheckout(tenantSlug: MaybeRefOrGetter<string>) {
   const cart = useCartStore();
   const orders = useOrdersStore();
+  const tenant = useTenantStore();
 
   // Idempotency-Key одной попытки оформления: генерируется на первом submit,
   // переиспользуется при повторных submit с НЕИЗМЕНЁННОЙ корзиной (сетевой
@@ -96,6 +147,11 @@ export function useCheckout(tenantSlug: MaybeRefOrGetter<string>) {
     if (values.promoCode) {
       cart.applyPromoCode(values.promoCode);
     }
+    // F1: предпроверка минимальной суммы доставки — не тратим POST на заведомый 422.
+    const minOrder = minOrderError(cart.subtotal, cart.discount, tenant.current?.deliveryZones ?? [], cart.channel);
+    if (minOrder) {
+      return { order: null, errors: {}, error: minOrder };
+    }
     const signature = checkoutSignature(cart.items);
     if (!idempotencyKey || lastSignature !== signature) {
       idempotencyKey = safeUUID();
@@ -110,7 +166,13 @@ export function useCheckout(tenantSlug: MaybeRefOrGetter<string>) {
       paymentMethodId: values.paymentMethodId || undefined,
       note: values.note || undefined,
     };
-    const order = await orders.create(toValue(tenantSlug), [...cart.items], request, idempotencyKey);
+    let order: Order | null;
+    try {
+      order = await orders.create(toValue(tenantSlug), [...cart.items], request, idempotencyKey);
+    } catch (error) {
+      // F1: 422/409/сеть показываются в форме, а не глотаются молча.
+      return { order: null, errors: {}, error: checkoutErrorText(error, cart.channel) };
+    }
     if (order) {
       // Успех: следующий заказ получает новый ключ.
       idempotencyKey = null;
