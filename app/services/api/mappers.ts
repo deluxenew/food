@@ -42,7 +42,7 @@ import type {
   TenantSubscription,
 } from '../../types/domains/payments';
 import type { Tenant, TenantHours, TenantStatus, TenantSummary } from '../../types/domains/tenant';
-import type { AuditAction, AuditLogEntry, PlatformUser, PlatformUserRole } from '../../types/domains/platform';
+import type { AuditAction, AuditLogEntry, PlatformSettingRow, PlatformUser, PlatformUserRole } from '../../types/domains/platform';
 import type { AdCampaign, AdSlotType } from '../../types/domains/ads';
 import type { AppNotification } from '../../types/domains/notifications';
 import type {
@@ -63,6 +63,7 @@ import type {
   BackendNotificationRow,
   BackendOrderResponse,
   BackendPaymentResponse,
+  BackendPlatformSettingRow,
   BackendPlatformUserRow,
   BackendQueueEntry,
   BackendSettings,
@@ -787,6 +788,10 @@ const AUDIT_ACTION_MAP: Record<string, AuditAction> = {
   'subscription.status_changed': 'subscription.status_changed',
   'settings.updated': 'settings.updated',
   'campaign.created': 'campaign.created',
+  // B-SA3: глобальные настройки платформы (entityType setting, entityId = ключ).
+  'setting.created': 'setting.created',
+  'setting.updated': 'setting.updated',
+  'setting.deleted': 'setting.deleted',
 };
 
 /** Эвристика: действие аудита → фронтенд-категория. */
@@ -799,6 +804,11 @@ export function mapAuditAction(action: string): AuditAction {
   if (normalized.includes('campaign')) return 'campaign.created';
   if (normalized.includes('register') || normalized.includes('tenant')) return 'tenant.updated';
   return 'tenant.updated';
+}
+
+/** Строка GET /platform/settings (B-SA3) → PlatformSettingRow. Значение jsonb как есть. */
+export function mapPlatformSettingRow(row: BackendPlatformSettingRow): PlatformSettingRow {
+  return { key: row.key, value: row.value, updatedAt: mapDate(row.updatedAt) };
 }
 
 /** Строка GET /platform/users (B-SA1) → PlatformUser. Role как есть (UPPER_CASE enum). */

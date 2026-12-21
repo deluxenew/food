@@ -9,6 +9,7 @@ import type {
   CreateTenantRequest,
   CreateTenantResult,
   PlatformAssignableRole,
+  PlatformSettingRow,
   PlatformStaffInviteRequest,
   PlatformStaffInviteResult,
   PlatformUser,
@@ -25,6 +26,8 @@ interface PlatformState {
   users: PlatformUser[];
   /** Последний query списка пользователей — для перечитывания после мутаций. */
   usersQuery: PlatformUserQuery;
+  /** F-SA6: глобальные настройки платформы (B-SA3). */
+  settings: PlatformSettingRow[];
   loading: boolean;
   error: string | null;
 }
@@ -37,6 +40,7 @@ export const usePlatformStore = defineStore('platform', {
     auditLogs: [],
     users: [],
     usersQuery: {},
+    settings: [],
     loading: false,
     error: null,
   }),
@@ -184,6 +188,51 @@ export const usePlatformStore = defineStore('platform', {
       } catch (error) {
         this.error = error instanceof Error ? error.message : 'PLATFORM_INVITE_FAILED';
         return null;
+      }
+    },
+
+    /** F-SA6: список настроек; ошибка → error (пустой список). */
+    async loadSettings(): Promise<void> {
+      this.loading = true;
+      this.error = null;
+      try {
+        this.settings = await platformApi.listSettings();
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'PLATFORM_SETTINGS_FAILED';
+        this.settings = [];
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    /** F-SA6: upsert настройки; при успехе строка патчится на месте, null — ошибка. */
+    async setSetting(key: string, value: unknown): Promise<PlatformSettingRow | null> {
+      this.error = null;
+      try {
+        const updated = await platformApi.setSetting(key, value);
+        const index = this.settings.findIndex((row) => row.key === key);
+        if (index >= 0) {
+          this.settings[index] = updated;
+        } else {
+          this.settings = [...this.settings, updated].sort((a, b) => a.key.localeCompare(b.key));
+        }
+        return updated;
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'PLATFORM_SETTING_SAVE_FAILED';
+        return null;
+      }
+    },
+
+    /** F-SA6: удаление настройки; при успехе строка убирается из списка, false — ошибка. */
+    async deleteSetting(key: string): Promise<boolean> {
+      this.error = null;
+      try {
+        await platformApi.deleteSetting(key);
+        this.settings = this.settings.filter((row) => row.key !== key);
+        return true;
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'PLATFORM_SETTING_DELETE_FAILED';
+        return false;
       }
     },
   },

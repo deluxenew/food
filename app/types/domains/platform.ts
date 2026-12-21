@@ -17,7 +17,11 @@ export type AuditAction =
   | 'subscription.renewed'
   | 'subscription.status_changed'
   | 'settings.updated'
-  | 'campaign.created';
+  | 'campaign.created'
+  /** B-SA3: платформенные действия над глобальными настройками (entityType setting). */
+  | 'setting.created'
+  | 'setting.updated'
+  | 'setting.deleted';
 
 export interface AuditLogEntry {
   id: ID;
@@ -122,3 +126,19 @@ export interface PlatformStaffInviteResult {
   role: PlatformInviteRole;
   expiresAt: ISODateTime;
 }
+
+/* ------------------------ B-SA3: настройки платформы ------------------------ */
+
+/** Строка GET /platform/settings — key-value настройка платформы. */
+export interface PlatformSettingRow {
+  key: string;
+  /** jsonb-значение: тип зависит от ключа (реестр SETTING_VALUE_SCHEMAS backend). */
+  value: unknown;
+  updatedAt: ISODateTime;
+}
+
+/** Значение настройки billing.plans: цены тарифов (копейки/месяц). */
+export type PlatformPlanPrices = { FREE: number; BASIC: number; BUSINESS: number; PREMIUM: number };
+
+/** Значение настройки feature_flags: имя флага → boolean. */
+export type PlatformFeatureFlags = Record<string, boolean>;

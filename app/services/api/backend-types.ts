@@ -359,6 +359,21 @@ export interface BackendAuditRow {
   createdAt: string;
 }
 
+/* --------------------------- platform settings ---------------------------- */
+
+/** Строка GET /platform/settings (B-SA3): key-value настройка (jsonb-значение). */
+export interface BackendPlatformSettingRow {
+  key: string;
+  value: unknown;
+  updatedAt: string;
+}
+
+/** Ответ DELETE /platform/settings/:key (B-SA3). */
+export interface BackendDeleteSettingResponse {
+  key: string;
+  deleted: boolean;
+}
+
 /* ----------------------------- platform users ----------------------------- */
 
 /** Строка GET /platform/users (B-SA1): public.users + joined-тенант (slug/name). */

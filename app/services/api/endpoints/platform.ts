@@ -4,11 +4,21 @@
  */
 
 import { apiFetch } from '../http';
-import { mapAuditRow, mapPlatformUserRow, mapSubscriptionRow, mapTenantRow, mapTenantSummary, toTenantStatus } from '../mappers';
+import {
+  mapAuditRow,
+  mapPlatformSettingRow,
+  mapPlatformUserRow,
+  mapSubscriptionRow,
+  mapTenantRow,
+  mapTenantSummary,
+  toTenantStatus,
+} from '../mappers';
 import type {
   BackendAuditRow,
   BackendCreateOwnerResponse,
   BackendCreateTenantResponse,
+  BackendDeleteSettingResponse,
+  BackendPlatformSettingRow,
   BackendPlatformUserRow,
   BackendStaffInviteResponse,
   BackendSubscriptionRow,
@@ -23,6 +33,7 @@ import type {
   CreateTenantRequest,
   CreateTenantResult,
   PlatformAssignableRole,
+  PlatformSettingRow,
   PlatformStaffInviteRequest,
   PlatformStaffInviteResult,
   PlatformUser,
@@ -110,6 +121,41 @@ export const platformApi = {
     if (isMockMode()) return platformRepository.listAuditLogs();
     const rows = await apiFetch<BackendAuditRow[]>('/platform/audit', { query: { limit: 100 } });
     return rows.map((row) => mapAuditRow(row));
+  },
+
+  /* ------------------------ F-SA6: настройки платформы ------------------------ */
+
+  /** B-SA3: список глобальных настроек (сортировка по key). */
+  async listSettings(): Promise<PlatformSettingRow[]> {
+    if (isMockMode()) return platformRepository.listSettings();
+    const rows = await apiFetch<BackendPlatformSettingRow[]>('/platform/settings');
+    return rows.map((row) => mapPlatformSettingRow(row));
+  },
+
+  /** B-SA3: одна настройка по ключу (404 — отсутствует). */
+  async getSetting(key: string): Promise<PlatformSettingRow> {
+    if (isMockMode()) return platformRepository.getSetting(key);
+    const row = await apiFetch<BackendPlatformSettingRow>(`/platform/settings/${encodeURIComponent(key)}`);
+    return mapPlatformSettingRow(row);
+  },
+
+  /** B-SA3: upsert настройки; значение валидируется реестром backend по ключу (422). */
+  async setSetting(key: string, value: unknown): Promise<PlatformSettingRow> {
+    if (isMockMode()) return platformRepository.setSetting(key, value);
+    const row = await apiFetch<BackendPlatformSettingRow>(`/platform/settings/${encodeURIComponent(key)}`, {
+      method: 'PATCH',
+      body: { value },
+    });
+    return mapPlatformSettingRow(row);
+  },
+
+  /** B-SA3: удаление настройки (404 — отсутствует); потребители деградируют к fallback. */
+  async deleteSetting(key: string): Promise<void> {
+    if (isMockMode()) {
+      await platformRepository.deleteSetting(key);
+      return;
+    }
+    await apiFetch<BackendDeleteSettingResponse>(`/platform/settings/${encodeURIComponent(key)}`, { method: 'DELETE' });
   },
 
   /* --------------------------- F-SA4: пользователи -------------------------- */

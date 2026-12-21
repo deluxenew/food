@@ -7,6 +7,7 @@ import type {
   CreateTenantRequest,
   CreateTenantResult,
   PlatformAssignableRole,
+  PlatformSettingRow,
   PlatformStaffInviteRequest,
   PlatformStaffInviteResult,
   PlatformUser,
@@ -149,17 +150,73 @@ function pushAudit(entry: {
   targetId: string | null;
   tenantSlug: string | null;
   meta: Record<string, unknown> | null;
+  /** objectType записи (B-SA3: 'setting'); по умолчанию — 'user' (пользовательские экшены). */
+  targetType?: string;
 }): void {
   auditLogs.unshift({
     id: `al-${auditLogs.length + 1}`,
     actorEmail: ACTOR_EMAIL,
     action: entry.action,
-    targetType: 'user',
+    targetType: entry.targetType ?? 'user',
     targetId: entry.targetId,
     tenantSlug: entry.tenantSlug,
     meta: entry.meta,
     createdAt: new Date().toISOString(),
   });
+}
+
+/* --------------------- B-SA3: глобальные настройки --------------------- */
+
+/** Реестр ключей настроек — паритет SETTING_VALUE_SCHEMAS backend (dto/platform-settings.dto.ts). */
+const SETTING_KEYS = ['billing.currency', 'billing.plans', 'feature_flags'] as const;
+
+/** Сид public.platform_settings — паритет миграции 006_platform_settings.sql. */
+const settings: PlatformSettingRow[] = [
+  { key: 'billing.currency', value: 'RUB', updatedAt: '2026-12-01T00:00:00.000Z' },
+  { key: 'billing.plans', value: { FREE: 0, BASIC: 99_000, BUSINESS: 249_000, PREMIUM: 499_000 }, updatedAt: '2026-12-01T00:00:00.000Z' },
+  { key: 'feature_flags', value: {}, updatedAt: '2026-12-01T00:00:00.000Z' },
+];
+
+const PLAN_PRICE_KEYS = ['FREE', 'BASIC', 'BUSINESS', 'PREMIUM'] as const;
+
+/**
+ * Клиент-валидация значения по ключу — паритет zod-реестра backend.
+ * Возвращает сообщение об ошибке или null (значение валидно).
+ */
+function settingValueProblem(key: string, value: unknown): string | null {
+  switch (key) {
+    case 'billing.currency':
+      if (typeof value !== 'string' || !/^[A-Z]{3}$/.test(value)) {
+        return 'Валюта: три заглавные буквы ISO-4217 (например RUB)';
+      }
+      return null;
+    case 'billing.plans': {
+      if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+        return 'Цены тарифов: объект {FREE, BASIC, BUSINESS, PREMIUM} в копейках';
+      }
+      const record = value as Record<string, unknown>;
+      const keys = Object.keys(record);
+      if (keys.length !== PLAN_PRICE_KEYS.length || !keys.every((k) => (PLAN_PRICE_KEYS as readonly string[]).includes(k))) {
+        return 'Цены тарифов: полный map FREE/BASIC/BUSINESS/PREMIUM, без лишних ключей';
+      }
+      for (const k of keys) {
+        const v = record[k];
+        if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) return 'Цены тарифов: целые копейки ≥ 0';
+      }
+      return null;
+    }
+    case 'feature_flags': {
+      if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+        return 'Фича-флаги: объект {имя: boolean}';
+      }
+      for (const [name, v] of Object.entries(value as Record<string, unknown>)) {
+        if (typeof v !== 'boolean') return `Фича-флаги: «${name}» — только true/false`;
+      }
+      return null;
+    }
+    default:
+      return null;
+  }
 }
 
 /** Паритет backend assertNotLastOwner: не понижаем/не деактивируем последнего owner точки. */
@@ -443,6 +500,75 @@ export const platformRepository = {
       createdAt: new Date().toISOString(),
     });
     return subscription;
+  },
+
+  /* --------------------- F-SA6: настройки платформы --------------------- */
+
+  /** Mock-паритет GET /platform/settings: строки, сортировка по key. */
+  async listSettings(): Promise<PlatformSettingRow[]> {
+    await simulateLatency(60);
+    return [...settings].sort((a, b) => a.key.localeCompare(b.key)).map((row) => ({ ...row }));
+  },
+
+  /** Mock-паритет GET /platform/settings/:key: 404 при отсутствии строки. */
+  async getSetting(key: string): Promise<PlatformSettingRow> {
+    await simulateLatency();
+    const row = settings.find((item) => item.key === key);
+    if (!row) throw new MockNotFoundError(`platform-setting:${key}`);
+    return { ...row };
+  },
+
+  /**
+   * Mock-паритет PATCH /platform/settings/:key (upsert): неизвестный ключ → 422,
+   * значение — по zod-реестру backend (клиент-валидация settingValueProblem);
+   * аудит setting.created (новая строка) / setting.updated (before/after).
+   */
+  async setSetting(key: string, value: unknown): Promise<PlatformSettingRow> {
+    await simulateLatency();
+    if (!(SETTING_KEYS as readonly string[]).includes(key)) {
+      throw new MockApiError(422, `Неизвестный ключ настройки: ${key}`);
+    }
+    const problem = settingValueProblem(key, value);
+    if (problem) throw new MockApiError(422, problem);
+
+    const existing = settings.find((item) => item.key === key);
+    // before — до мутации (строка в репозитории мутируется in-place).
+    const before = existing ? existing.value : null;
+    const updatedAt = new Date().toISOString();
+    if (existing) {
+      existing.value = value;
+      existing.updatedAt = updatedAt;
+    } else {
+      settings.push({ key, value, updatedAt });
+    }
+    pushAudit({
+      action: existing ? 'setting.updated' : 'setting.created',
+      targetId: key,
+      tenantSlug: null,
+      targetType: 'setting',
+      meta: { before, after: value },
+    });
+    return { ...settings.find((item) => item.key === key)! };
+  },
+
+  /**
+   * Mock-паритет DELETE /platform/settings/:key: 404 при отсутствии;
+   * удаление допустимо для любого ключа — потребители деградируют к fallback;
+   * аудит setting.deleted (before-значение).
+   */
+  async deleteSetting(key: string): Promise<{ key: string; deleted: true }> {
+    await simulateLatency();
+    const removed = settings.find((item) => item.key === key);
+    if (!removed) throw new MockNotFoundError(`platform-setting:${key}`);
+    settings.splice(settings.indexOf(removed), 1);
+    pushAudit({
+      action: 'setting.deleted',
+      targetId: key,
+      tenantSlug: null,
+      targetType: 'setting',
+      meta: { before: removed.value },
+    });
+    return { key, deleted: true };
   },
 
   async listAuditLogs(): Promise<AuditLogEntry[]> {
