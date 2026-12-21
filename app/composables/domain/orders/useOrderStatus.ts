@@ -56,6 +56,15 @@ export function isReadyStatus(status: string | null): boolean {
 }
 
 /**
+ * F6: блок оценки предлагается только ПОСЛЕ завершения заказа (канал —
+ * доставка). Раньше он показывался уже на статусе «В доставке», до
+ * завершения заказа — оценка за ещё не доставленный заказ.
+ */
+export function canRateOrder(order: { channel: string; status: OrderStatus } | null | undefined): boolean {
+  return order != null && order.channel === 'delivery' && order.status === 'completed';
+}
+
+/**
  * @param tenantSlug — ref/getter (N4): slug резолвится в момент вызова,
  * поэтому после смены тенанта не «залипает» старое значение.
  */

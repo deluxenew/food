@@ -3,7 +3,7 @@ import { useTenantStore } from '../../../stores/tenant';
 import { useOrders } from '../../../composables/domain/orders/useOrders';
 import { useRealtimeStore } from '../../../stores/realtime';
 import { useUiStore } from '../../../stores/ui';
-import { ORDER_STATUS_META, isQueueDoneStatus, isReadyStatus } from '../../../composables/domain/orders/useOrderStatus';
+import { ORDER_STATUS_META, canRateOrder, isQueueDoneStatus, isReadyStatus } from '../../../composables/domain/orders/useOrderStatus';
 import { formatDateTime } from '../../../utils/dates';
 import { ordersApi, readOrderToken } from '../../../services/api/endpoints/orders';
 import { useReorder } from '../../../composables/domain/orders/useReorder';
@@ -38,10 +38,8 @@ const guestToken = ref<string | undefined>(undefined);
 const courierLocation = ref<CourierLocation | null>(null);
 let offRealtime: (() => void) | null = null;
 
-/** Оценка доступна для доставок в финальных статусах (backend сверяет DELIVERED). */
-const canRate = computed(
-  () => order.value?.channel === 'delivery' && (order.value?.status === 'delivering' || order.value?.status === 'completed'),
-);
+/** F6: оценка доступна только завершённому заказу (доставка; backend сверяет DELIVERED). */
+const canRate = computed(() => canRateOrder(order.value));
 
 async function submitRating(stars: number): Promise<void> {
   if (!order.value || ratingBusy.value) return;
@@ -99,7 +97,7 @@ onMounted(async () => {
     throw createError({ statusCode: 404, statusMessage: 'Заказ не найден' });
   }
   // Уже оставленная оценка (публичный GET; ошибки не мешают странице).
-  if (order.value.channel === 'delivery' && (order.value.status === 'delivering' || order.value.status === 'completed')) {
+  if (canRateOrder(order.value)) {
     try {
       orderRating.value = await ordersApi.getOrderRating(tenantStore.slug ?? '', orderId);
     } catch {
