@@ -215,7 +215,12 @@ OTP и Telegram (R1.2b/c): вход по коду — `OtpLoginForm` в `/client
 
 - `courierApi.publishLocation(deliveryId, {lat,lon})` → `POST /courier/delivery/:id/location`
   (backend R1.1c); кабинет отправляет координаты через `navigator.geolocation.watchPosition`
-  после явного включения курьером (`courier-location-toggle`), с интервалом ≥10 с.
+  после явного включения курьером (`courier-location-toggle`), с интервалом ≥5 с
+  (троттл `COURIER_LOCATION_THROTTLE_MS = 5000`, паритет с backend — C10).
+- Socket-публикация `courier:location` ожидается ack `courier:location:ack {deliveryId, ok}`
+  от гейтвея `/staff`: без ack за 5 с UI показывает «позиция не подтверждена сервером»
+  (`courier-location-unconfirmed`, F11/C6); backend ack пока не реализован (отдельный репозиторий).
+  См. `docs/realtime.md` → «Публикация геопозиции курьера».
 - `deliveryApi.getCourierLocation(orderId, token)` → `GET /tenant/orders/:orderId/courier-location`
   (guest-токен); страница заказа показывает схематичную карту с маркером
   (`courier-location-panel`/`-marker`) и обновляет точку по realtime `courier:location`

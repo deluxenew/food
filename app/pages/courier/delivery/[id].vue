@@ -122,6 +122,10 @@ async function onAdvance(): Promise<void> {
         <p v-else-if="location.last.value" class="text-xs text-ink-3" data-testid="courier-location-sent">
           Отправлено: {{ location.last.value.lat.toFixed(5) }}, {{ location.last.value.lon.toFixed(5) }}
         </p>
+        <!-- F11 (C6): сервер не подтвердил точку — честный статус вместо «Отправлено» -->
+        <p v-if="location.unconfirmed.value" class="text-xs text-warning" data-testid="courier-location-unconfirmed">
+          Позиция не подтверждена сервером — проверьте соединение.
+        </p>
         <p v-if="location.fallback.value" class="text-xs text-ink-3" data-testid="courier-location-fallback">
           Связь с сервером восстанавливается — позиция отправлена резервным каналом.
         </p>

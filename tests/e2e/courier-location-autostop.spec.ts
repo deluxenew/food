@@ -56,6 +56,10 @@ test('после «Доставлено» публикация позиции о
     expect(page.getByTestId('courier-location-sent')).toContainText('55.76000', { timeout: timeoutMs }),
   );
 
+  // F11: mock-канал публикации — REST подтверждён сервером, «не подтверждена» нет.
+  await expect(page.getByTestId('courier-location-unconfirmed')).toHaveCount(0);
+  await expect(page.getByTestId('courier-location-error')).toHaveCount(0);
+
   // Цепочка mct-1: assigned → picked_up → delivering → delivered (три шага).
   await clickUntil(page, 'courier-status-mct-1', (timeoutMs) =>
     expect(page.getByTestId('courier-status-mct-1')).toContainText('В пути', { timeout: timeoutMs }),

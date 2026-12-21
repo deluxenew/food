@@ -78,11 +78,43 @@ CANCELLED` (`backend/src/database/schema/tenant/orders.ts`). Формат фро
 `/client/orders/[id]` использует `isQueueDoneStatus`/`isReadyStatus`
 (терминальные: ready/completed/cancelled, оба регистра).
 
+## Публикация геопозиции курьера (F3/F8/F11)
+
+Кабинет курьера (`app/composables/domain/delivery/useCourierLocation.ts`)
+публикует позицию только после явного включения (`courier-location-toggle`):
+
+- **Каналы**: mock → REST `courierRepository`; real → socket `/staff`
+  `courier:location {deliveryId, lat, lon}` (троттл 5 с), нет соединения →
+  REST-фолбэк `POST /courier/delivery/:id/location`
+  (`courier-location-fallback`).
+- **Ошибки геолокации видны** (F3, C5): error-колбэк `watchPosition`
+  маппится `courierGeoErrorText` (запрет / позиция недоступна / таймаут) →
+  `courier-location-error`; состояние «Ожидание координат…» не висит.
+- **Пре-проверка разрешения и watchdog** (F8, C5):
+  `navigator.permissions.query({name:'geolocation'})` — при явном `denied`
+  watch не стартуем (ошибка сразу); при `prompt` — watchdog
+  `COURIER_GEO_WATCHDOG_MS` (15 с) без первого колбэка → «Браузер ждёт
+  разрешения». Автостоп watch при `delivered`/`cancelled` задачи; при уходе
+  со страницы детали UI предупреждает, что трекинг остановится.
+- **Подтверждение публикации** (F11, C6): сервер отвечает на
+  `courier:location` ack-событием `courier:location:ack {deliveryId, ok}`
+  (гейтвей `/staff`). Фронт ждёт ack `COURIER_LOCATION_ACK_TIMEOUT_MS` (5 с,
+  `waitForCourierLocationAck`): ack `ok:false` или таймаут → статус
+  «Позиция не подтверждена сервером» (`courier-location-unconfirmed`),
+  а не ложное «Отправлено». REST-канал ошибки показывает как есть
+  (`courier-location-error`) — поведение каналов выровнено: публикация
+  либо подтверждена, либо явно помечена. Backend ack пока не шлёт
+  (empty catch в `staff.gateway.ts`) — до его реализации socket-канал
+  честно показывает «не подтверждена» (backend-задача, отдельный репозиторий).
+
 ## Тесты
 
 - `tests/unit/services/socket-factory.spec.ts` — протокол фабрики
   (heartbeat, resume, onAny);
 - `tests/unit/stores/realtime-store.spec.ts` — error:auth/refresh, cap N2,
   сброс счётчиков, NO_AUTH;
+- `tests/unit/composables/courier-location-*.spec.ts` — канал публикации,
+  ошибки геолокации (F3), permissions-нормализация (F8), ack публикации
+  (F11);
 - `tests/e2e/*` — mock-режим realtime не поднимает (проверяется, что страницы
   работают без сокетов).
