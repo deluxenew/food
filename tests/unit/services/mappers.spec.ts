@@ -695,11 +695,13 @@ describe('platform', () => {
 
   it('mapSubscriptionRow берёт nextBillingAt', () => {
     const row: BackendSubscriptionRow = {
-      tenantId: 't1', tenantSlug: 'demo', tenantName: 'Демо', plan: 'BUSINESS',
+      id: 'sub-1', tenantId: 't1', tenantSlug: 'demo', tenantName: 'Демо', plan: 'BUSINESS',
       amount: '2490.00', status: 'ACTIVE',
       currentPeriodEnd: '2026-02-01T00:00:00.000Z', nextBillingAt: '2026-01-15T00:00:00.000Z',
     };
-    expect(mapSubscriptionRow(row)).toMatchObject({ tenantSlug: 'demo', status: 'active', renewsAt: '2026-01-15T00:00:00.000Z' });
+    expect(mapSubscriptionRow(row)).toMatchObject({
+      id: 'sub-1', tenantSlug: 'demo', status: 'active', renewsAt: '2026-01-15T00:00:00.000Z',
+    });
   });
 });
 

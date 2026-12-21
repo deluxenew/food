@@ -13,7 +13,7 @@ import type {
   PlatformUserQuery,
 } from '../../../types/domains/platform';
 import type { Tenant, TenantSummary } from '../../../types/domains/tenant';
-import type { SubscriptionPlanId, TenantSubscription } from '../../../types/domains/payments';
+import type { SubscriptionPlanId, SubscriptionStatusUpdate, TenantSubscription } from '../../../types/domains/payments';
 import { tenants } from '../data/tenants';
 import { paymentRepository } from './paymentRepository';
 import { tenantRepository } from './tenantRepository';
@@ -401,6 +401,45 @@ export const platformRepository = {
       targetId: tenant?.id ?? null,
       tenantSlug,
       meta: { from, to: planId },
+      createdAt: new Date().toISOString(),
+    });
+    return subscription;
+  },
+
+  /** F-SA5: продление подписки (B-SA2) — делегат paymentRepository + аудит subscription.renewed. */
+  async renewSubscription(id: string): Promise<TenantSubscription> {
+    const subscription = await paymentRepository.renewSubscription(id);
+    auditLogs.unshift({
+      id: `al-${auditLogs.length + 1}`,
+      actorEmail: 'admin@platform.local',
+      action: 'subscription.renewed',
+      targetType: 'subscription',
+      targetId: id,
+      tenantSlug: subscription.tenantSlug,
+      meta: { renewsAt: subscription.renewsAt },
+      createdAt: new Date().toISOString(),
+    });
+    return subscription;
+  },
+
+  /**
+   * F-SA5: смена статуса подписки (B-SA2) — делегат paymentRepository
+   * (даты не трогает) + аудит subscription.status_changed (from/to).
+   * CANCELLED у подписки НЕ отменяет тенант.
+   */
+  async changeSubscriptionStatus(id: string, status: SubscriptionStatusUpdate): Promise<TenantSubscription> {
+    const before = (await paymentRepository.listSubscriptions()).find((item) => item.id === id);
+    // from — до мутации: делегат обновляет строку in-place, поле читаем сразу.
+    const from = before?.status ?? null;
+    const subscription = await paymentRepository.changeSubscriptionStatus(id, status);
+    auditLogs.unshift({
+      id: `al-${auditLogs.length + 1}`,
+      actorEmail: 'admin@platform.local',
+      action: 'subscription.status_changed',
+      targetType: 'subscription',
+      targetId: id,
+      tenantSlug: subscription.tenantSlug,
+      meta: { from, to: status },
       createdAt: new Date().toISOString(),
     });
     return subscription;

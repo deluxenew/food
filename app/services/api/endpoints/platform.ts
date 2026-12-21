@@ -94,17 +94,16 @@ export const platformApi = {
   async changePlan(tenantSlug: string, planId: SubscriptionPlanId): Promise<TenantSubscription> {
     if (isMockMode()) return platformRepository.changePlan(tenantSlug, planId);
     const tenantId = await findTenantIdBySlug(tenantSlug);
-    const row = await apiFetch<BackendTenantRow>(`/platform/tenants/${encodeURIComponent(tenantId)}/plan`, {
+    await apiFetch<BackendTenantRow>(`/platform/tenants/${encodeURIComponent(tenantId)}/plan`, {
       method: 'PATCH',
       body: { plan: planId },
     });
-    // Подписки backend не возвращает — собираем из обновлённого тенанта.
-    return {
-      tenantSlug: row.slug,
-      planId: row.plan as SubscriptionPlanId,
-      status: 'active',
-      renewsAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
-    };
+    // PATCH /tenants/:id/plan возвращает тенанта; строку подписки (с id) перечитываем
+    // из /platform/subscriptions — backend смена тарифа отражается и в подписке.
+    const rows = await apiFetch<BackendSubscriptionRow[]>('/platform/subscriptions');
+    const row = rows.find((item) => item.tenantId === tenantId);
+    if (!row) throw new Error(`Подписка тенанта "${tenantSlug}" не найдена`);
+    return mapSubscriptionRow(row);
   },
 
   async listAuditLogs(): Promise<AuditLogEntry[]> {

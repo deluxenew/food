@@ -42,8 +42,37 @@ export interface SubscriptionPlan {
 export type SubscriptionStatus = 'active' | 'past_due' | 'cancelled';
 
 export interface TenantSubscription {
+  /** Id подписки (аддитивно, B-SA2) — для PATCH/POST `/platform/subscriptions/:id/*`. */
+  id: ID;
   tenantSlug: ID;
   planId: SubscriptionPlanId;
   status: SubscriptionStatus;
   renewsAt: ISODateTime;
+}
+
+/** Backend-enum для PATCH /platform/subscriptions/:id/status (B-SA2). */
+export type SubscriptionStatusUpdate = 'ACTIVE' | 'PAST_DUE' | 'CANCELLED';
+
+export type InvoiceStatus = 'PENDING' | 'PAID' | 'VOID';
+
+/** Инвойс платформы (GET /platform/invoices, B-SA2); amount — копейки (backend отдаёт строку рублей). */
+export interface PlatformInvoice {
+  id: ID;
+  tenantId: ID;
+  tenantSlug: ID;
+  tenantName: string;
+  subscriptionId: ID;
+  amount: MoneyCents;
+  status: InvoiceStatus;
+  provider: string;
+  providerInvoiceId: string | null;
+  paidAt: ISODateTime | null;
+  createdAt: ISODateTime;
+}
+
+export interface PlatformInvoiceQuery {
+  tenantId?: ID;
+  status?: InvoiceStatus;
+  page?: number;
+  pageSize?: number;
 }

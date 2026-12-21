@@ -1,14 +1,19 @@
-/** Mock-репозиторий платежей: методы, платежи, подписки, тарифы. */
+/** Mock-репозиторий платежей: методы, платежи, подписки, тарифы, инвойсы. */
 
 import type {
+  InvoiceStatus,
   Payment,
   PaymentMethod,
+  PlatformInvoice,
+  PlatformInvoiceQuery,
   SubscriptionPlan,
   SubscriptionPlanId,
+  SubscriptionStatus,
+  SubscriptionStatusUpdate,
   TenantSubscription,
 } from '../../../types/domains/payments';
-import { findTenantBySlug } from '../data/tenants';
-import { simulateLatency } from '../mockMode';
+import { findTenantBySlug, tenants } from '../data/tenants';
+import { MockNotFoundError, simulateLatency } from '../mockMode';
 
 const paymentMethods: PaymentMethod[] = [
   { id: 'pm-1', tenantSlug: 'demo-shaurma', type: 'cash', label: 'Наличные при получении', isOnline: false, isActive: true },
@@ -70,8 +75,47 @@ const plans: SubscriptionPlan[] = [
 ];
 
 const subscriptions: TenantSubscription[] = [
-  { tenantSlug: 'demo-shaurma', planId: 'BUSINESS', status: 'active', renewsAt: new Date(Date.now() + 15 * 86_400_000).toISOString() },
-  { tenantSlug: 'costroma-grill', planId: 'BASIC', status: 'past_due', renewsAt: new Date(Date.now() + 3 * 86_400_000).toISOString() },
+  { id: 'sub-1', tenantSlug: 'demo-shaurma', planId: 'BUSINESS', status: 'active', renewsAt: new Date(Date.now() + 15 * 86_400_000).toISOString() },
+  { id: 'sub-2', tenantSlug: 'costroma-grill', planId: 'BASIC', status: 'past_due', renewsAt: new Date(Date.now() + 3 * 86_400_000).toISOString() },
+];
+
+/**
+ * B-SA2 сид инвойсов (идемпотентный паритет backend): demo-shaurma — 2 PAID
+ * (прошлые периоды) + 1 PENDING (текущий); costroma-grill — 1 PENDING;
+ * provider `mock`. Суммы = цена тарифа подписки (копейки).
+ */
+function seedInvoice(
+  id: string,
+  subscription: TenantSubscription,
+  status: InvoiceStatus,
+  createdAt: Date,
+  paidAt: Date | null,
+): PlatformInvoice {
+  const tenant = tenants.find((item) => item.slug === subscription.tenantSlug);
+  const plan = plans.find((item) => item.id === subscription.planId);
+  return {
+    id,
+    tenantId: tenant?.id ?? '',
+    tenantSlug: subscription.tenantSlug,
+    tenantName: tenant?.name ?? subscription.tenantSlug,
+    subscriptionId: subscription.id,
+    amount: plan?.pricePerMonth ?? 0,
+    status,
+    provider: 'mock',
+    providerInvoiceId: `mock-inv-${id}`,
+    paidAt: paidAt?.toISOString() ?? null,
+    createdAt: createdAt.toISOString(),
+  };
+}
+
+const demoSubscription = subscriptions[0] as TenantSubscription;
+const costromaSubscription = subscriptions[1] as TenantSubscription;
+
+const invoices: PlatformInvoice[] = [
+  seedInvoice('inv-1', demoSubscription, 'PAID', new Date(Date.now() - 60 * 86_400_000), new Date(Date.now() - 60 * 86_400_000)),
+  seedInvoice('inv-2', demoSubscription, 'PAID', new Date(Date.now() - 30 * 86_400_000), new Date(Date.now() - 30 * 86_400_000)),
+  seedInvoice('inv-3', demoSubscription, 'PENDING', new Date(Date.now() - 2 * 86_400_000), null),
+  seedInvoice('inv-4', costromaSubscription, 'PENDING', new Date(Date.now() - 1 * 86_400_000), null),
 ];
 
 export const paymentRepository = {
@@ -114,6 +158,7 @@ export const paymentRepository = {
       return { ...subscription };
     }
     const created: TenantSubscription = {
+      id: `sub-${tenantSlug}`,
       tenantSlug,
       planId,
       status: 'active',
@@ -121,5 +166,50 @@ export const paymentRepository = {
     };
     subscriptions.push(created);
     return created;
+  },
+
+  /* --------------------- F-SA5: подписки/invoices (B-SA2) --------------------- */
+
+  /** Mock-паритет GET /platform/invoices: фильтры tenantId/status, createdAt desc, пагинация. */
+  async listInvoices(query: PlatformInvoiceQuery = {}): Promise<PlatformInvoice[]> {
+    await simulateLatency(60);
+    let rows = [...invoices].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    if (query.tenantId) rows = rows.filter((item) => item.tenantId === query.tenantId);
+    if (query.status) rows = rows.filter((item) => item.status === query.status);
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 100;
+    return rows.slice((page - 1) * pageSize, page * pageSize).map((item) => ({ ...item }));
+  },
+
+  /**
+   * Mock-паритет POST /platform/subscriptions/:id/renew: период +30 дней от
+   * max(now, renewsAt), статус active, создаётся PENDING-инвойс периода
+   * (provider `mock`, сумма = цена тарифа). Даты — единственный путь сдвига.
+   */
+  async renewSubscription(id: string): Promise<TenantSubscription> {
+    await simulateLatency();
+    const subscription = subscriptions.find((item) => item.id === id);
+    if (!subscription) throw new MockNotFoundError(`subscription:${id}`);
+    const base = Math.max(Date.now(), new Date(subscription.renewsAt).getTime());
+    subscription.renewsAt = new Date(base + 30 * 86_400_000).toISOString();
+    subscription.status = 'active';
+    invoices.push(
+      seedInvoice(`inv-${Date.now().toString(36)}`, subscription, 'PENDING', new Date(), null),
+    );
+    return { ...subscription };
+  },
+
+  /**
+   * Mock-паритет PATCH /platform/subscriptions/:id/status: только статус,
+   * currentPeriodEnd/nextBillingAt не трогает; CANCELLED ≠ отмена тенанта.
+   */
+  async changeSubscriptionStatus(id: string, status: SubscriptionStatusUpdate): Promise<TenantSubscription> {
+    await simulateLatency();
+    const subscription = subscriptions.find((item) => item.id === id);
+    if (!subscription) throw new MockNotFoundError(`subscription:${id}`);
+    const mapped: SubscriptionStatus =
+      status === 'ACTIVE' ? 'active' : status === 'PAST_DUE' ? 'past_due' : 'cancelled';
+    subscription.status = mapped;
+    return { ...subscription };
   },
 };

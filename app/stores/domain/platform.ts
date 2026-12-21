@@ -97,7 +97,16 @@ export const usePlatformStore = defineStore('platform', {
     async changePlan(tenantSlug: string, planId: SubscriptionPlanId): Promise<void> {
       const updated = await platformApi.changePlan(tenantSlug, planId);
       const index = this.subscriptions.findIndex((item) => item.tenantSlug === tenantSlug);
-      if (index >= 0) this.subscriptions[index] = updated;
+      // Патчим поля, а не заменяем строку: id подписки (B-SA2) сохраняется.
+      const existing = this.subscriptions[index];
+      if (existing) {
+        this.subscriptions[index] = {
+          ...existing,
+          planId: updated.planId,
+          status: updated.status,
+          renewsAt: updated.renewsAt,
+        };
+      }
     },
 
     async loadAuditLogs(): Promise<void> {

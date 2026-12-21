@@ -5,16 +5,25 @@
  */
 
 import { apiFetch } from '../http';
-import { mapPayment, mapSubscriptionRow, staticPaymentMethods } from '../mappers';
+import { mapInvoiceRow, mapPayment, mapSubscriptionRow, staticPaymentMethods } from '../mappers';
 import { safeUUID } from '../../../utils/uuid';
-import type { BackendPaymentResponse, BackendSubscriptionRow, BackendTenantRow } from '../backend-types';
+import type {
+  BackendInvoiceRow,
+  BackendPaymentResponse,
+  BackendSubscriptionRow,
+  BackendTenantRow,
+} from '../backend-types';
 import { isMockMode } from '../../mock/mockMode';
 import { paymentRepository } from '../../mock/repositories/paymentRepository';
+import { platformRepository } from '../../mock/repositories/platformRepository';
 import type {
   Payment,
   PaymentMethod,
+  PlatformInvoice,
+  PlatformInvoiceQuery,
   SubscriptionPlan,
   SubscriptionPlanId,
+  SubscriptionStatusUpdate,
   TenantSubscription,
 } from '../../../types/domains/payments';
 
@@ -80,15 +89,47 @@ export const paymentsApi = {
     const rows = await apiFetch<BackendTenantRow[]>('/platform/tenants', { query: { pageSize: 100 } });
     const tenant = rows.find((row) => row.slug === tenantSlug);
     if (!tenant) throw new Error(`Тенант "${tenantSlug}" не найден`);
-    const updated = await apiFetch<BackendTenantRow>(`/platform/tenants/${encodeURIComponent(tenant.id)}/plan`, {
+    await apiFetch<BackendTenantRow>(`/platform/tenants/${encodeURIComponent(tenant.id)}/plan`, {
       method: 'PATCH',
       body: { plan: planId },
     });
-    return {
-      tenantSlug: updated.slug,
-      planId: updated.plan as SubscriptionPlanId,
-      status: 'active',
-      renewsAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
-    };
+    // PATCH /tenants/:id/plan возвращает тенанта; строку подписки (с id) перечитываем
+    // из /platform/subscriptions — backend смена тарифа отражается и в подписке.
+    const subscriptions = await apiFetch<BackendSubscriptionRow[]>('/platform/subscriptions');
+    const row = subscriptions.find((item) => item.tenantId === tenant.id);
+    if (!row) throw new Error(`Подписка тенанта "${tenantSlug}" не найдена`);
+    return mapSubscriptionRow(row);
+  },
+
+  /* --------------------- F-SA5: подписки/invoices (B-SA2) --------------------- */
+
+  /** B-SA2: инвойсы платформы (фильтры tenantId/status + пагинация). */
+  async listInvoices(query: PlatformInvoiceQuery = {}): Promise<PlatformInvoice[]> {
+    if (isMockMode()) return paymentRepository.listInvoices(query);
+    const rows = await apiFetch<BackendInvoiceRow[]>('/platform/invoices', {
+      query: { tenantId: query.tenantId, status: query.status, page: query.page, pageSize: query.pageSize },
+    });
+    return rows.map((row) => mapInvoiceRow(row));
+  },
+
+  /** B-SA2: продление — период +30 дней от max(now, currentPeriodEnd), статус ACTIVE, PENDING-инвойс. */
+  async renewSubscription(id: string): Promise<TenantSubscription> {
+    // Mock через platformRepository: делегат paymentRepository + аудит subscription.renewed.
+    if (isMockMode()) return platformRepository.renewSubscription(id);
+    const row = await apiFetch<BackendSubscriptionRow>(`/platform/subscriptions/${encodeURIComponent(id)}/renew`, {
+      method: 'POST',
+    });
+    return mapSubscriptionRow(row);
+  },
+
+  /** B-SA2: смена статуса (ACTIVE|PAST_DUE|CANCELLED); даты не трогает; CANCELLED ≠ отмена тенанта. */
+  async changeSubscriptionStatus(id: string, status: SubscriptionStatusUpdate): Promise<TenantSubscription> {
+    // Mock через platformRepository: делегат paymentRepository + аудит subscription.status_changed.
+    if (isMockMode()) return platformRepository.changeSubscriptionStatus(id, status);
+    const row = await apiFetch<BackendSubscriptionRow>(`/platform/subscriptions/${encodeURIComponent(id)}/status`, {
+      method: 'PATCH',
+      body: { status },
+    });
+    return mapSubscriptionRow(row);
   },
 };

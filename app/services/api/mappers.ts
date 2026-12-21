@@ -36,6 +36,7 @@ import type { Courier, CourierEarnings, CourierTask, CourierTaskStatus, Delivery
 import type {
   Payment,
   PaymentMethod,
+  PlatformInvoice,
   SubscriptionPlanId,
   SubscriptionStatus,
   TenantSubscription,
@@ -56,6 +57,7 @@ import type {
   BackendCourierRow,
   BackendCreateOrderBody,
   BackendDeliveryRow,
+  BackendInvoiceRow,
   BackendMenuCategory,
   BackendMenuModifier,
   BackendNotificationRow,
@@ -781,6 +783,8 @@ const AUDIT_ACTION_MAP: Record<string, AuditAction> = {
   'tenant.suspended': 'tenant.suspended',
   'plan.changed': 'plan.changed',
   'user.invited': 'user.invited',
+  'subscription.renewed': 'subscription.renewed',
+  'subscription.status_changed': 'subscription.status_changed',
   'settings.updated': 'settings.updated',
   'campaign.created': 'campaign.created',
 };
@@ -842,10 +846,28 @@ export function mapSubscriptionStatus(status: string): SubscriptionStatus {
 
 export function mapSubscriptionRow(row: BackendSubscriptionRow): TenantSubscription {
   return {
+    id: row.id,
     tenantSlug: row.tenantSlug,
     planId: row.plan as SubscriptionPlanId,
     status: mapSubscriptionStatus(row.status),
     renewsAt: mapDate(row.nextBillingAt ?? row.currentPeriodEnd),
+  };
+}
+
+/** Строка GET /platform/invoices → PlatformInvoice (amount — строка рублей → копейки). */
+export function mapInvoiceRow(row: BackendInvoiceRow): PlatformInvoice {
+  return {
+    id: row.id,
+    tenantId: row.tenantId,
+    tenantSlug: row.tenantSlug,
+    tenantName: row.tenantName,
+    subscriptionId: row.subscriptionId,
+    amount: toCents(row.amount),
+    status: row.status as PlatformInvoice['status'],
+    provider: row.provider,
+    providerInvoiceId: row.providerInvoiceId,
+    paidAt: row.paidAt ? mapDate(row.paidAt) : null,
+    createdAt: mapDate(row.createdAt),
   };
 }
 

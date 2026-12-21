@@ -13,6 +13,9 @@ export type AuditAction =
   | 'user.reactivated'
   | 'owner.created'
   | 'staff.invited'
+  /** B-SA2: платформенные действия над подписками (billing). */
+  | 'subscription.renewed'
+  | 'subscription.status_changed'
   | 'settings.updated'
   | 'campaign.created';
 

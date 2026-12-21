@@ -319,6 +319,8 @@ export interface BackendCreateTenantResponse {
 }
 
 export interface BackendSubscriptionRow {
+  /** Аддитивно (B-SA2): id подписки для `/platform/subscriptions/:id/*`. */
+  id: string;
   tenantId: string;
   tenantSlug: string;
   tenantName: string;
@@ -327,6 +329,21 @@ export interface BackendSubscriptionRow {
   status: string;
   currentPeriodEnd: string;
   nextBillingAt: string;
+}
+
+/** Строка GET /platform/invoices (B-SA2); amount — строка рублей («990.00»). */
+export interface BackendInvoiceRow {
+  id: string;
+  tenantId: string;
+  tenantSlug: string;
+  tenantName: string;
+  subscriptionId: string;
+  amount: string;
+  status: string;
+  provider: string;
+  providerInvoiceId: string | null;
+  paidAt: string | null;
+  createdAt: string;
 }
 
 export interface BackendAuditRow {

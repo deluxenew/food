@@ -267,9 +267,26 @@ Mock: `courierRepository` (sessionStorage) — паритет accept/цепоч�
 
 - `GET /payments` — платежи точки (`BackendPaymentResponse[]`).
 - `POST /payments` — `{ orderId, method: 'CARD' }` + `Idempotency-Key`.
-- `GET /platform/subscriptions` — подписки (`BackendSubscriptionRow[]`).
+- `GET /platform/subscriptions` — подписки (`BackendSubscriptionRow[]`;
+  аддитивно `id` — B-SA2, для `:id` в PATCH/POST ниже).
+- F-SA5 (контракт B-SA2):
+  - `GET /platform/invoices?tenantId=&status=PENDING|PAID|VOID&page/pageSize` —
+    инвойсы (`BackendInvoiceRow[]`; `amount` — строка рублей → копейки через `toCents`).
+  - `POST /platform/subscriptions/:id/renew` — период +30 дней от
+    `max(now, currentPeriodEnd)`, статус ACTIVE, создаётся PENDING-инвойс
+    периода (provider `mock`); ответ — строка подписки.
+  - `PATCH /platform/subscriptions/:id/status` — `{ status: ACTIVE|PAST_DUE|CANCELLED }`;
+    даты не трогает; CANCELLED у подписки НЕ отменяет тенант; ответ — строка подписки.
+- Смена тарифа: `PATCH /platform/tenants/:id/plan` + перечитывание строки
+  подписки из `/platform/subscriptions` (backend plan-мутация отражается и в
+  подписке; `id` сохраняется — стор патчит поля, не заменяет строку).
 - Методы оплаты и тарифы — статика frontend (не backend-вызов): методы —
   `staticPaymentMethods`, тарифы — константа `PLAN_PRICES` (зеркало backend).
+- Mock-паритет (F-SA5): `paymentRepository` — сид инвойсов (demo-shaurma
+  2 PAID + 1 PENDING, costroma-grill 1 PENDING, provider `mock`), фильтры
+  `listInvoices`, `renewSubscription` (+30 дней + PENDING-инвойс),
+  `changeSubscriptionStatus` (только статус); renew/status через
+  `platformRepository` (аудит `subscription.renewed`/`subscription.status_changed`).
 
 ### Уведомления (`endpoints/notifications.ts`)
 

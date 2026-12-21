@@ -139,6 +139,7 @@ function fakePlan(): SubscriptionPlan {
 
 function fakeSubscription(): TenantSubscription {
   return {
+    id: 'sub-1',
     tenantSlug: OTHER_SLUG,
     planId: 'BASIC',
     status: 'active',
