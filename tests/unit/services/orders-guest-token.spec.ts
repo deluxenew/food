@@ -96,18 +96,31 @@ describe('ordersApi.getById — гостевой токен', () => {
     expect(order.id).toBe('order-1');
   });
 
-  it('без guestToken: обычный запрос, при 403 ретрай с сохранённым токеном', async () => {
-    apiFetch.mockRejectedValueOnce(forbidden()).mockResolvedValueOnce(backendOrder());
+  it('без guestToken, но токен в localStorage: первый запрос С токеном (F2: без 403-рокунда)', async () => {
+    apiFetch.mockResolvedValueOnce(backendOrder());
     globalThis.localStorage.setItem('sp_order_token_order-1', 'tok-saved');
 
-    await ordersApi.getById('demo-shaurma', 'order-1');
+    const order = await ordersApi.getById('demo-shaurma', 'order-1');
 
-    expect(apiFetch).toHaveBeenCalledTimes(2);
-    expect(apiFetch.mock.calls[0]![1]).not.toHaveProperty('query');
-    expect(apiFetch.mock.calls[1]![1]).toMatchObject({ query: { token: 'tok-saved' } });
+    expect(apiFetch).toHaveBeenCalledTimes(1);
+    expect(apiFetch.mock.calls[0]![1]).toMatchObject({ query: { token: 'tok-saved' } });
+    expect(order.id).toBe('order-1');
   });
 
-  it('без guestToken и без сохранённого токена: 403 пробрасывается', async () => {
+  it('сохранённый токен истёк → fallback: безтокенный запрос (клиент с JWT) проходит', async () => {
+    apiFetch
+      .mockRejectedValueOnce(forbidden()) // попытка с сохранённым токеном
+      .mockResolvedValueOnce(backendOrder()); // без токена — успешна
+    globalThis.localStorage.setItem('sp_order_token_order-1', 'tok-expired');
+
+    const order = await ordersApi.getById('demo-shaurma', 'order-1');
+
+    expect(apiFetch).toHaveBeenCalledTimes(2);
+    expect(apiFetch.mock.calls[1]![1]).not.toHaveProperty('query');
+    expect(order.id).toBe('order-1');
+  });
+
+  it('без токенов: 403 пробрасывается, ретрай не выполняется', async () => {
     apiFetch.mockRejectedValueOnce(forbidden());
     await expect(ordersApi.getById('demo-shaurma', 'order-1')).rejects.toThrow('Forbidden');
     expect(apiFetch).toHaveBeenCalledTimes(1);

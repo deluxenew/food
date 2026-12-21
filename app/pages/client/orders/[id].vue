@@ -118,6 +118,9 @@ onMounted(async () => {
 
   // Realtime-трекинг заказа (mock-режим: connectClientOrder — no-op).
   const orderToken = guestToken.value ?? readOrderToken(orderId) ?? null;
+  // F2: рефреш детали с токеном — безтокенный GET гостя даёт 403 на каждое
+  // событие (status_changed/paid), лишние ошибки в консоли и запросах.
+  const tokenOpts = orderToken ? { guestToken: orderToken } : undefined;
   realtime.connectClientOrder({ tenantSlug: tenantStore.slug, orderId, orderToken });
   offRealtime = realtime.on((event, payload) => {
     if (payload['orderId'] !== orderId) return;
@@ -133,7 +136,7 @@ onMounted(async () => {
       const to = typeof payload['to'] === 'string' ? payload['to'] : null;
       const orderNumber = typeof payload['orderNumber'] === 'number' ? payload['orderNumber'] : null;
       // Проекция не несёт полный заказ — перечитываем через REST.
-      void orders.loadById(orderId).then((fresh) => {
+      void orders.loadById(orderId, tokenOpts).then((fresh) => {
         if (fresh) order.value = fresh;
       });
       // N10: `to` нормализуется (backend UPPERCASE / frontend lowercase).
@@ -154,7 +157,7 @@ onMounted(async () => {
     }
 
     if (event === 'payment:paid') {
-      void orders.loadById(orderId).then((fresh) => {
+      void orders.loadById(orderId, tokenOpts).then((fresh) => {
         if (fresh) order.value = fresh;
       });
       uiStore.addToast('Оплата получена', 'success');

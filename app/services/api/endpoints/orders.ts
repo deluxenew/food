@@ -95,15 +95,18 @@ export const ordersApi = {
     if (isMockMode()) return orderRepository.getById(tenantSlug, id);
     const path = `/orders/${encodeURIComponent(id)}`;
 
-    // Токен из ссылки (?token=, другое устройство): пробуем сразу с ним;
-    // при успехе сохраняем локально, дальше заказ открывается без токена.
-    if (opts?.guestToken) {
+    // F2: токен ПЕРВЫМ — из ссылки (?token=, другое устройство) или сохранённого
+    // в localStorage. Гость не отправляет заведомо 403-ный безтокенный запрос:
+    // realtime-рефреш и повторные открытия идут сразу в 200, без 403 в консоли.
+    const token = opts?.guestToken ?? readOrderToken(id) ?? undefined;
+    if (token) {
       try {
-        const row = await apiFetch<BackendOrderResponse>(path, { tenantSlug, query: { token: opts.guestToken } });
-        saveOrderToken(id, opts.guestToken);
+        const row = await apiFetch<BackendOrderResponse>(path, { tenantSlug, query: { token } });
+        saveOrderToken(id, token);
         return mapOrder(row, tenantSlug);
       } catch {
-        // Токен не подошёл (истёк/чужой) — падаем в общий поток ниже.
+        // Токен не подошёл (истёк/чужой) — падаем в безтокенный поток ниже
+        // (клиент с JWT откроет заказ без токена).
       }
     }
 
@@ -111,10 +114,11 @@ export const ordersApi = {
       const row = await apiFetch<BackendOrderResponse>(path, { tenantSlug });
       return mapOrder(row, tenantSlug);
     } catch (error) {
-      // Гость без JWT получает 403 — ретраим с сохранённым customerAccessToken.
-      const token = readOrderToken(id);
-      if (errorStatus(error) === 403 && token) {
-        const row = await apiFetch<BackendOrderResponse>(path, { tenantSlug, query: { token } });
+      // Страховка: гость получил 403, а сохранённый токен ещё не пробовали —
+      // ретрай с ним (например, токен появился между попытками).
+      const stored = readOrderToken(id);
+      if (errorStatus(error) === 403 && stored && stored !== token) {
+        const row = await apiFetch<BackendOrderResponse>(path, { tenantSlug, query: { token: stored } });
         return mapOrder(row, tenantSlug);
       }
       throw error;
