@@ -8,6 +8,7 @@ import { defineStore } from 'pinia';
 import { courierApi } from '../services/api/endpoints/courier';
 import { COURIER_NEXT_STATUS } from '../services/api/mappers';
 import { useAuthStore } from './auth';
+import { useUiStore } from './ui';
 import type { CourierEarnings, CourierTask } from '../types/domains/delivery';
 
 interface CourierState {
@@ -21,6 +22,26 @@ interface CourierState {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error && error.message ? error.message : 'Не удалось загрузить задания';
+}
+
+/** HTTP-статус ошибки: ApiError (backend) и mock-ошибки с .status/.statusCode. */
+function errorStatus(error: unknown): number | undefined {
+  if (typeof error === 'object' && error !== null) {
+    const candidate = error as { status?: unknown; statusCode?: unknown };
+    if (typeof candidate.status === 'number') return candidate.status;
+    if (typeof candidate.statusCode === 'number') return candidate.statusCode;
+  }
+  return undefined;
+}
+
+/** Сообщение ошибки действия: Error.message / ApiError.message / fallback. */
+function actionErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error && error.message) return error.message;
+  if (typeof error === 'object' && error !== null) {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === 'string' && message) return message;
+  }
+  return fallback;
 }
 
 export const useCourierStore = defineStore('courier', {
@@ -98,10 +119,28 @@ export const useCourierStore = defineStore('courier', {
       return this.earnings;
     },
 
-    async accept(deliveryId: string): Promise<CourierTask> {
-      const task = await courierApi.accept(deliveryId, this.tenantSlug());
-      this.replaceTask(task);
-      return task;
+    /**
+     * F7 (C3): ошибка действия видна — error в сторе + тост.
+     * 409 (задание уже занято / недопустимый переход): состояние разошлось
+     * с сервером — сначала перезагружаем ленту (loadTasks сбрасывает error),
+     * затем показываем ошибку.
+     */
+    async reportActionError(error: unknown, fallback: string): Promise<void> {
+      if (errorStatus(error) === 409) await this.loadTasks().catch(() => undefined);
+      this.error = actionErrorMessage(error, fallback);
+      useUiStore().addToast(this.error, 'danger');
+    },
+
+    /** Принять свободное задание; ошибка показана стором, при неудаче — null. */
+    async accept(deliveryId: string): Promise<CourierTask | null> {
+      try {
+        const task = await courierApi.accept(deliveryId, this.tenantSlug());
+        this.replaceTask(task);
+        return task;
+      } catch (error) {
+        await this.reportActionError(error, 'Не удалось принять задание');
+        return null;
+      }
     },
 
     /** Следующий шаг цепочки (COURIER_NEXT_STATUS); нет шага — задача как есть. */
@@ -109,9 +148,14 @@ export const useCourierStore = defineStore('courier', {
       const current = this.detail?.deliveryId === deliveryId ? this.detail : this.tasks.find((t) => t.deliveryId === deliveryId);
       const next = current ? COURIER_NEXT_STATUS[current.status] : null;
       if (!next) return current ?? null;
-      const task = await courierApi.updateStatus(deliveryId, next);
-      this.replaceTask(task);
-      return task;
+      try {
+        const task = await courierApi.updateStatus(deliveryId, next);
+        this.replaceTask(task);
+        return task;
+      } catch (error) {
+        await this.reportActionError(error, 'Не удалось обновить статус доставки');
+        return null;
+      }
     },
   },
 });

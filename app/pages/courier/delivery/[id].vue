@@ -45,11 +45,12 @@ onMounted(async () => {
 });
 
 async function onAccept(): Promise<void> {
-  await courier.accept(deliveryId.value).catch(() => undefined);
+  // F7 (C3): ошибка видна через courier.error (стор выставляет + тост).
+  await courier.accept(deliveryId.value);
 }
 
 async function onAdvance(): Promise<void> {
-  await courier.advance(deliveryId.value).catch(() => undefined);
+  await courier.advance(deliveryId.value);
 }
 </script>
 

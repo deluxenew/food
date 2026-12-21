@@ -57,12 +57,16 @@ onBeforeUnmount(() => {
 });
 
 async function onAccept(task: CourierTask): Promise<void> {
-  await courier.accept(task.deliveryId).catch(() => undefined);
+  // F7 (C3): ошибка показана стором (error + тост); при неудаче лента уже
+  // перезагружена (409) — просто выходим.
+  const accepted = await courier.accept(task.deliveryId);
+  if (!accepted) return;
   await courier.loadEarnings(fromDate.value || undefined, toDate.value || undefined).catch(() => undefined);
 }
 
 async function onAdvance(task: CourierTask): Promise<void> {
-  await courier.advance(task.deliveryId).catch(() => undefined);
+  const updated = await courier.advance(task.deliveryId);
+  if (!updated) return;
   if (task.status === 'delivering') {
     await courier.loadEarnings(fromDate.value || undefined, toDate.value || undefined).catch(() => undefined);
   }
