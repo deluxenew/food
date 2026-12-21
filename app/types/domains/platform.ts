@@ -24,7 +24,11 @@ export type AuditAction =
   | 'setting.deleted'
   /** B-SA4: удаление кампаний/креативов платформенной рекламы (entityType campaign/creative). */
   | 'campaign.deleted'
-  | 'creative.deleted';
+  | 'creative.deleted'
+  /** B-SA4′: платформенный CRUD шаблонов уведомлений (entityType template). */
+  | 'template.created'
+  | 'template.updated'
+  | 'template.deleted';
 
 export interface AuditLogEntry {
   id: ID;
@@ -145,3 +149,37 @@ export type PlatformPlanPrices = { FREE: number; BASIC: number; BUSINESS: number
 
 /** Значение настройки feature_flags: имя флага → boolean. */
 export type PlatformFeatureFlags = Record<string, boolean>;
+
+/* ------------------- B-SA4′: шаблоны уведомлений платформы ------------------ */
+
+/** Канал доставки шаблона — backend-enum (dto/platform-templates.dto.ts). SMS — легаси: канал выключен, сообщения только логируются. */
+export type NotificationChannel = 'PUSH' | 'EMAIL' | 'SMS';
+
+/** Строка GET /platform/notification-templates (B-SA4′): даты — ISO-строки. */
+export interface NotificationTemplateRow {
+  id: ID;
+  /** Уникальный ключ: ^[a-z0-9][a-z0-9_-]{0,99}$ (паритет varchar(100), конвенция сида). */
+  slug: string;
+  /** 1–200 символов; плейсхолдеры {{имя}} рендерит backend. */
+  titleTemplate: string;
+  /** 1–5000 символов. */
+  bodyTemplate: string;
+  channels: NotificationChannel[];
+  isActive: boolean;
+  createdAt: ISODateTime;
+  updatedAt: ISODateTime;
+}
+
+/** POST /platform/notification-templates (паритет templateCreateSchema backend). */
+export interface NotificationTemplateCreateRequest {
+  slug: string;
+  titleTemplate: string;
+  bodyTemplate: string;
+  /** НЕпустой массив без дублей. */
+  channels: NotificationChannel[];
+  /** Не задан — backend ставит true. */
+  isActive?: boolean;
+}
+
+/** PATCH /platform/notification-templates/:id (паритет templateUpdateSchema: partial). */
+export type NotificationTemplateUpdateRequest = Partial<NotificationTemplateCreateRequest>;

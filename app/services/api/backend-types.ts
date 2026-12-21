@@ -374,6 +374,27 @@ export interface BackendDeleteSettingResponse {
   deleted: boolean;
 }
 
+/* --------------------- platform notification templates ---------------------- */
+
+/** Строка GET /platform/notification-templates (B-SA4′): даты — ISO-строки (сервис мапит toISOString). */
+export interface BackendNotificationTemplateRow {
+  id: string;
+  slug: string;
+  titleTemplate: string;
+  bodyTemplate: string;
+  /** text[]: PUSH | EMAIL | SMS (SMS — легаси, канал выключен). */
+  channels: string[];
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Ответ DELETE /platform/notification-templates/:id (B-SA4′). */
+export interface BackendDeleteTemplateResponse {
+  id: string;
+  deleted: boolean;
+}
+
 /* ----------------------------- platform users ----------------------------- */
 
 /** Строка GET /platform/users (B-SA1): public.users + joined-тенант (slug/name). */

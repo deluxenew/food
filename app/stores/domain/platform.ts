@@ -8,6 +8,9 @@ import type {
   CreateOwnerResult,
   CreateTenantRequest,
   CreateTenantResult,
+  NotificationTemplateCreateRequest,
+  NotificationTemplateRow,
+  NotificationTemplateUpdateRequest,
   PlatformAssignableRole,
   PlatformSettingRow,
   PlatformStaffInviteRequest,
@@ -28,6 +31,8 @@ interface PlatformState {
   usersQuery: PlatformUserQuery;
   /** F-SA6: глобальные настройки платформы (B-SA3). */
   settings: PlatformSettingRow[];
+  /** F-SA8: шаблоны уведомлений платформы (B-SA4′). */
+  templates: NotificationTemplateRow[];
   loading: boolean;
   error: string | null;
 }
@@ -41,6 +46,7 @@ export const usePlatformStore = defineStore('platform', {
     users: [],
     usersQuery: {},
     settings: [],
+    templates: [],
     loading: false,
     error: null,
   }),
@@ -232,6 +238,64 @@ export const usePlatformStore = defineStore('platform', {
         return true;
       } catch (error) {
         this.error = error instanceof Error ? error.message : 'PLATFORM_SETTING_DELETE_FAILED';
+        return false;
+      }
+    },
+
+    /** F-SA8: список шаблонов; ошибка → error (пустой список). */
+    async loadTemplates(): Promise<void> {
+      this.loading = true;
+      this.error = null;
+      try {
+        this.templates = await platformApi.listTemplates();
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'PLATFORM_TEMPLATES_FAILED';
+        this.templates = [];
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    /** F-SA8: создание шаблона; при успехе строка добавляется по сортировке slug, null — ошибка. */
+    async createTemplate(request: NotificationTemplateCreateRequest): Promise<NotificationTemplateRow | null> {
+      this.error = null;
+      try {
+        const row = await platformApi.createTemplate(request);
+        this.templates = [...this.templates, row].sort((a, b) => a.slug.localeCompare(b.slug));
+        return row;
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'PLATFORM_TEMPLATE_CREATE_FAILED';
+        return null;
+      }
+    },
+
+    /** F-SA8: частичное обновление; при успехе строка патчится на месте, null — ошибка. */
+    async updateTemplate(id: string, patch: NotificationTemplateUpdateRequest): Promise<NotificationTemplateRow | null> {
+      this.error = null;
+      try {
+        const updated = await platformApi.updateTemplate(id, patch);
+        const index = this.templates.findIndex((row) => row.id === id);
+        if (index >= 0) {
+          this.templates = [...this.templates.slice(0, index), updated, ...this.templates.slice(index + 1)].sort(
+            (a, b) => a.slug.localeCompare(b.slug),
+          );
+        }
+        return updated;
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'PLATFORM_TEMPLATE_UPDATE_FAILED';
+        return null;
+      }
+    },
+
+    /** F-SA8: удаление шаблона; при успехе строка убирается из списка, false — ошибка. */
+    async deleteTemplate(id: string): Promise<boolean> {
+      this.error = null;
+      try {
+        await platformApi.deleteTemplate(id);
+        this.templates = this.templates.filter((row) => row.id !== id);
+        return true;
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'PLATFORM_TEMPLATE_DELETE_FAILED';
         return false;
       }
     },

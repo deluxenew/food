@@ -6,6 +6,9 @@ import type {
   CreateOwnerResult,
   CreateTenantRequest,
   CreateTenantResult,
+  NotificationTemplateCreateRequest,
+  NotificationTemplateRow,
+  NotificationTemplateUpdateRequest,
   PlatformAssignableRole,
   PlatformSettingRow,
   PlatformStaffInviteRequest,
@@ -188,6 +191,65 @@ function settingValueProblem(key: string, value: unknown): string | null {
     default:
       return null;
   }
+}
+
+/* ----------------- B-SA4′: шаблоны уведомлений платформы ------------------ */
+
+/** Клиент-валидация slug — паритет templateSlugSchema backend (varchar(100)). */
+const TEMPLATE_SLUG_PATTERN = /^[a-z0-9][a-z0-9_-]{0,99}$/;
+
+/** Каналы шаблона — паритет templateChannelsSchema backend (SMS — легаси, допустим). */
+const TEMPLATE_CHANNELS = ['PUSH', 'EMAIL', 'SMS'] as const;
+
+/** Сид public.notification_templates — паритет seed.ts backend (9 slug, upsert по slug). */
+const notificationTemplates: NotificationTemplateRow[] = [
+  { id: 'tpl-order-created', slug: 'order_created', titleTemplate: 'Заказ №{{orderNumber}} принят', bodyTemplate: 'Ваш заказ №{{orderNumber}} на сумму {{total}} принят. Ожидайте подтверждения.', channels: ['PUSH', 'EMAIL'], isActive: true, createdAt: '2026-11-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' },
+  { id: 'tpl-order-confirmed', slug: 'order_confirmed', titleTemplate: 'Заказ №{{orderNumber}} подтверждён', bodyTemplate: 'Заказ №{{orderNumber}} подтверждён и передан на кухню.', channels: ['PUSH'], isActive: true, createdAt: '2026-11-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' },
+  { id: 'tpl-order-cooking', slug: 'order_cooking', titleTemplate: 'Заказ №{{orderNumber}} готовится', bodyTemplate: 'Ваш заказ №{{orderNumber}} уже готовится. Ориентировочное время: {{eta}} мин.', channels: ['PUSH'], isActive: true, createdAt: '2026-11-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' },
+  { id: 'tpl-order-ready', slug: 'order_ready', titleTemplate: 'Заказ №{{orderNumber}} готов', bodyTemplate: 'Заказ №{{orderNumber}} готов! Заберите его по готовности или ждите курьера.', channels: ['PUSH'], isActive: true, createdAt: '2026-11-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' },
+  { id: 'tpl-order-delivering', slug: 'order_delivering', titleTemplate: 'Заказ №{{orderNumber}} в пути', bodyTemplate: 'Курьер доставляет ваш заказ №{{orderNumber}}. Ожидание: {{eta}} мин.', channels: ['PUSH'], isActive: true, createdAt: '2026-11-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' },
+  { id: 'tpl-order-completed', slug: 'order_completed', titleTemplate: 'Заказ №{{orderNumber}} завершён', bodyTemplate: 'Спасибо за заказ №{{orderNumber}}! Будем рады видеть вас снова.', channels: ['PUSH', 'EMAIL'], isActive: true, createdAt: '2026-11-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' },
+  { id: 'tpl-order-cancelled', slug: 'order_cancelled', titleTemplate: 'Заказ №{{orderNumber}} отменён', bodyTemplate: 'Заказ №{{orderNumber}} отменён. Причина: {{reason}}.', channels: ['PUSH', 'EMAIL', 'SMS'], isActive: true, createdAt: '2026-11-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' },
+  { id: 'tpl-payment-paid', slug: 'payment_paid', titleTemplate: 'Оплата получена', bodyTemplate: 'Оплата заказа №{{orderNumber}} на сумму {{total}} получена. Спасибо!', channels: ['PUSH', 'EMAIL'], isActive: true, createdAt: '2026-11-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' },
+  { id: 'tpl-queue-position-changed', slug: 'queue_position_changed', titleTemplate: 'Ваш заказ в очереди', bodyTemplate: 'Заказ №{{orderNumber}}: позиция в очереди {{position}}, ожидание {{eta}} мин.', channels: ['PUSH'], isActive: true, createdAt: '2026-11-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' },
+];
+
+let nextTemplateId = 1;
+
+/**
+ * Клиент-валидация полей — паритет templateCreateSchema/templateUpdateSchema backend
+ * (zod — единственный источник DTO). Проверяются только заданные поля (partial для PATCH);
+ * возвращает сообщение об ошибке или null (валидно).
+ */
+function templateFieldProblem(patch: {
+  slug?: string;
+  titleTemplate?: string;
+  bodyTemplate?: string;
+  channels?: NotificationTemplateRow['channels'];
+}): string | null {
+  if (patch.slug !== undefined && !TEMPLATE_SLUG_PATTERN.test(patch.slug)) {
+    return 'Slug: латиница строчная, цифры, подчёркивание, дефис (1–100 символов)';
+  }
+  if (patch.titleTemplate !== undefined && (patch.titleTemplate.length < 1 || patch.titleTemplate.length > 200)) {
+    return 'Заголовок: от 1 до 200 символов';
+  }
+  if (patch.bodyTemplate !== undefined && (patch.bodyTemplate.length < 1 || patch.bodyTemplate.length > 5000)) {
+    return 'Тело: от 1 до 5000 символов';
+  }
+  if (patch.channels !== undefined) {
+    if (patch.channels.length === 0) return 'Нужен хотя бы один канал';
+    if (patch.channels.some((channel) => !(TEMPLATE_CHANNELS as readonly string[]).includes(channel))) {
+      return 'Каналы: PUSH, EMAIL или SMS';
+    }
+    if (new Set(patch.channels).size !== patch.channels.length) return 'Каналы не должны повторяться';
+  }
+  return null;
+}
+
+function findTemplate(id: string): NotificationTemplateRow {
+  const row = notificationTemplates.find((item) => item.id === id);
+  if (!row) throw new MockNotFoundError(`platform-template:${id}`);
+  return row;
 }
 
 /** Паритет backend assertNotLastOwner: не понижаем/не деактивируем последнего owner точки. */
@@ -540,6 +602,101 @@ export const platformRepository = {
       meta: { before: removed.value },
     });
     return { key, deleted: true };
+  },
+
+  /* ---------------- F-SA8: шаблоны уведомлений платформы ------------------ */
+
+  /** Mock-паритет GET /platform/notification-templates: сид seed.ts, сортировка по slug. */
+  async listTemplates(): Promise<NotificationTemplateRow[]> {
+    await simulateLatency(60);
+    return [...notificationTemplates].sort((a, b) => a.slug.localeCompare(b.slug)).map((row) => ({ ...row }));
+  },
+
+  /**
+   * Mock-паритет POST /platform/notification-templates: валидация полей
+   * (templateCreateSchema → 422), slug уникален (pre-check → 409 с details.field),
+   * isActive по умолчанию true; аудит template.created.
+   */
+  async createTemplate(request: NotificationTemplateCreateRequest): Promise<NotificationTemplateRow> {
+    await simulateLatency();
+    const problem = templateFieldProblem(request);
+    if (problem) throw new MockApiError(422, problem);
+    if (notificationTemplates.some((row) => row.slug === request.slug)) {
+      throw new MockApiError(409, 'Шаблон с таким slug уже существует', { field: 'slug' });
+    }
+    const now = new Date().toISOString();
+    const row: NotificationTemplateRow = {
+      id: `tpl-new-${nextTemplateId++}`,
+      slug: request.slug,
+      titleTemplate: request.titleTemplate,
+      bodyTemplate: request.bodyTemplate,
+      channels: [...request.channels],
+      isActive: request.isActive ?? true,
+      createdAt: now,
+      updatedAt: now,
+    };
+    notificationTemplates.push(row);
+    pushAuditLog({
+      action: 'template.created',
+      targetId: row.id,
+      tenantSlug: null,
+      targetType: 'template',
+      meta: { after: { slug: row.slug, isActive: row.isActive } },
+    });
+    return { ...row };
+  },
+
+  /**
+   * Mock-паритет PATCH /platform/notification-templates/:id (partial):
+   * валидация заданных полей (422), смена slug на занятый другим шаблоном → 409,
+   * updatedAt проставляется явно (триггера нет); аудит template.updated (before/after).
+   */
+  async updateTemplate(id: string, patch: NotificationTemplateUpdateRequest): Promise<NotificationTemplateRow> {
+    await simulateLatency();
+    const row = findTemplate(id);
+    const problem = templateFieldProblem(patch);
+    if (problem) throw new MockApiError(422, problem);
+    if (patch.slug !== undefined && patch.slug !== row.slug && notificationTemplates.some((item) => item.id !== id && item.slug === patch.slug)) {
+      throw new MockApiError(409, 'Шаблон с таким slug уже существует', { field: 'slug' });
+    }
+    // before — снимок до мутации (строка в репозитории мутируется in-place).
+    const before = { ...row, channels: [...row.channels] };
+    if (patch.slug !== undefined) row.slug = patch.slug;
+    if (patch.titleTemplate !== undefined) row.titleTemplate = patch.titleTemplate;
+    if (patch.bodyTemplate !== undefined) row.bodyTemplate = patch.bodyTemplate;
+    if (patch.channels !== undefined) row.channels = [...patch.channels];
+    if (patch.isActive !== undefined) row.isActive = patch.isActive;
+    row.updatedAt = new Date().toISOString();
+    pushAuditLog({
+      action: 'template.updated',
+      targetId: id,
+      tenantSlug: null,
+      targetType: 'template',
+      meta: {
+        before: { slug: before.slug, titleTemplate: before.titleTemplate, isActive: before.isActive },
+        after: { slug: row.slug, titleTemplate: row.titleTemplate, isActive: row.isActive },
+      },
+    });
+    return { ...row, channels: [...row.channels] };
+  },
+
+  /**
+   * Mock-паритет DELETE /platform/notification-templates/:id: жёсткое удаление
+   * (404 при отсутствии); потребитель send() деградирует — шаблон пропускается
+   * с warn-логом; аудит template.deleted (before).
+   */
+  async deleteTemplate(id: string): Promise<{ id: string; deleted: true }> {
+    await simulateLatency();
+    const row = findTemplate(id);
+    notificationTemplates.splice(notificationTemplates.indexOf(row), 1);
+    pushAuditLog({
+      action: 'template.deleted',
+      targetId: id,
+      tenantSlug: null,
+      targetType: 'template',
+      meta: { before: { slug: row.slug, titleTemplate: row.titleTemplate } },
+    });
+    return { id, deleted: true };
   },
 
   async listAuditLogs(): Promise<AuditLogEntry[]> {

@@ -150,7 +150,10 @@ Realtime: namespace `/platform` (JWT SUPER_ADMIN), глобальные собы
   `campaign.deleted` в mock, mock-паритет; delete-креативов не зеркалим —
   UI-потребителя нет).
 - **F-SA8. Notification templates**: платформенный CRUD шаблонов уведомлений
-  (после B-SA3 или отдельный B-SA4′). Mock-first по контракту.
+  (B-SA4′). Backend — готов (B-SA4′: `GET/POST/PATCH/DELETE
+  /platform/notification-templates`, аудит `template.*`, e2e); фронт — готов
+  (F-SA8: страница `/platform/templates` — список/создание/правка/деактивация/
+  удаление, mock-паритет с сидом `seed.ts`, тесты).
 
 ### Фаза 3 — Статистика и аудит
 

@@ -42,7 +42,7 @@ import type {
   TenantSubscription,
 } from '../../types/domains/payments';
 import type { Tenant, TenantHours, TenantStatus, TenantSummary } from '../../types/domains/tenant';
-import type { AuditAction, AuditLogEntry, PlatformSettingRow, PlatformUser, PlatformUserRole } from '../../types/domains/platform';
+import type { AuditAction, AuditLogEntry, NotificationChannel, NotificationTemplateRow, PlatformSettingRow, PlatformUser, PlatformUserRole } from '../../types/domains/platform';
 import type { AdCampaign, AdSlotType, CampaignStatsRow } from '../../types/domains/ads';
 import type { AppNotification } from '../../types/domains/notifications';
 import type {
@@ -64,6 +64,7 @@ import type {
   BackendNotificationRow,
   BackendOrderResponse,
   BackendPaymentResponse,
+  BackendNotificationTemplateRow,
   BackendPlatformSettingRow,
   BackendPlatformUserRow,
   BackendQueueEntry,
@@ -797,6 +798,10 @@ const AUDIT_ACTION_MAP: Record<string, AuditAction> = {
   // перехватывать deleted-экшены — запись в map имеет приоритет).
   'campaign.deleted': 'campaign.deleted',
   'creative.deleted': 'creative.deleted',
+  // B-SA4′: CRUD шаблонов уведомлений (entityType template, entityId = id шаблона).
+  'template.created': 'template.created',
+  'template.updated': 'template.updated',
+  'template.deleted': 'template.deleted',
 };
 
 /** Эвристика: действие аудита → фронтенд-категория. */
@@ -814,6 +819,20 @@ export function mapAuditAction(action: string): AuditAction {
 /** Строка GET /platform/settings (B-SA3) → PlatformSettingRow. Значение jsonb как есть. */
 export function mapPlatformSettingRow(row: BackendPlatformSettingRow): PlatformSettingRow {
   return { key: row.key, value: row.value, updatedAt: mapDate(row.updatedAt) };
+}
+
+/** Строка GET /platform/notification-templates (B-SA4′) → NotificationTemplateRow. Каналы как есть (UPPER_CASE enum). */
+export function mapPlatformTemplateRow(row: BackendNotificationTemplateRow): NotificationTemplateRow {
+  return {
+    id: row.id,
+    slug: row.slug,
+    titleTemplate: row.titleTemplate,
+    bodyTemplate: row.bodyTemplate,
+    channels: row.channels as NotificationChannel[],
+    isActive: row.isActive,
+    createdAt: mapDate(row.createdAt),
+    updatedAt: mapDate(row.updatedAt),
+  };
 }
 
 /** Строка GET /platform/users (B-SA1) → PlatformUser. Role как есть (UPPER_CASE enum). */

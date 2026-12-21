@@ -7,6 +7,7 @@ import { apiFetch } from '../http';
 import {
   mapAuditRow,
   mapPlatformSettingRow,
+  mapPlatformTemplateRow,
   mapPlatformUserRow,
   mapSubscriptionRow,
   mapTenantRow,
@@ -18,6 +19,8 @@ import type {
   BackendCreateOwnerResponse,
   BackendCreateTenantResponse,
   BackendDeleteSettingResponse,
+  BackendDeleteTemplateResponse,
+  BackendNotificationTemplateRow,
   BackendPlatformSettingRow,
   BackendPlatformUserRow,
   BackendStaffInviteResponse,
@@ -32,6 +35,9 @@ import type {
   CreateOwnerResult,
   CreateTenantRequest,
   CreateTenantResult,
+  NotificationTemplateCreateRequest,
+  NotificationTemplateRow,
+  NotificationTemplateUpdateRequest,
   PlatformAssignableRole,
   PlatformSettingRow,
   PlatformStaffInviteRequest,
@@ -156,6 +162,51 @@ export const platformApi = {
       return;
     }
     await apiFetch<BackendDeleteSettingResponse>(`/platform/settings/${encodeURIComponent(key)}`, { method: 'DELETE' });
+  },
+
+  /* ----------------- F-SA8: шаблоны уведомлений платформы ------------------- */
+
+  /** B-SA4′: список шаблонов (сортировка по slug — backend). */
+  async listTemplates(): Promise<NotificationTemplateRow[]> {
+    if (isMockMode()) return platformRepository.listTemplates();
+    const rows = await apiFetch<BackendNotificationTemplateRow[]>('/platform/notification-templates');
+    return rows.map((row) => mapPlatformTemplateRow(row));
+  },
+
+  /** B-SA4′: создание шаблона; 409 — slug занят, 422 — невалидные поля. */
+  async createTemplate(request: NotificationTemplateCreateRequest): Promise<NotificationTemplateRow> {
+    if (isMockMode()) return platformRepository.createTemplate(request);
+    const row = await apiFetch<BackendNotificationTemplateRow>('/platform/notification-templates', {
+      method: 'POST',
+      body: {
+        slug: request.slug,
+        titleTemplate: request.titleTemplate,
+        bodyTemplate: request.bodyTemplate,
+        channels: request.channels,
+        // Опциональный isActive не отправляем, если не задан (zod-схема backend).
+        ...(request.isActive === undefined ? {} : { isActive: request.isActive }),
+      },
+    });
+    return mapPlatformTemplateRow(row);
+  },
+
+  /** B-SA4′: частичное обновление; смена slug — с проверкой занятости (409). */
+  async updateTemplate(id: string, patch: NotificationTemplateUpdateRequest): Promise<NotificationTemplateRow> {
+    if (isMockMode()) return platformRepository.updateTemplate(id, patch);
+    const row = await apiFetch<BackendNotificationTemplateRow>(`/platform/notification-templates/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: patch,
+    });
+    return mapPlatformTemplateRow(row);
+  },
+
+  /** B-SA4′: удаление шаблона (404 — отсутствует); send() деградирует — шаблон пропускается. */
+  async deleteTemplate(id: string): Promise<void> {
+    if (isMockMode()) {
+      await platformRepository.deleteTemplate(id);
+      return;
+    }
+    await apiFetch<BackendDeleteTemplateResponse>(`/platform/notification-templates/${encodeURIComponent(id)}`, { method: 'DELETE' });
   },
 
   /* --------------------------- F-SA4: пользователи -------------------------- */

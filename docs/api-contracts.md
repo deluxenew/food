@@ -315,6 +315,20 @@ Mock: `courierRepository` (sessionStorage) — паритет accept/цепоч�
 | `GET /platform/ads/stats` | агрегат показов/кликов/CTR по всем кампаниям (F-SA7/B-SA4): `CampaignStatsRow[]`, ctr — 2 знака |
 | `POST /platform/ads/:id/creatives`, `DELETE /platform/ads/:id/creatives/:creativeId` | креативы кампании (B-SA4): frontend-потребителя нет — не зеркалены (UI вне объёма F-SA7) |
 
+### Платформа — шаблоны уведомлений (`endpoints/platform.ts`)
+
+| Метод и путь | Назначение |
+|---|---|
+| `GET /platform/notification-templates` | список шаблонов (F-SA8, паритет B-SA4′): `NotificationTemplateRow[]`, сортировка по slug |
+| `POST /platform/notification-templates` | создание: `NotificationTemplateCreateRequest` (`isActive` опционален, backend ставит `true`); 409 — slug занят (`details.field: 'slug'`), 422 — невалидные поля |
+| `PATCH /platform/notification-templates/:id` | частичное обновление `NotificationTemplateUpdateRequest`; смена slug — с проверкой занятости (409); `updatedAt` проставляет backend (триггера нет) |
+| `DELETE /platform/notification-templates/:id` | удаление → `{ id, deleted: true }`; потребитель `send()` деградирует — шаблон пропускается с warn-логом |
+| `GET /platform/notification-templates/:id` | одиночная строка: UI-потребителя нет (список покрывает) — не зеркалируется |
+
+- Строка: `{id, slug, titleTemplate, bodyTemplate, channels, isActive, createdAt, updatedAt}` — даты ISO-строки (backend мапит `toISOString`); каналы — НЕпустой массив `PUSH | EMAIL | SMS` без дублей (SMS — легаси-значение: канал выключен, сообщения только логируются).
+- Валидация (паритет zod-backend, `dto/platform-templates.dto.ts`): slug `^[a-z0-9][a-z0-9_-]{0,99}$`, title 1–200, body 1–5000.
+- Аудит (backend, семантический): `template.created/updated/deleted`, entityType `template`, entityId = id, tenantId — null (шаблоны глобальны).
+
 ### Платформа — аудит (`endpoints/platform.ts`)
 
 - `GET /platform/audit?limit=100` — журнал аудита (`BackendAuditRow[]`).

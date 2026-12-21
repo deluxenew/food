@@ -56,6 +56,7 @@ const navItems = [
   { key: 'users', title: 'Users', to: '/platform/users', icon: '👥' },
   { key: 'billing', title: 'Billing', to: '/platform/billing/subscriptions', icon: '💳' },
   { key: 'settings', title: 'Settings', to: '/platform/settings', icon: '⚙️' },
+  { key: 'templates', title: 'Templates', to: '/platform/templates', icon: '📧' },
   { key: 'ads', title: 'Ads', to: '/platform/ads/global-campaigns', icon: '📣' },
   { key: 'analytics', title: 'Analytics', to: '/platform/analytics/platform-dashboard', icon: '📈' },
   { key: 'audit', title: 'Audit', to: '/platform/audit/logs', icon: '📜' },
