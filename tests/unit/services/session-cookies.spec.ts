@@ -10,8 +10,12 @@ import type { AuthSession, AuthUser } from '../../../app/types/domains/auth';
 
 /**
  * N1: разделение cookie-сессии. sp_session (15 мин) хранит только access-часть,
- * user и refreshToken живут в sp_refresh (7 дней) — истечение access-токена
- * не роняет сессию. Плюс mock-реестр refresh-токенов (ротация, TTL 15 мин).
+ * user (и refreshToken ТОЛЬКО в mock-режиме) живут в sp_refresh (7 дней) —
+ * истечение access-токена не роняет сессию. Плюс mock-реестр refresh-токенов
+ * (ротация, TTL 15 мин).
+ *
+ * S3: в real-режиме refresh-токен НЕ хранится в JS-cookie — backend выдаёт его
+ * httpOnly-cookie `refresh_token`. Сессия живёт, пока в sp_refresh есть user.
  */
 
 type Globals = typeof globalThis & {
@@ -90,10 +94,25 @@ describe('cookie-сессия (N1)', () => {
     expect(readSessionCookie()).toBeNull();
   });
 
-  it('нет cookie → null; sp_refresh без токена/user → null', () => {
+  it('нет cookie → null; sp_refresh без user → null', () => {
     expect(readSessionCookie()).toBeNull();
     jar.set(REFRESH_COOKIE, JSON.stringify({ other: 'structure' }));
     expect(readSessionCookie()).toBeNull();
+  });
+
+  it('S3: real-сессия без токена — sp_refresh хранит только user, сессия ЖИВА', () => {
+    const realSession: AuthSession = { accessToken: 'access-real', user: USER, expiresAt: SESSION.expiresAt };
+    writeSessionCookie(realSession);
+    const refreshBody = JSON.parse(jar.get(REFRESH_COOKIE) ?? 'null') as Record<string, unknown>;
+    expect(refreshBody['refreshToken']).toBeUndefined();
+    expect(refreshBody['user']).toEqual(USER);
+
+    // sp_session истёк — сессия восстанавливается по user, refreshToken undefined
+    jar.delete(SESSION_COOKIE);
+    const session = readSessionCookie();
+    expect(session?.user).toEqual(USER);
+    expect(session?.accessToken).toBe('');
+    expect(session?.refreshToken).toBeUndefined();
   });
 });
 
@@ -126,16 +145,17 @@ describe('mock authRepository.refresh (N1-5)', () => {
 
   it('refresh выдаёт ротацию: новый токен, старый гаснет, user сохраняется', async () => {
     const session = await authRepository.login({ email: 'owner@example.local', password: 'x' });
-    const next = await authRepository.refresh(session.refreshToken);
+    const token = session.refreshToken!; // мок-режим всегда выдаёт токен
+    const next = await authRepository.refresh(token);
     expect(next.accessToken).toBe(session.accessToken);
-    expect(next.refreshToken).not.toBe(session.refreshToken);
+    expect(next.refreshToken).not.toBe(token);
     expect(next.user).toEqual(session.user);
-    await expect(authRepository.refresh(session.refreshToken)).rejects.toThrow('REFRESH_TOKEN_INVALID');
+    await expect(authRepository.refresh(token)).rejects.toThrow('REFRESH_TOKEN_INVALID');
   });
 
   it('expiresAt после refresh — TTL access-токена 15 минут', async () => {
     const session = await authRepository.login({ email: 'owner@example.local', password: 'x' });
-    const next = await authRepository.refresh(session.refreshToken);
+    const next = await authRepository.refresh(session.refreshToken!);
     const deltaMs = new Date(next.expiresAt).getTime() - Date.now();
     expect(deltaMs).toBeGreaterThan(14 * 60_000);
     expect(deltaMs).toBeLessThanOrEqual(15 * 60_000);
@@ -147,7 +167,8 @@ describe('mock authRepository.refresh (N1-5)', () => {
 
   it('logout гасит реестр refresh-токенов', async () => {
     const session = await authRepository.login({ email: 'owner@example.local', password: 'x' });
+    const token = session.refreshToken!;
     await authRepository.logout();
-    await expect(authRepository.refresh(session.refreshToken)).rejects.toThrow('REFRESH_TOKEN_INVALID');
+    await expect(authRepository.refresh(token)).rejects.toThrow('REFRESH_TOKEN_INVALID');
   });
 });

@@ -20,6 +20,8 @@
 - Таймаут по умолчанию — 15 с; поддерживается отмена через `signal`.
 - 401 (только client): один refresh через `refreshAccessToken` с refresh-локом,
   повтор; refresh не удался — нормализованная ошибка. На SSR 401 не ретраится.
+  S3: refresh — POST `/auth/refresh` **без тела** с `credentials: 'include'`
+  (токен прикладывает браузер из httpOnly-cookie backend `refresh_token`).
 - Деньги — **целые копейки** (`MoneyCents`), на wire часто строки (`mapMoney`).
 - Даты — ISO 8601.
 - Идемпотентность: `Idempotency-Key` (POST /orders, POST /payments).
@@ -30,12 +32,12 @@
 
 | Метод и путь | Тело / query | Ответ |
 |---|---|---|
-| `POST /auth/login` | `{ email \| phone, password }` (ровно одно поле) | `BackendTokenPayload` |
-| `POST /auth/register` | `{ email, password, name, tenant: { slug, name } }` | `BackendTokenPayload` |
-| `POST /auth/customer-register?tenant=<slug>` | `{ name, email, phone, password }` | `BackendTokenPayload` |
+| `POST /auth/login` | `{ email \| phone, password }` (ровно одно поле) | `BackendTokenPayload`; refresh — httpOnly-cookie `refresh_token` (S3: тела без токена) |
+| `POST /auth/register` | `{ email, password, name, tenant: { slug, name } }` | `BackendTokenPayload` (refresh — cookie, S3) |
+| `POST /auth/customer-register?tenant=<slug>` | `{ name, email, phone, password }` | `BackendTokenPayload` (refresh — cookie, S3) |
 | `POST /auth/password-request` | `{ identifier }` (email или телефон) | `PasswordResetRequestResult` |
 | `POST /auth/password-reset` | `{ token, password }` | `{ message }` |
-| `POST /auth/logout` | `{ refreshToken }` (≥32 символа, иначе no-op) | 201 с пустым телом (дефолт Nest) |
+| `POST /auth/logout` | тело пустое (S3: токен — httpOnly-cookie) | 201 с пустым телом (дефолт Nest) |
 | `GET /auth/me` | — | `{ user: BackendAuthUser, plan }` |
 | `PATCH /auth/me` (B1/B3) | `ProfileUpdateRequest`: `{ name?, email?, phone?, currentPassword? }` (минимум одно поле; throttle 10/мин) | `{ user: BackendAuthUser }` → `AuthUser` через `mapAuthUser` |
 | `POST /auth/avatar` (O1) | multipart `file` (jpeg/png/webp ≤5 МБ, magic bytes на backend) | `{ user: BackendAuthUser }` → `AuthUser` (avatarUrl) через `mapAuthUser` |

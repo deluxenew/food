@@ -5,16 +5,17 @@
  *
  * Хранение разделено так, чтобы истечение access-токена не роняло сессию:
  *  - sp_session: accessToken + expiresAt, maxAge = TTL access-токена (15 мин);
- *  - sp_refresh: refreshToken + user, maxAge = 7 дней (долгоживущая часть).
+ *  - sp_refresh: user (+ refreshToken ТОЛЬКО в mock-режиме), maxAge = 7 дней.
  * user живёт в sp_refresh: когда sp_session истекает (15 мин) и cookie
  * исчезает, readSessionCookie по sp_refresh всё равно отдаёт сессию
  * (accessToken пустой) — refresh прозрачно выдаёт новый access, пользователь
  * не теряет данные профиля/роли.
- * Наружный интерфейс AuthSession не изменился — собираем/разбираем две cookie.
  *
- * Ограничение: cookie не httpOnly (SSR/Nuxt читает их сам), refresh-токен
- * доступен JS. Полный фикс — httpOnly refresh-cookie через backend/BFF
- * (отдельная задача backend), см. docs/security.md.
+ * S3: в real-режиме refresh-токен НЕ хранится в JS-доступных cookie — его
+ * выдаёт backend httpOnly-cookie `refresh_token` (SameSite=Lax, Secure в prod);
+ * фронтенд refresh делает POST /auth/refresh с credentials: 'include', не зная
+ * токена. В mock-режиме токен остаётся в сессии/cookie (мок-реестр ротации,
+ * demo-данные — не граница безопасности).
  */
 
 import type { AuthSession, AuthUser } from '../../types/domains/auth';
@@ -34,9 +35,9 @@ interface SessionCookieBody {
   expiresAt: string;
 }
 
-/** Тело sp_refresh: refresh-токен + user (переживает истечение sp_session). */
+/** Тело sp_refresh: user (+ refreshToken только в mock-режиме, S3). */
 interface RefreshCookieBody {
-  refreshToken: string;
+  refreshToken?: string;
   user: AuthUser;
 }
 
@@ -53,9 +54,10 @@ function baseCookieOptions(): { sameSite: 'lax'; path: '/'; secure: boolean } {
 }
 
 /**
- * Читает сессию из cookie (SSR + client). Сессия ЖИВА, пока есть sp_refresh:
- * при истёкшем sp_session accessToken возвращается пустым (refresh выдаст новый).
- * Null — если нет ни одной cookie или в sp_refresh нет токена/user.
+ * Читает сессию из cookie (SSR + client). Сессия ЖИВА, пока есть sp_refresh
+ * с user: при истёкшем sp_session accessToken возвращается пустым (refresh
+ * выдаст новый). Null — если нет sp_refresh или в нём нет user.
+ * refreshToken present только в mock-режиме (real: httpOnly-cookie backend).
  */
 export function readSessionCookie(): AuthSession | null {
   try {
@@ -67,12 +69,11 @@ export function readSessionCookie(): AuthSession | null {
       default: () => null,
       ...baseCookieOptions(),
     }).value;
-    const refreshToken = refreshBody?.refreshToken;
-    if (!refreshToken || !refreshBody?.user) return null;
+    if (!refreshBody?.user) return null;
     return {
       // sp_session мог истечь (maxAge 15 мин) — access пустой, refresh жив.
       accessToken: body?.accessToken ?? '',
-      refreshToken,
+      refreshToken: refreshBody.refreshToken,
       user: refreshBody.user,
       expiresAt: body?.expiresAt ?? '',
     };
@@ -86,8 +87,10 @@ export function writeSessionCookie(session: AuthSession | null): void {
   const sessionBody: SessionCookieBody | null = session
     ? { accessToken: session.accessToken, expiresAt: session.expiresAt }
     : null;
+  // S3: refreshToken пишем только если он есть в сессии (mock-режим);
+  // real-сессия токена не имеет — httpOnly-cookie ставит backend.
   const refreshBody: RefreshCookieBody | null = session
-    ? { refreshToken: session.refreshToken, user: session.user }
+    ? { user: session.user, ...(session.refreshToken ? { refreshToken: session.refreshToken } : {}) }
     : null;
   useCookie<SessionCookieBody | null>(SESSION_COOKIE, {
     default: () => null,

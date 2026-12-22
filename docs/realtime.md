@@ -24,9 +24,12 @@ mock-режим — realtime полностью выключен). Страни�
 
 ## Сессия и токены (N1/N2)
 
-- accessToken живёт в `sp_session` (15 мин), user + refreshToken — в
-  `sp_refresh` (7 дней; см. `docs/security.md`). Сессия с пустым accessToken
-  считается «доступной к refresh», но **не** валидным токеном:
+- accessToken живёт в `sp_session` (15 мин), user — в `sp_refresh` (7 дней;
+  refreshToken — только mock-режим). S3: в real-режиме refresh-токен —
+  httpOnly-cookie backend `refresh_token`, JS его не видит; refresh идёт
+  POST-без-тела с `credentials: 'include'` (см. `docs/security.md`).
+  Сессия с пустым accessToken считается «доступной к refresh», но **не**
+  валидным токеном:
   - `sessionTokenAuth`/buildAuth не отдают пустой токен;
   - `open()` при отсутствии auth делает проактивный `refreshAccessToken`
     и пересозывает сокет со свежим токеном (один round-trip без error:auth);

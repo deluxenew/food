@@ -61,10 +61,10 @@ export const useAuthStore = defineStore('auth', {
     },
 
     async logout(): Promise<void> {
-      // backend logout гасит refresh-family: передаём текущий refresh-токен.
-      const refreshToken = this.session?.refreshToken;
+      // S3: backend гасит refresh-семью по httpOnly-cookie refresh_token —
+      // тело запроса пустое, токен не передаётся (JS его не видит).
       try {
-        await authApi.logout(refreshToken);
+        await authApi.logout();
       } finally {
         this.persist(null);
         this.hydrated = true;

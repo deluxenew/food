@@ -22,7 +22,11 @@ export interface BackendAuthUser {
 
 export interface BackendTokenPayload {
   accessToken: string;
-  refreshToken: string;
+  /**
+   * S3: backend больше НЕ возвращает refresh-токен в теле — он живёт в
+   * httpOnly-cookie `refresh_token`. Поле опционально (старые бэки/мок).
+   */
+  refreshToken?: string;
   user: BackendAuthUser;
   /** Только register: id созданного тенанта. */
   tenantId?: string;

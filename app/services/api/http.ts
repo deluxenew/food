@@ -88,6 +88,9 @@ async function rawRequest<T>(path: string, options: ApiRequestOptions, token: st
     baseURL: config.public.apiBaseUrl || undefined,
     method,
     body: options.body,
+    // S3: backend refresh-токен — httpOnly-cookie refresh_token; браузер должен
+    // прикладывать cookie (refresh/logout). CORS backend: credentials: true.
+    credentials: 'include',
     headers,
     timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     signal: options.signal,
@@ -106,19 +109,21 @@ async function rawRequest<T>(path: string, options: ApiRequestOptions, token: st
  * повтор с новым токеном или нормализованная ошибка.
  * На сервере 401 не ретраится (refresh загрязнил бы cookies) — сразу ошибка.
  *
- * Проактивный refresh: sp_session истёк (accessToken пустой), sp_refresh жив —
- * refresh выполняется ДО запроса, чтобы запрос не уходил без токена.
+ * Проактивный refresh: sp_session истёк (accessToken пустой), sp_refresh с user
+ * жив — refresh выполняется ДО запроса, чтобы запрос не уходил без токена.
+ * S3: гейт — наличие сессии (user в sp_refresh), а не JS-токена: real-refresh
+ * работает через httpOnly-cookie backend (refresh_token), JS его не видит.
  */
 async function withRefresh<T>(run: (token: string | null) => Promise<T>): Promise<T> {
   let session = readSessionCookie();
-  if (session && !session.accessToken && session.refreshToken && import.meta.client) {
+  if (session && !session.accessToken && import.meta.client) {
     const refreshed = await refreshAccessToken(session.refreshToken);
     if (refreshed) session = refreshed;
   }
   try {
     return await run(session?.accessToken || null);
   } catch (error) {
-    if (isUnauthorized(error) && session?.refreshToken && import.meta.client) {
+    if (isUnauthorized(error) && session && import.meta.client) {
       const refreshed = await refreshAccessToken(session.refreshToken);
       if (refreshed) {
         return run(refreshed.accessToken);

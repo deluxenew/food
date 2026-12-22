@@ -81,11 +81,14 @@ export const authApi = {
     });
   },
 
-  async logout(refreshToken?: string): Promise<void> {
+  /**
+   * S3: backend гасит refresh-семью по httpOnly-cookie `refresh_token` —
+   * JS-токен не нужен, тело запроса пустое (credentials: 'include' в apiFetch).
+   * Logout идемпотентен: backend гасит cookie всегда, без токена — no-op.
+   */
+  async logout(): Promise<void> {
     if (isMockMode()) return authRepository.logout();
-    // Backend требует refresh-токен (мин. 32 символа); без него — тихий no-op.
-    if (!refreshToken || refreshToken.length < 32) return;
-    await apiFetch('/auth/logout', { method: 'POST', body: { refreshToken } });
+    await apiFetch('/auth/logout', { method: 'POST' });
   },
 
   async me(): Promise<AuthUser> {

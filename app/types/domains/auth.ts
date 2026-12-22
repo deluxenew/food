@@ -21,7 +21,12 @@ export interface AuthUser {
 
 export interface AuthSession {
   accessToken: string;
-  refreshToken: string;
+  /**
+   * S3: в real-режиме refresh-токен НЕ доступен JS — backend выдаёт его
+   * httpOnly-cookie `refresh_token`, фронтенд токен не видит и не хранит.
+   * В mock-режиме токен присутствует (мок-реестр ротации, demo-данные).
+   */
+  refreshToken?: string;
   user: AuthUser;
   expiresAt: ISODateTime;
 }

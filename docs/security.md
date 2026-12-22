@@ -1,17 +1,19 @@
 # Безопасность фронтенда ( Shawarma Platform )
 
-Документ фиксирует текущую модель угроз сессии и план миграции на httpOnly refresh-cookie.
+Документ фиксирует текущую модель угроз сессии. Миграция на httpOnly
+refresh-cookie выполнена (S3) — refresh-токен в real-режиме недоступен JS.
 
 ## Текущее хранение сессии
 
 | Cookie | Содержимое | maxAge |
 | --- | --- | --- |
 | `sp_session` | `accessToken` + `expiresAt` | 15 минут (TTL access-токена) |
-| `sp_refresh` | `refreshToken` + `user` | 7 дней |
+| `sp_refresh` | `user` (+ `refreshToken` **только в mock-режиме**) | 7 дней |
 | `sp_tenant_slug` | tenant-slug для `X-Tenant-Slug` | сессия браузера |
+| `refresh_token` (backend) | refresh-токен, **httpOnly** | 7 дней (`REFRESH_TTL_DAYS`) |
 
-Опции: `sameSite: 'lax'`, `path: '/'`, `secure: true` только в production
-(`import.meta.env.PROD`) — в dev по http secure-флаг ломает сессию.
+Опции клиентских cookie: `sameSite: 'lax'`, `path: '/'`, `secure: true` только в
+production (`import.meta.env.PROD`) — в dev по http secure-флаг ломает сессию.
 
 Разделение тел cookie сделано осознанно: `sp_session` истечает через 15 минут,
 и если держать `user` в нём, пользователь после истечения access-токена
@@ -20,34 +22,40 @@
 пустым `accessToken`, а `withRefresh`/realtime делают проактивный refresh до
 первого запроса/сокета — истечение access прозрачно для пользователя.
 
+## Refresh-cookie httpOnly (S3, закрыто)
+
+- Backend (S3) выдаёт refresh-токен **только** через `Set-Cookie:
+  refresh_token=...; HttpOnly; SameSite=Lax; Path=/; Secure в production` и НЕ
+  возвращает его в JSON-теле — `document.cookie` и XSS-скрипт токен не читают.
+- Все запросы к API уходят с `credentials: 'include'` (`rawRequest` в
+  `http.ts`, refresh в `interceptors.ts`) — браузер прикладывает cookie сам.
+- Refresh на клиенте: `POST /auth/refresh` **без тела** — backend берёт токен
+  из cookie; ответ `{accessToken}` + новая cookie (ротация семьи).
+- Logout: `POST /auth/logout` без тела — backend гасит refresh-семью и cookie.
+- `AuthSession.refreshToken` — опционально: присутствует **только в mock-режиме**
+  (мок-реестр ротации в sessionStorage — demo-данные, не граница безопасности).
+  Гейт refresh — наличие сессии (`user` в `sp_refresh`), а не JS-токена
+  (`withRefresh`, `realtime.open`, `handleAuthFailure`).
+- Мок-слой зеркала не требует: mock-режим работает автономно (e2e офлайн).
+
 ## Модель угроз
 
-1. **XSS → угон refresh-семейства.** Cookie НЕ httpOnly (SSR/Nuxt читает их на
-   сервере, а refresh выполняется на клиенте), поэтому XSS-скрипт может прочитать
-   `sp_refresh` и долго жить в сессии. Митигация на фронтенде уже сделана:
-   - access-токен живёт 15 минут (короткое окно злоупотребления);
-   - refresh гасится backend'ом при смене пароля (password-reset revoke'ит
-     refresh-сессии) и при logout;
-   - `sameSite: 'lax'` ограничивает CSRF-отправку с чужих сайтов;
-   - токены нигде не логируются (проверено: `console.*` не печатает токены).
-2. **Инъекция в заголовок `X-Tenant-Slug`.**Slug проходит `isValidTenantSlug`
+1. **XSS → угон refresh-семейства.** Закрыто (S3): в real-режиме refresh-токен
+   живёт в httpOnly-cookie backend и в JS-код не попадает; украсть его скриптом
+   невозможно. Остаточные риски и меры:
+    - access-токен всё ещё виден JS (`sp_session`) — окно злоупотребления 15 мин;
+    - refresh гасится backend'ом при смене пароля (password-reset revoke'ит
+      refresh-сессии) и при logout; reuse-детект (`TOKEN_REUSED`) аннулирует
+      всю семью;
+    - `SameSite=Lax` на backend-cookie ограничивает CSRF-отправку с чужих сайтов;
+    - токены нигде не логируются (проверено: `console.*` не печатает токены).
+2. **CSRF на `/auth/refresh`/`/auth/logout`.** Закрыто: `SameSite=Lax` — браузер
+   не прикладывает cookie к cross-site POST; оба эндпоинта идемпотентно-безопасны.
+3. **Инъекция в заголовок `X-Tenant-Slug`.**Slug проходит `isValidTenantSlug`
    (2..63, `[a-z0-9-]`) и в резолвере, и перед установкой заголовка в `http.ts`.
-3. **Перечисление аккаунтов.** `POST /auth/password-request` backend возвращает
+4. **Перечисление аккаунтов.** `POST /auth/password-request` backend возвращает
    явные 404/422 — осознанный компромисс ради UX демо-режима (зафиксировано в
    backend e2e).
-
-## План миграции на httpOnly refresh (задача backend/BFF)
-
-1. Backend выдаёт refresh-токен только через `Set-Cookie: refresh_token=...;
-   HttpOnly; Secure; SameSite=Strict; Path=/auth` — JS его не читает.
-2. Frontend-запросы к `/auth/*` идут с `credentials: 'include'`; тело сессии
-   (`sp_session`) хранит только accessToken+expiresAt, user — в `sp_refresh`.
-3. Refresh на клиенте: `fetch('/auth/refresh', { credentials: 'include' })`
-   без тела; backend берёт токен из cookie.
-4. После миграции удалить cookie `sp_refresh` и её хелперы.
-
-Требует изменений backend (отдельная задача) — на фронтенде готово место:
-`readSessionCookie`/`writeSessionCookie` — единственная точка работы с cookies.
 
 ## CSP в production
 

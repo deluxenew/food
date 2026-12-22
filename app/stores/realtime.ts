@@ -243,13 +243,14 @@ export const useRealtimeStore = defineStore('realtime', {
       scopeParams.set(key, params);
 
       const auth = params.buildAuth();
-      // N1-6: access истёк (buildAuth не дал токена), но refresh-cookie жив —
+      // N1-6: access истёк (buildAuth не дал токена), но refresh жив —
       // refresh ПЕРЕД открытием сокета, иначе handshake уйдёт с пустым токеном
       // и сервер ответит error:auth (лишний round-trip). Один попыточный retry:
       // после refresh open() пересозывается со свежим токеном.
+      // S3: real-refresh cookie-основанный — гейт наличие сессии (user), не JS-токена.
       if (!auth && import.meta.client && !refreshInFlight) {
         const session = readSessionCookie();
-        if (session?.refreshToken) {
+        if (session) {
           refreshInFlight = true;
           this.status[key] = 'connecting';
           void refreshAccessToken(session.refreshToken)
@@ -369,7 +370,7 @@ export const useRealtimeStore = defineStore('realtime', {
       }
       authRetries.set(key, attempts);
       const session = readSessionCookie();
-      if (!session?.refreshToken) return; // гость — refresh нечем сделать
+      if (!session) return; // гость — сессии нет, refresh нечего делать
       refreshInFlight = true;
       try {
         const refreshed = await refreshAccessToken(session.refreshToken);

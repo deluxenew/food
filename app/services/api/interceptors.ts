@@ -27,38 +27,46 @@ function readStatus(error: unknown): number | undefined {
 }
 
 /**
- * In-flight lock: если несколько запросов получили 401 одновременно с ОДНИМ
- * refresh-токеном, refresh выполняется один раз, остальные переиспользуют тот
- * же промис. F6: lock ключуется по токену — параллельные 401 с разными
- * токенами (смена сессии) не делят чужой промис.
+ * In-flight lock: если несколько запросов получили 401 одновременно, refresh
+ * выполняется один раз, остальные переиспользуют тот же промис. F6: lock
+ * ключуется по токену (mock-режим) либо cookie-ключом (real: токен невидим
+ * JS) — параллельные 401 со СМЕНОЙ сессии не делят чужой промис.
  */
+/** Ключ lock'а для cookie-refresh (real-режим: токена в JS нет). */
+const COOKIE_REFRESH_KEY = '__cookie__';
+
 let inFlightRefresh: { token: string; promise: Promise<AuthSession | null> } | null = null;
 
 /**
- * Реальный refresh: POST /auth/refresh {refreshToken} → {accessToken, refreshToken}.
- * Только client (refresh на SSR загрязнит cookies между запросами). user берётся
- * из сессии (живёт в sp_refresh и переживает истечение sp_session); fake-синтез
- * пустого пользователя убран — без user refresh не выполняется. Null при неудаче.
+ * Refresh access-токена (S3: cookie-основанный).
+ * Real-режим: backend refresh-токен живёт в httpOnly-cookie `refresh_token` —
+ * JS его НЕ знает, POST /auth/refresh уходит БЕЗ тела, токен прикладывает
+ * браузер (credentials: 'include'). Аргумент refreshToken — только mock-режим
+ * (мок-реестр ключуется по токену) либо легаси-cookie старой сессии.
+ * Только client (refresh на SSR загрязнит cookies между запросами). user
+ * берётся из сессии (sp_refresh переживает истечение sp_session); без user
+ * refresh не выполняется. Null при неудаче.
  */
-export function refreshAccessToken(refreshToken: string): Promise<AuthSession | null> {
-  if (inFlightRefresh && inFlightRefresh.token === refreshToken) return inFlightRefresh.promise;
+export function refreshAccessToken(refreshToken?: string): Promise<AuthSession | null> {
+  const key = refreshToken || COOKIE_REFRESH_KEY;
+  if (inFlightRefresh && inFlightRefresh.token === key) return inFlightRefresh.promise;
   const promise = doRefresh(refreshToken).finally(() => {
     if (inFlightRefresh?.promise === promise) inFlightRefresh = null;
   });
-  inFlightRefresh = { token: refreshToken, promise };
+  inFlightRefresh = { token: key, promise };
   return promise;
 }
 
-async function doRefresh(refreshToken: string): Promise<AuthSession | null> {
+async function doRefresh(refreshToken?: string): Promise<AuthSession | null> {
   // Refresh запрещён на сервере: cookie-сессия общая для SSR-запросов.
   if (!import.meta.client) return null;
 
   const session = readSessionCookie();
-  const token = session?.refreshToken || refreshToken;
-  if (!token) return null;
 
-  // Mock-режим: refresh из мок-репозитория (реестр sessionStorage), без сети.
+  // Mock-режим: refresh из мок-репозитория (реестр sessionStorage по токену).
   if (isMockMode()) {
+    const token = session?.refreshToken || refreshToken;
+    if (!token) return null;
     try {
       const next = await authRepository.refresh(token);
       writeSessionCookie(next);
@@ -68,24 +76,27 @@ async function doRefresh(refreshToken: string): Promise<AuthSession | null> {
     }
   }
 
+  // Real-режим: refresh-токен у backend в httpOnly-cookie — тела запроса нет.
+  // user — из sp_refresh (там он живёт 7 дней); без него сессия невосстановима.
+  const user = session?.user;
+  if (!user) return null;
+
   const config = useRuntimeConfig();
   try {
     const body = await $fetch<{ data?: { accessToken?: string; refreshToken?: string } }>(
       `${config.public.apiBaseUrl}/auth/refresh`,
       {
         method: 'POST',
-        body: { refreshToken: token },
+        credentials: 'include',
         headers: { Accept: 'application/json' },
       },
     );
     const tokens = body?.data;
     if (!tokens?.accessToken) return null;
-    // user — из sp_refresh (там он живёт 7 дней); без него сессия невосстановима.
-    const user = session?.user;
-    if (!user) return null;
     const next: AuthSession = {
       accessToken: tokens.accessToken,
-      refreshToken: tokens.refreshToken ?? token,
+      // Real-backend токен не отдаёт (httpOnly-cookie) — поле отсутствует.
+      refreshToken: tokens.refreshToken ?? session?.refreshToken,
       user,
       expiresAt: new Date(Date.now() + ACCESS_TTL_MS).toISOString(),
     };

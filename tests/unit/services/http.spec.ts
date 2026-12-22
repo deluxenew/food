@@ -84,6 +84,11 @@ describe('http (P2-5)', () => {
     expect(result.meta).toEqual({});
   });
 
+  it('S3: credentials include — браузер прикладывает httpOnly-cookie refresh_token', async () => {
+    await apiFetch('/orders');
+    expect(fetchMock.mock.calls[0]![1]).toMatchObject({ credentials: 'include' });
+  });
+
   it('N8+R3-1: GET — retry 1 + явный retryStatusCodes/retryDelay; мутации — retry 0', async () => {
     await apiFetch('/orders');
     expect(fetchMock.mock.calls[0]![1]).toMatchObject({

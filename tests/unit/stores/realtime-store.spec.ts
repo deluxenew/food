@@ -80,13 +80,24 @@ afterEach(() => {
 });
 
 describe('realtime store: error:auth и refresh (N2)', () => {
-  it('гость (нет refresh-токена) — error:auth не запускает refresh', async () => {
+  it('гость (нет сессии) — error:auth не запускает refresh', async () => {
     const store = useRealtimeStore();
     store.open('staff', staffParams());
     await store.handleAuthFailure('staff');
     expect(refreshAccessToken).not.toHaveBeenCalled();
     expect(store.status['staff']).toBe('error');
     expect(store.lastError).toBe('REALTIME_AUTH');
+  });
+
+  it('S3: real-сессия без JS-токена (есть user) — refresh запускается cookie-путь', async () => {
+    vi.mocked(readSessionCookie).mockReturnValue({ accessToken: '', user: SESSION.user, expiresAt: '' });
+    vi.mocked(refreshAccessToken).mockResolvedValue({ ...SESSION, accessToken: 'token-2' });
+    const store = useRealtimeStore();
+    store.open('staff', staffParams());
+    await store.handleAuthFailure('staff');
+    // Токен не передаётся (undefined) — refresh идёт через httpOnly-cookie backend.
+    expect(refreshAccessToken).toHaveBeenCalledWith(undefined);
+    expect(createRealtimeSocket).toHaveBeenCalledTimes(2); // первичный + ретрай
   });
 
   it('error:auth → refresh → пересоздание сокета (один ретрай)', async () => {

@@ -124,13 +124,14 @@ export function mapAuthUser(user: BackendAuthUser): AuthUser {
 }
 
 export function buildSession(
-  payload: { accessToken: string; refreshToken: string; user: BackendAuthUser },
+  payload: { accessToken: string; refreshToken?: string; user: BackendAuthUser },
   tenantSlugOverride: string | null = null,
 ): AuthSession {
   const user = mapAuthUser(payload.user);
   if (tenantSlugOverride) user.tenantSlug = tenantSlugOverride;
   return {
     accessToken: payload.accessToken,
+    // S3: real-backend токен не отдаёт (httpOnly-cookie); мок — отдаёт.
     refreshToken: payload.refreshToken,
     user,
     expiresAt: new Date(Date.now() + ACCESS_TTL_MS).toISOString(),
