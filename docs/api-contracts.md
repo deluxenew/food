@@ -193,7 +193,7 @@ TENANT_OWNER/MANAGER — страница `/admin/files` закрыта rbac-м�
 |---|---|
 | `GET /tenant/files` | опциональный query `category` → `FileRecord[]` (новые первые; backend отдаёт ≤500) |
 | `GET /tenant/files/usage` | `{ usedBytes, fileCount }` (основа квоты тенанта, фаза 5) |
-| `POST /tenant/files/upload` | multipart-поле `file` (jpeg/png/webp ≤5 МБ, magic bytes на backend) + query `category` → 201 `FileRecord`; 413 FILE_TOO_LARGE, 415 FILE_TYPE_INVALID, 422 (категория вне энума) |
+| `POST /tenant/files/upload` | multipart-поле `file` (jpeg/png/webp ≤5 МБ, magic bytes на backend) + query `category` → 201 `FileRecord`; 413 FILE_TOO_LARGE, 415 FILE_TYPE_INVALID, 422 (категория вне энума; квота — STORAGE_QUOTA_EXCEEDED `{usedBytes, maxBytes, attemptedBytes}`, фаза 5) |
 | `DELETE /tenant/files/:id` | `{ deleted: true }` (на backend soft-delete + outbox `file.deleted` → очистка провайдера) |
 
 Backend также отдаёт `GET /tenant/files/:id` (одна запись, 404 при отсутствии) —
@@ -202,6 +202,13 @@ frontend его не вызывает. Загрузка фото в форме �
 сабмите `imageId` уходит в тело (undefined — фото не менять, null — очистить,
 uuid — backend резолвит в URL живого файла). Mock — `filesRepository`
 (sessionStorage `sp_mock_files_v1`, data URL, паритет 413/415/422).
+
+Квота хранилища (фаза 5): у тенанта `maxStorageBytes` (дефолт 1 ГиБ, 0 =
+безлиммит) — read-only поле ответа настроек (`BackendSettings`; PATCH не
+принимает). Превышение при загрузке → 422 STORAGE_QUOTA_EXCEEDED; mock
+паритет — `DEFAULT_STORAGE_QUOTA_BYTES` в `filesRepository` (usage — сумма
+живых файлов тенанта из реестра). UI квоту не показывает (только сводку
+`files-usage`: занято/файлов).
 
 ### Заказы (`endpoints/orders.ts`)
 

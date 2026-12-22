@@ -289,6 +289,8 @@ export interface BackendSettings {
   currency: string;
   timezone: string;
   acceptsOrders: boolean;
+  /** Фаза 5: квота хранилища (байты, дефолт 1 ГиБ, 0 = безлиммит). Read-only: PATCH не принимает. */
+  maxStorageBytes: number;
 }
 
 export interface BackendTenantInfo {

@@ -15,6 +15,13 @@ import { safeUUID } from '../../../utils/uuid';
 /** Лимит размера — mirror multer-лимита backend (5 МБ). */
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
+/**
+ * Квота хранилища (фаза 5) — mirror backend `tenant_settings.max_storage_bytes`
+ * (дефолт 1 ГиБ; 0 = безлиммит). В mock нет per-tenant настроек — все тенанты
+ * с дефолтной квотой (parity с демо-сидом backend).
+ */
+export const DEFAULT_STORAGE_QUOTA_BYTES = 1024 ** 3;
+
 /** Whitelist MIME — mirror assertImageFile backend (magic bytes там, не здесь). */
 const ACCEPTED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
@@ -119,8 +126,10 @@ export const filesRepository = {
 
   /**
    * Загрузка: валидация (размер → MIME, порядок как assertImageFile backend)
-   * → data URL → запись реестра. Ошибки: 413 FILE_TOO_LARGE, 415
-   * FILE_TYPE_INVALID — те же коды/статусы/сообщения, что у backend.
+   * → квота хранилища (фаза 5, как FilesService.upload backend) → data URL
+   * → запись реестра. Ошибки: 413 FILE_TOO_LARGE, 415 FILE_TYPE_INVALID,
+   * 422 STORAGE_QUOTA_EXCEEDED {usedBytes, maxBytes, attemptedBytes} —
+   * те же коды/статусы/сообщения/details, что у backend.
    */
   async upload(tenantSlug: string, file: File, category: FileCategory): Promise<FileRecord> {
     await simulateLatency(200);
@@ -129,6 +138,18 @@ export const filesRepository = {
     }
     if (!ACCEPTED_MIME.has(file.type)) {
       throw mockApiError('FILE_TYPE_INVALID', 'Допустимые форматы фото: JPEG, PNG, WebP', 415);
+    }
+    // Квота: сумма живых файлов тенанта + новый файл > лимит → 422
+    // (backend проверяет это в tx после загрузки; mock — до записи реестра).
+    const usedBytes = entries
+      .filter((entry) => entry.tenantSlug === tenantSlug)
+      .reduce((sum, entry) => sum + entry.sizeBytes, 0);
+    if (usedBytes + file.size > DEFAULT_STORAGE_QUOTA_BYTES) {
+      throw mockApiError('STORAGE_QUOTA_EXCEEDED', 'Превышен лимит хранилища тенанта', 422, {
+        usedBytes,
+        maxBytes: DEFAULT_STORAGE_QUOTA_BYTES,
+        attemptedBytes: file.size,
+      });
     }
     const url = await readFileAsDataUrl(file);
     const entry: MockFileEntry = {

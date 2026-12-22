@@ -87,6 +87,7 @@ const settingsFixture: BackendSettings = {
   currency: 'RUB',
   timezone: 'Europe/Moscow',
   acceptsOrders: true,
+  maxStorageBytes: 1_073_741_824,
 };
 
 const menuFixture: BackendMenuCategory = {
