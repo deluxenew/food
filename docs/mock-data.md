@@ -54,6 +54,21 @@ BASIC (past_due).
 полной перезагрузки страницы. Синхронизация между вкладками не достижима
 (sessionStorage per-tab).
 
+## Файлы в mock-режиме
+
+`filesRepository` (фаза 4) — реестр файлов тенанта, паритет backend
+`/tenant/files`: upload с валидацией (>5 МБ → 413 `FILE_TOO_LARGE`; MIME вне
+jpeg/png/webp → 415 `FILE_TYPE_INVALID`), list с фильтром тенанта/категории,
+usage (`{usedBytes, fileCount}`), remove (нет/чужой → 404). Снапшот —
+sessionStorage `sp_mock_files_v1` (per-tab); в Node sessionStorage нет —
+персистентность молча выключена; при квоте sessionStorage запись
+gracefully пропускается (data URL крупные). URL файла — **data URL** (в браузере
+FileReader, в Node — base64 из `arrayBuffer`). **Демо-данные не сеются**:
+файловый менеджер стартует пустым (это проверяет e2e `admin-files`).
+`menuRepository.createProduct/updateProduct` резолвят `payload.imageId`
+через `filesRepository.resolveUrl` (нет/чужой → 422 `VALIDATION_ERROR`
+`{imageId}`) — паритет backend `resolveUrlInTx`.
+
 ## Auth в mock-режиме
 
 - Email, начинающийся с `admin@` → роль `platform_admin`.

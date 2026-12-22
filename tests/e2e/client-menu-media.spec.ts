@@ -7,11 +7,11 @@ import { gotoReady, submitWithRetry } from './helpers';
  *
  * Seed mock-меню не содержит фото (imageUrl: null у всех товаров), поэтому:
  * - плитка иконки проверяется на демо-категориях и товарах demo-shaurma;
- * - фото-товар создаётся через админку с загрузкой файла (mock uploadPhoto
- *   отдаёт data URL) и проверяется на витрине.
+ * - фото-товар создаётся через админку с загрузкой файла (ImagePicker →
+ *   mock filesRepository отдаёт data URL) и проверяется на витрине.
  */
 
-/** 1×1 PNG — минимальный валидный файл для mock uploadPhoto. */
+/** 1×1 PNG — минимальный валидный файл для mock-загрузки. */
 const PNG_1X1 = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
   'base64',

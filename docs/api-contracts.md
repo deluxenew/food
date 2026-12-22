@@ -134,8 +134,9 @@ ConfirmDelete для статуса, модалки «Создать владе�
 - Иконки (`icon`): категория и товар несут `icon: string | null` (format
   iconify `collection:name`, ≤64 символов) и в публичном меню, и в админ-строках.
   У домена `Category` поле `imageUrl` **удалено** — backend его никогда не отдавал
-  (мёртвое поле); у `Product.imageUrl` (фото, загрузка через `/admin/menu/uploads`)
-  всё осталось как было.
+  (мёртвое поле); у `Product.imageUrl` (фото) всё осталось как было, но загрузка
+  фото теперь идёт через реестр файлов `/tenant/files/upload` (`ImagePicker`,
+  фаза 4) — старый endpoint `/admin/menu/uploads` удалён.
 - Офлайн-subset (`app/assets/icons/*`, `npm run icons:subset`) — единственный
   источник рендера витрины: `AppIcon` → `resolveIconName` → subset или
   `DEFAULT_ICON` (`fluent-color:food-24`), без сетевых запросов. O3 добавляет
@@ -162,11 +163,11 @@ ConfirmDelete для статуса, модалки «Создать владе�
 | `PATCH /admin/menu/categories/:id` | partial-тело (full проходит); `icon`: отсутствует — не менять, `null` — очистить, строка — установить |
 | `DELETE /admin/menu/categories/:id` | `{ id, deleted }`; категория с товарами → 409 |
 | `GET /admin/menu/products` | список `BackendAdminProductRow[]` (в т.ч. `icon`) |
-| `POST /admin/menu/products` | `{ categoryId, name, slug, description?, priceKopecks, oldPriceKopecks, imageUrl?, icon, preparationTimeMin, weightGrams, calories, isAvailable, sortOrder, tags }` → 201, строка; `oldPriceKopecks ≤ priceKopecks` → 422; дубль slug → 409 `{slug}` |
-| `PATCH /admin/menu/products/:id` | partial-тело → строка |
+| `POST /admin/menu/products` | `{ categoryId, name, slug, description?, priceKopecks, oldPriceKopecks, imageUrl?, imageId?, icon, preparationTimeMin, weightGrams, calories, isAvailable, sortOrder, tags }` → 201, строка; `oldPriceKopecks ≤ priceKopecks` → 422; дубль slug → 409 `{slug}`; `imageId`: uuid свежего файла из реестра (backend резолвит в URL живого файла; нет/чужой/удалён → 422 `{imageId}`) |
+| `PATCH /admin/menu/products/:id` | partial-тело → строка; `imageId`: отсутствует — фото не менять, `null` — очистить, uuid — установить |
 | `DELETE /admin/menu/products/:id` | `{ id, deleted }` |
 | `PUT /admin/menu/products/:id/availability` | `{ isAvailable }` (стоп-лист = инверсия доступности) |
-| `POST /admin/menu/uploads` | multipart `file` → `{ url }` (абсолютный, `API_PUBLIC_URL`); 413 — превышение лимита; 415 — magic-bytes не соответствуют mimetype |
+| ~~`POST /admin/menu/uploads`~~ | **удалён** (фаза 4): загрузка фото — через `/tenant/files/upload`; старый ответ `{ url }` является подмножеством `FileRecord` (см. «Файлы» ниже) |
 | `POST /admin/menu/products/:id/modifiers` | `{ name, isRequired, maxSelect }` → **агрегат** `{...modifier, options: []}` |
 | `PATCH /admin/menu/modifiers/:id` | `{ name?, isRequired?, maxSelect?, sortOrder? }` → агрегат `{...modifier, options: [...]}`; `maxSelect` ниже числа дефолтных опций → 422 `{modifierId, maxSelect, defaults}` |
 | `DELETE /admin/menu/modifiers/:id` | `{ id, deleted }` |
@@ -178,6 +179,29 @@ ConfirmDelete для статуса, модалки «Создать владе�
   публичный кэш `GET /menu` сбрасывается, витрина подхватывает изменения
   при следующей загрузке. Backend параллельно инвалидирует свой Redis-кэш
   (outbox `menu.updated`).
+
+### Файлы (`endpoints/files.ts`)
+
+Реестр файлов тенанта (фаза 4; backend `/tenant/files*`, RBAC
+TENANT_OWNER/MANAGER — страница `/admin/files` закрыта rbac-миддлварей).
+Запись — `FileRecord` (`mapFileRecord`; внутренний ключ хранилища не
+наружу): `{ id, category, url, contentType, sizeBytes, originalName, createdAt }`.
+Категории — энум `menu/avatar/logo/banner/other` (`FILE_CATEGORIES` в
+`app/types/domains/files.ts`).
+
+| Метод и путь | Тело / ответ |
+|---|---|
+| `GET /tenant/files` | опциональный query `category` → `FileRecord[]` (новые первые; backend отдаёт ≤500) |
+| `GET /tenant/files/usage` | `{ usedBytes, fileCount }` (основа квоты тенанта, фаза 5) |
+| `POST /tenant/files/upload` | multipart-поле `file` (jpeg/png/webp ≤5 МБ, magic bytes на backend) + query `category` → 201 `FileRecord`; 413 FILE_TOO_LARGE, 415 FILE_TYPE_INVALID, 422 (категория вне энума) |
+| `DELETE /tenant/files/:id` | `{ deleted: true }` (на backend soft-delete + outbox `file.deleted` → очистка провайдера) |
+
+Backend также отдаёт `GET /tenant/files/:id` (одна запись, 404 при отсутствии) —
+frontend его не вызывает. Загрузка фото в форме товара — через `ImagePicker`
+(`filesApi.upload`, категория `menu`): форма владеет `imageUrl`/`imageId`, при
+сабмите `imageId` уходит в тело (undefined — фото не менять, null — очистить,
+uuid — backend резолвит в URL живого файла). Mock — `filesRepository`
+(sessionStorage `sp_mock_files_v1`, data URL, паритет 413/415/422).
 
 ### Заказы (`endpoints/orders.ts`)
 
