@@ -5,7 +5,7 @@ import { gotoReady, submitWithRetry } from './helpers';
  * R1.1b: курьерский кабинет (mock-режим) — логин курьера → лента →
  * accept свободной доставки → цепочка статусов → заработок; чужая → 404;
  * без сессии /courier редиректит на /courier/login.
- * Mock-курьер: courier@demo.local (роль courier), пароль любой непустой.
+ * Mock-курьер: courier@demo.local (роль courier), пароль от 8 символов (S16).
  */
 type Page = import('@playwright/test').Page;
 

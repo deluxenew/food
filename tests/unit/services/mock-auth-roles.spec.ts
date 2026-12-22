@@ -9,18 +9,18 @@ import { authRepository } from '../../../app/services/mock/repositories/authRepo
  */
 describe('mock authRepository.login — роли персонала (N7)', () => {
   it('admin@ → platform_admin', async () => {
-    const session = await authRepository.login({ email: 'admin@platform.local', password: 'x' });
+    const session = await authRepository.login({ email: 'admin@platform.local', password: 'password' });
     expect(session.user.role).toBe('platform_admin');
   });
 
   it('manager@ → tenant_manager, привязан к demo-shaurma', async () => {
-    const session = await authRepository.login({ email: 'manager@example.local', password: 'x' });
+    const session = await authRepository.login({ email: 'manager@example.local', password: 'password' });
     expect(session.user.role).toBe('tenant_manager');
     expect(session.user.tenantSlug).toBe('demo-shaurma');
   });
 
   it('прочий персонал → tenant_owner', async () => {
-    const session = await authRepository.login({ email: 'owner@example.local', password: 'x' });
+    const session = await authRepository.login({ email: 'owner@example.local', password: 'password' });
     expect(session.user.role).toBe('tenant_owner');
     expect(session.user.tenantSlug).toBe('demo-shaurma');
   });

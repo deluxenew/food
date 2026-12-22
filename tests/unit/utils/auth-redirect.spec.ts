@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ADMIN_HOME, PLATFORM_HOME, resolveStaffLoginTarget } from '../../../app/utils/auth-redirect';
+import {
+  ADMIN_HOME,
+  PLATFORM_HOME,
+  resolveStaffLoginTarget,
+  safeRedirectTarget,
+} from '../../../app/utils/auth-redirect';
 
 /**
  * P3-1: ролевой редирект после входа персонала.
@@ -40,5 +45,34 @@ describe('resolveStaffLoginTarget', () => {
   it('прочая роль (client) — цель без изменений', () => {
     expect(resolveStaffLoginTarget('client', '/client/menu')).toBe('/client/menu');
     expect(resolveStaffLoginTarget(null, '/')).toBe('/');
+  });
+});
+
+/**
+ * S16: ?redirect= — только внутренние пути (open-redirect закрыт).
+ */
+describe('safeRedirectTarget', () => {
+  it('внутренний путь сохраняется', () => {
+    expect(safeRedirectTarget('/client/menu', '/')).toBe('/client/menu');
+    expect(safeRedirectTarget('/platform?redirect=x', '/')).toBe('/platform?redirect=x');
+    expect(safeRedirectTarget('/', '/')).toBe('/');
+  });
+
+  it('внешний URL и protocol-relative //evil.com → fallback', () => {
+    expect(safeRedirectTarget('https://evil.com', '/')).toBe('/');
+    expect(safeRedirectTarget('http://evil.com/x', '/')).toBe('/');
+    expect(safeRedirectTarget('//evil.com', '/')).toBe('/');
+    expect(safeRedirectTarget('javascript:alert(1)', '/')).toBe('/');
+  });
+
+  it('/\\evil.com проходит regex, но остаётся внутри SPA (router.push, same-origin)', () => {
+    expect(safeRedirectTarget('/\\evil.com', '/')).toBe('/\\evil.com');
+  });
+
+  it('пустая строка и не-строка → fallback', () => {
+    expect(safeRedirectTarget('', '/')).toBe('/');
+    expect(safeRedirectTarget(undefined, '/')).toBe('/');
+    expect(safeRedirectTarget(['//evil.com'], '/')).toBe('/');
+    expect(safeRedirectTarget({ href: '//evil.com' }, '/')).toBe('/');
   });
 });

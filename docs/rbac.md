@@ -37,4 +37,5 @@
 `admin@…` → `platform_admin`; `manager@…` → `tenant_manager` (операционка,
 настройки read-only); `courier@…` → `courier` (кабинет курьера, R1.1b);
 любой другой email → `tenant_owner` (привязан к
-`demo-shaurma`). Пароль любой непустой. Демо-учётки — в README.md.
+`demo-shaurma`). Пароль любой от 8 символов (S16: формы требуют минимум 8).
+Демо-учётки — в README.md.

@@ -53,6 +53,7 @@
 import { useAuth } from '../../../composables/useAuth';
 import { useUiStore } from '../../../stores/ui';
 import { isEmail, isPhone } from '../../../utils/validators';
+import { safeRedirectTarget } from '../../../utils/auth-redirect';
 import { isMockMode } from '../../../services/mock/mockMode';
 import OtpLoginForm from './OtpLoginForm.vue';
 
@@ -101,8 +102,8 @@ async function onSubmit(): Promise<void> {
   try {
     await auth.login(loginPayload);
     uiStore.addToast('Вы вошли в аккаунт', 'success');
-    const redirect = route.query['redirect'];
-    await router.push(typeof redirect === 'string' ? redirect : props.redirectOnSuccess);
+    // S16: ?redirect= только внутренние пути (иначе — redirectOnSuccess).
+    await router.push(safeRedirectTarget(route.query['redirect'], props.redirectOnSuccess));
   } catch (error) {
     formError.value =
       error instanceof Error && error.message ? error.message : 'Не удалось войти. Проверьте данные.';

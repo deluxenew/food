@@ -73,6 +73,33 @@ production (`import.meta.env.PROD`) — в dev по http secure-флаг лом�
    предупреждение в консоли при попытке включить) — демо-контент не может
    маскировать реальные ошибки API в проде. Dev/e2e-поведение не изменилось.
    Доказано юнит `mock-mode.spec.ts` (shouldEnableMocks + prod-гейт + warn).
+7. **Open redirect через `?redirect=`.** Закрыто (S16): все формы входа/регистрации
+   пропускают query через `safeRedirectTarget()` — только внутренние пути.
+   Гостевой токен заказа в localStorage — остаточный риск задокументирован
+   (ниже, секция S16); scope ограничен одним заказом.
+
+## Open-redirect, пароль входа, гостевой токен (S16)
+
+- **Open redirect закрыт**: `safeRedirectTarget()` (`app/utils/auth-redirect.ts`)
+  принимает из `?redirect=` только внутренние пути — строка начинается с `/`, и
+  второй символ НЕ `/` (protocol-relative `//evil.com` запрещён); внешние URL,
+  `javascript:` и не-строки → fallback (`redirectOnSuccess` формы). Применено во
+  всех четырёх формах: LoginForm, CustomerLoginForm, CustomerRegisterForm,
+  OtpLoginForm. Доказано юнит `auth-redirect.spec.ts` (+4 кейса).
+- **Пароль входа — минимум 8** (LoginForm было 4): паритет с политикой создания
+  паролей (backend register/reset/change/set — zod min 8). Backend-login мягче
+  (min 1) — намеренно: легаси-аккаунты; но все пароли создаются политикой min 8,
+  коротких не существует. Mock-login зеркалирует минимум (≥8); UI-тексты,
+  README и rbac.md обновлены. CustomerLoginForm UI-минимума не добавлял (было
+  «непустой») — короткий пароль теперь отсекается mock/backend-сообщением формы.
+- **Гостевой токен заказа в localStorage (остаточный риск, осознанно)**:
+  `customerAccessToken` сохраняется в `localStorage` (`sp_order_token_<orderId>`,
+  `app/services/api/endpoints/orders.ts`) для гостевого трекинга и
+  realtime-handshake — XSS-скрипт может его прочесть. Scope ограничен: токен
+  открывает один заказ (просмотр/отмена/статус), не сессию и не чужие заказы;
+  backend сверяет токены constant-time (S15). Миграция в httpOnly-cookie не
+  выполнена — требует изменения backend-контракта трекинга, вне объёма S16;
+  задокументировано как остаточный риск.
 
 ## CSP и security-заголовки в production (S10, реализовано)
 

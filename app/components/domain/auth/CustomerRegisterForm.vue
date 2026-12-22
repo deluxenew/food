@@ -51,6 +51,7 @@ import { useAuth } from '../../../composables/useAuth';
 import { useUiStore } from '../../../stores/ui';
 import { useTenantStore } from '../../../stores/tenant';
 import { isEmail, isPhone, isRequired, minLength } from '../../../utils/validators';
+import { safeRedirectTarget } from '../../../utils/auth-redirect';
 import { isMockMode } from '../../../services/mock/mockMode';
 
 const mockMode = isMockMode();
@@ -106,8 +107,8 @@ async function onSubmit(): Promise<void> {
       slug,
     );
     uiStore.addToast('Регистрация выполнена', 'success');
-    const redirect = route.query['redirect'];
-    await router.push(typeof redirect === 'string' ? redirect : props.redirectOnSuccess);
+    // S16: ?redirect= только внутренние пути (иначе — redirectOnSuccess).
+    await router.push(safeRedirectTarget(route.query['redirect'], props.redirectOnSuccess));
   } catch (error) {
     formError.value =
       error instanceof Error && error.message ? error.message : 'Не удалось зарегистрироваться';

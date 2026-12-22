@@ -16,6 +16,17 @@ export const PLATFORM_HOME = '/platform/tenants';
 export const ADMIN_HOME = '/admin';
 
 /**
+ * S16: ?redirect= — только Внутренние пути: начинается с "/" и второй
+ * символ НЕ "/" (протокол-относительный //evil.com запрещён). Всё остальное
+ * (внешний URL, //, пустая строка, не-строка) → fallback. "/\evil.com"
+ * проходит regex, но остаётся внутри SPA (router.push, same-origin) —
+ * полной навигации не происходит.
+ */
+export function safeRedirectTarget(raw: unknown, fallback: string): string {
+  return typeof raw === 'string' && /^\/(?!\/)/.test(raw) ? raw : fallback;
+}
+
+/**
  * Корректирует цель редиректа под роль вошедшего:
  * - platform_admin → только /platform/* (иначе /platform/tenants);
  * - персонал тенанта → не /platform/* (иначе /admin);

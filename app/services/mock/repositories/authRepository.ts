@@ -220,6 +220,12 @@ export const authRepository = {
     if (!input.password) {
       throw new Error('PASSWORD_REQUIRED');
     }
+    // S16: минимум как в UI (LoginForm/CustomerRegisterForm — 8 символов).
+    // Backend-login мягче (min 1: легаси-аккаунты), но все пароли создаются
+    // политикой min 8 — коротких не существует ни в mock, ни в real.
+    if (input.password.length < 8) {
+      throw new Error('Пароль минимум 8 символов');
+    }
 
     // Клиент витрины: вход по email или телефону.
     if (input.phone || input.email) {
@@ -361,7 +367,7 @@ export const authRepository = {
    *    admin@platform.local) и зарегистрированные клиенты — занятый email/phone
    *    → CONFLICT 409 с details.field = 'email' | 'phone';
    *  - ГЕЙТ ПАРОЛЯ: аккаунт С паролем (hasPassword=true) при смене email/phone
-   *    требует currentPassword (mock-пароль — любой непустой, как в mock-login);
+   *    требует currentPassword (mock: непустой, без сверки — см. ниже);
    *    гость (hasPassword=false) и смена только name — без пароля;
    *  - обновляются mock-пользователь СЕССИИ (cookie sp_refresh + реестр
    *    refresh-токенов) и запись зарегистрированного клиента (если есть).
@@ -390,7 +396,8 @@ export const authRepository = {
     if (user.hasPassword && (emailChanged || phoneChanged) && !input.currentPassword) {
       throw mockApiError('UNAUTHORIZED', 'Для смены email/phone требуется текущий пароль', 401);
     }
-    // Mock: непустой currentPassword принимается без сверки (как mock-login персонала).
+    // Mock: непустой currentPassword принимается без сверки (гейт не проверяет
+    // даже минимум — демо-удобство; mock-login при этом требует ≥8 символов, S16).
 
     // Уникальность email/phone: демо-аккаунты + зарегистрированные клиенты (кроме себя).
     const clients = readJson<MockClient>(CLIENTS_KEY);
@@ -475,7 +482,7 @@ export const authRepository = {
    * O2: смена пароля (паритет POST /auth/password-change):
    *  - нет сессии → 401; гость (hasPassword=false) → 422;
    *  - текущий пароль: у зарегистрированного клиента сверяется с реестром
-   *    mock-clients, у демо-персонала — любой непустой (как mock-login);
+   *    mock-clients, у демо-персонала — любой непустой (без сверки);
    *  - новый пароль 8–200 символов (backend zod min 8) → иначе 422;
    *  - сессия/реестр токенов обновляются, чужие токены того же пользователя
    *    гасятся (аналог гашения чужих refresh-семей).

@@ -25,7 +25,7 @@ Mock-режим включён по умолчанию (`NUXT_PUBLIC_ENABLE_MOCK
 | `/admin/login` | `manager@example.local` | `tenant_manager` (тенант `demo-shaurma`; настройки read-only) |
 | `/platform/login` | `admin@example.local` | `platform_admin` |
 
-Пароль — любой непустой.
+Пароль — любой от 8 символов (например, `demo-password`).
 
 Правило ролей в mock (префикс email, `authRepository.ts`): `admin@…` →
 `platform_admin`; `manager@…` → `tenant_manager`; любой другой email →

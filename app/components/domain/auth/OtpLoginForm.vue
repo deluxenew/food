@@ -63,6 +63,7 @@ import { useAuthStore } from '../../../stores/auth';
 import { useTenantStore } from '../../../stores/tenant';
 import { useUiStore } from '../../../stores/ui';
 import { isEmail, isPhone } from '../../../utils/validators';
+import { safeRedirectTarget } from '../../../utils/auth-redirect';
 import type { AuthSession, OtpChannel } from '../../../types/domains/auth';
 
 const props = withDefaults(
@@ -161,8 +162,8 @@ async function onVerify(): Promise<void> {
     uiStore.addToast('Вы вошли в аккаунт', 'success');
     emit('authenticated', session);
     if (!props.noRedirect) {
-      const redirect = route.query['redirect'];
-      await router.push(typeof redirect === 'string' ? redirect : props.redirectOnSuccess);
+      // S16: ?redirect= только внутренние пути (иначе — redirectOnSuccess).
+      await router.push(safeRedirectTarget(route.query['redirect'], props.redirectOnSuccess));
     }
   } catch (cause) {
     error.value = mapOtpError(cause);

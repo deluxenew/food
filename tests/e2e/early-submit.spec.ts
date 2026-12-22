@@ -5,7 +5,7 @@ import { submitWithRetry, waitForApp } from './helpers';
  * P1-5: формы не отправляются нативно до гидрации. Кнопка submit рендерится
  * disabled (SSR), поэтому ранний клик/Enter не вызывает нативный submit —
  * страница не перезагружается, введённые данные не теряются.
- * Демонстрация на /admin/login: mock owner принимает любой непустой пароль.
+ * Демонстрация на /admin/login: mock owner принимает пароль от 8 символов (S16).
  */
 test('немедленный клик по submit до гидрации не перезагружает страницу', async ({ page }) => {
   await page.goto('/admin/login');

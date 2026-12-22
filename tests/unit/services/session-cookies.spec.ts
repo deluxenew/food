@@ -144,7 +144,7 @@ describe('mock authRepository.refresh (N1-5)', () => {
   });
 
   it('refresh выдаёт ротацию: новый токен, старый гаснет, user сохраняется', async () => {
-    const session = await authRepository.login({ email: 'owner@example.local', password: 'x' });
+    const session = await authRepository.login({ email: 'owner@example.local', password: 'password' });
     const token = session.refreshToken!; // мок-режим всегда выдаёт токен
     const next = await authRepository.refresh(token);
     expect(next.accessToken).toBe(session.accessToken);
@@ -154,7 +154,7 @@ describe('mock authRepository.refresh (N1-5)', () => {
   });
 
   it('expiresAt после refresh — TTL access-токена 15 минут', async () => {
-    const session = await authRepository.login({ email: 'owner@example.local', password: 'x' });
+    const session = await authRepository.login({ email: 'owner@example.local', password: 'password' });
     const next = await authRepository.refresh(session.refreshToken!);
     const deltaMs = new Date(next.expiresAt).getTime() - Date.now();
     expect(deltaMs).toBeGreaterThan(14 * 60_000);
@@ -166,7 +166,7 @@ describe('mock authRepository.refresh (N1-5)', () => {
   });
 
   it('logout гасит реестр refresh-токенов', async () => {
-    const session = await authRepository.login({ email: 'owner@example.local', password: 'x' });
+    const session = await authRepository.login({ email: 'owner@example.local', password: 'password' });
     const token = session.refreshToken!;
     await authRepository.logout();
     await expect(authRepository.refresh(token)).rejects.toThrow('REFRESH_TOKEN_INVALID');

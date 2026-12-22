@@ -19,7 +19,7 @@
     <p v-if="formError" class="text-sm text-danger">{{ formError }}</p>
     <AppButton type="submit" :loading="loading" :disabled="!hydrated" data-testid="login-submit">Войти</AppButton>
     <p v-if="mockMode" class="text-xs text-ink-3">
-      Mock-режим: любой непустой пароль; <code>admin@</code> — платформенный админ,
+      Mock-режим: любой пароль от 8 символов; <code>admin@</code> — платформенный админ,
       <code>manager@</code> — персонал точки, <code>courier@</code> — курьер.
     </p>
   </form>
@@ -29,7 +29,7 @@
 import { useAuth } from '../../../composables/useAuth';
 import { useUiStore } from '../../../stores/ui';
 import { isEmail, isRequired, minLength } from '../../../utils/validators';
-import { resolveStaffLoginTarget } from '../../../utils/auth-redirect';
+import { resolveStaffLoginTarget, safeRedirectTarget } from '../../../utils/auth-redirect';
 import { isMockMode } from '../../../services/mock/mockMode';
 
 const mockMode = isMockMode();
@@ -60,7 +60,8 @@ const errors = reactive<{ email?: string; password?: string }>({});
 
 async function onSubmit(): Promise<void> {
   errors.email = isRequired(email.value) && isEmail(email.value) ? undefined : 'Укажите корректный email';
-  errors.password = minLength(password.value, 4) ? undefined : 'Минимум 4 символа';
+  // S16: паритет с политикой создания паролей (backend register/reset/change — min 8).
+  errors.password = minLength(password.value, 8) ? undefined : 'Пароль минимум 8 символов';
   if (errors.email || errors.password) return;
 
   loading.value = true;
@@ -68,8 +69,8 @@ async function onSubmit(): Promise<void> {
   try {
     await auth.login({ email: email.value, password: password.value });
     uiStore.addToast('Вы вошли в систему', 'success');
-    const redirect = route.query['redirect'];
-    const rawTarget = typeof redirect === 'string' ? redirect : (props.redirectOnSuccess ?? '/');
+    // S16: ?redirect= только внутренние пути (иначе — redirectOnSuccess).
+    const rawTarget = safeRedirectTarget(route.query['redirect'], props.redirectOnSuccess ?? '/');
     // P3-1: цель редиректа корректируется под роль — platform_admin не
     // попадает в tenant-зону (403), персонал тенанта — в platform-зону.
     const target = resolveStaffLoginTarget(auth.role.value, rawTarget);
