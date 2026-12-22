@@ -266,7 +266,11 @@ Mock: `courierRepository` (sessionStorage) — паритет accept/цепоч�
 ### Платежи и подписки (`endpoints/payments.ts`)
 
 - `GET /payments` — платежи точки (`BackendPaymentResponse[]`).
-- `POST /payments` — `{ orderId, method: 'CARD' }` + `Idempotency-Key`.
+- `POST /payments` — `{ orderId, method: 'CARD' }` + `Idempotency-Key`;
+  **S2 (backend)**: гость обязан передать `?token=` — сохранённый
+  customerAccessToken заказа (`readOrderToken`, localStorage `sp_order_token_*`),
+  иначе backend отвечает 403; персонал авторизуется JWT. Mock-паритет не меняется
+  (mock не проверяет токены — витрина работает как раньше).
 - `GET /platform/subscriptions` — подписки (`BackendSubscriptionRow[]`;
   аддитивно `id` — B-SA2, для `:id` в PATCH/POST ниже).
 - F-SA5 (контракт B-SA2):

@@ -6,6 +6,7 @@
 
 import { apiFetch } from '../http';
 import { mapInvoiceRow, mapPayment, mapSubscriptionRow, staticPaymentMethods } from '../mappers';
+import { readOrderToken } from './orders';
 import { safeUUID } from '../../../utils/uuid';
 import type {
   BackendInvoiceRow,
@@ -53,11 +54,16 @@ export const paymentsApi = {
 
   async createPaymentIntent(tenantSlug: string, orderId: string): Promise<{ intentId: string; status: string }> {
     if (isMockMode()) return paymentRepository.createPaymentIntent(tenantSlug, orderId);
+    // S2: backend требует доказательство владения заказом — гость платит
+    // только со своим customerAccessToken (?token=, сохранён при создании
+    // заказа); персонал авторизуется JWT (access-токен уходит в заголовке).
+    const token = readOrderToken(orderId);
     const row = await apiFetch<BackendPaymentResponse>('/payments', {
       tenantSlug,
       method: 'POST',
       body: { orderId, method: 'CARD' },
       headers: { 'Idempotency-Key': safeUUID() },
+      ...(token ? { query: { token } } : {}),
     });
     return {
       intentId: row.providerPaymentId ?? row.id,
