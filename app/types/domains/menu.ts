@@ -94,6 +94,13 @@ export interface ProductPayload {
   priceCents: MoneyCents;
   oldPriceCents: MoneyCents | null;
   imageUrl: string | null;
+  /**
+   * uuid НОВОГО фото из реестра файлов (backend резолвит его в URL):
+   * undefined — не менять существующее фото, null — очистить,
+   * строка — установить фото загруженного файла. Задаётся только при
+   * свежей загрузке в форме (ImagePicker), иначе не отправляется.
+   */
+  imageId?: string | null;
   /** Иконка (iconify `collection:name`) или null — очищает; формат валидирует форма (A6). */
   icon: string | null;
   /** Время приготовления, минуты (1–180, дефолт 10). */

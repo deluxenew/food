@@ -16,6 +16,7 @@ import {
   mapDate,
   mapDelivery,
   mapDeliveryStatus,
+  mapFileRecord,
   mapMenuCategory,
   mapModifierGroup,
   mapMoney,
@@ -57,6 +58,7 @@ import type {
   BackendAdminProductRow,
   BackendCourierRow,
   BackendDeliveryRow,
+  BackendFileRecord,
   BackendMenuCategory,
   BackendNotificationRow,
   BackendOrderResponse,
@@ -759,5 +761,55 @@ describe('slugifyName', () => {
 
   it('нестроковый/короткий результат → fallback tenant-*', () => {
     expect(slugifyName('я')).toMatch(/^tenant-[0-9a-z]+$/u);
+  });
+});
+
+describe('files (фаза 4: реестр файлов)', () => {
+  const fileRow: BackendFileRecord = {
+    id: 'f-1',
+    category: 'menu',
+    url: 'https://storage.yandexcloud.net/shawarma-platform-files/tenant-1/menu/x.jpg',
+    contentType: 'image/jpeg',
+    sizeBytes: 2048,
+    originalName: 'photo.jpg',
+    createdAt: '2026-01-01T00:00:00.000Z',
+  };
+
+  it('mapFileRecord: passthrough всех полей записи реестра', () => {
+    expect(mapFileRecord(fileRow)).toEqual(fileRow);
+  });
+
+  it('mapFileRecord: неизвестная категория → other (без raw cast)', () => {
+    expect(mapFileRecord({ ...fileRow, category: 'zzz' }).category).toBe('other');
+  });
+
+  it('mapFileRecord: originalName null проходит как есть', () => {
+    expect(mapFileRecord({ ...fileRow, originalName: null }).originalName).toBeNull();
+  });
+
+  it('productPayloadToBody: imageId — uuid установить, null очистить, undefined не отправляется', () => {
+    const base = {
+      categoryId: 'cat-1',
+      name: 'Shaurma',
+      slug: 'shaurma',
+      description: null,
+      priceCents: 25_000,
+      oldPriceCents: null,
+      imageUrl: null,
+      icon: null,
+      preparationTimeMin: 12,
+      weightGrams: 350,
+      calories: 600,
+      isAvailable: true,
+      sortOrder: 1,
+      tags: [],
+    };
+    expect(productPayloadToBody({ ...base, imageId: 'uuid-1' }).imageId).toBe('uuid-1');
+    expect(productPayloadToBody({ ...base, imageId: null }).imageId).toBeNull();
+    // undefined: ключ есть, но JSON-сериализация его отбрасывает → backend
+    // получает тело без imageId = «фото не менять» (patch-семантика).
+    const body = productPayloadToBody(base);
+    expect(body.imageId).toBeUndefined();
+    expect(JSON.parse(JSON.stringify(body))).not.toHaveProperty('imageId');
   });
 });

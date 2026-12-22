@@ -31,6 +31,7 @@ import type {
   ProductPayload,
   ProductWithModifiers,
 } from '../../types/domains/menu';
+import { FILE_CATEGORIES, type FileRecord } from '../../types/domains/files';
 import type { KitchenStation, QueueItem, QueueItemStatus } from '../../types/domains/queue';
 import type { Courier, CourierEarnings, CourierTask, CourierTaskStatus, DeliveryAssignment, DeliveryAssignmentStatus } from '../../types/domains/delivery';
 import type {
@@ -58,6 +59,7 @@ import type {
   BackendCourierRow,
   BackendCreateOrderBody,
   BackendDeliveryRow,
+  BackendFileRecord,
   BackendInvoiceRow,
   BackendMenuCategory,
   BackendMenuModifier,
@@ -453,6 +455,9 @@ export function productPayloadToBody(payload: ProductPayload): Record<string, un
     priceKopecks: payload.priceCents,
     oldPriceKopecks: payload.oldPriceCents,
     imageUrl: payload.imageUrl ?? undefined,
+    // imageId: undefined — не менять фото, null — очистить, uuid — backend
+    // резолвит его в URL живого файла (нет/чужой/удалён → 422 {imageId}).
+    imageId: payload.imageId,
     // icon всегда передаётся: строка — установить, null — очистить (backend patch-семантика).
     icon: payload.icon,
     preparationTimeMin: payload.preparationTimeMin,
@@ -472,6 +477,24 @@ export function modifierPayloadToBody(payload: ModifierPayload): Record<string, 
 /** Опция модификатора: full-payload → тело POST/PATCH. */
 export function modifierOptionPayloadToBody(payload: ModifierOptionPayload): Record<string, unknown> {
   return { name: payload.name, priceDeltaKopecks: payload.priceDeltaCents, isDefault: payload.isDefault };
+}
+
+/* ---------------------------------- files ---------------------------------- */
+
+/**
+ * Запись реестра (backend FileRecord) → доменный FileRecord. Категория
+ * backend-строка валидируется по энуму FILE_CATEGORIES (неизвестная → other).
+ */
+export function mapFileRecord(row: BackendFileRecord): FileRecord {
+  return {
+    id: row.id,
+    category: FILE_CATEGORIES.find((value) => value === row.category) ?? 'other',
+    url: row.url,
+    contentType: row.contentType,
+    sizeBytes: row.sizeBytes,
+    originalName: row.originalName,
+    createdAt: row.createdAt,
+  };
 }
 
 /* ---------------------------------- queue --------------------------------- */

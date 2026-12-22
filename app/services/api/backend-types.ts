@@ -498,3 +498,24 @@ export interface BackendNotificationRow {
   sentAt: string | null;
   createdAt: string;
 }
+
+/* ---------------------------------- files ---------------------------------- */
+
+/** Запись реестра GET /tenant/files* (backend FileRecord; ключ провайдера не наружу). */
+export interface BackendFileRecord {
+  id: string;
+  /** Категория-энум строкой (menu/avatar/logo/banner/other). */
+  category: string;
+  url: string;
+  contentType: string;
+  sizeBytes: number;
+  /** Имя исходного файла; null — не передано при загрузке. */
+  originalName: string | null;
+  createdAt: string;
+}
+
+/** Сводка использования хранилища GET /tenant/files/usage (основа квоты, фаза 5). */
+export interface BackendFileUsage {
+  usedBytes: number;
+  fileCount: number;
+}
