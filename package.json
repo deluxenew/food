@@ -18,7 +18,9 @@
     "typecheck": "nuxt typecheck",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test && playwright test -c playwright.preview.config.ts",
+    "test:e2e:mock": "playwright test",
+    "test:e2e:preview": "playwright test -c playwright.preview.config.ts",
     "icons:generate": "node scripts/generate-icons.mjs",
     "icons:subset": "node scripts/build-icons.mjs"
   },

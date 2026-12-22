@@ -1,13 +1,34 @@
 /**
  * Переключатель mock/real.
  * NUXT_PUBLIC_ENABLE_MOCKS=true → все доменные сервисы отдают mock-данные.
+ *
+ * S10: в production-сборке (`import.meta.env.PROD`) mock-режим принудительно
+ * ВЫКЛЮЧЕН — демо-данные в проде маскируют реальные ошибки API и подменяют
+ * контент; попытка включить mocks в проде логируется предупреждением (один раз).
  */
+
+/** Чистая логика решения mock/real (юнит-тестируема без nuxt-контекста). */
+export function shouldEnableMocks(raw: unknown, isProd: boolean): boolean {
+  if (isProd) return false;
+  if (typeof raw === 'boolean') return raw;
+  return String(raw).toLowerCase() === 'true';
+}
+
+/** Предупреждение «mocks запрошены, но в проде выключены» — не более раза на контекст. */
+let mockProdWarningEmitted = false;
 
 export function isMockMode(): boolean {
   const config = useRuntimeConfig();
   const raw: unknown = config.public.enableMocks;
-  if (typeof raw === 'boolean') return raw;
-  return String(raw).toLowerCase() === 'true';
+  const isProd = import.meta.env.PROD;
+  if (isProd && !mockProdWarningEmitted && raw !== false && String(raw).toLowerCase() !== 'false') {
+    mockProdWarningEmitted = true;
+    console.warn(
+      '[S10] enableMocks=true в production-сборке проигнорирован: mock-режим принудительно ' +
+        'выключен, приложение работает с реальным API.',
+    );
+  }
+  return shouldEnableMocks(raw, isProd);
 }
 
 /** Маленькая задержка, чтобы UI-состояния загрузки были видимы. */

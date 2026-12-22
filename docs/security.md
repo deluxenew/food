@@ -68,10 +68,36 @@ production (`import.meta.env.PROD`) — в dev по http secure-флаг лом�
    `safeExternalUrl()` (`app/utils/safe-url.ts`) — внутренние relative-маршруты
    и http/https, остальное (javascript:/data:/protocol-relative) ссылку не рендерит;
    `rel="noopener noreferrer"` на ссылках `target="_blank"`.
+6. **Демо-данные в production.** Закрыто (S10): в production-сборке mock-режим
+   принудительно выключен (`isMockMode` → false при `import.meta.env.PROD`,
+   предупреждение в консоли при попытке включить) — демо-контент не может
+   маскировать реальные ошибки API в проде. Dev/e2e-поведение не изменилось.
+   Доказано юнит `mock-mode.spec.ts` (shouldEnableMocks + prod-гейт + warn).
 
-## CSP в production
+## CSP и security-заголовки в production (S10, реализовано)
 
-Для production-развёртывания требуется заголовок Content-Security-Policy
-(минимум: `default-src 'self'; connect-src <API-origin>; img-src 'self' data:;
-script-src 'self'`). В dev-режиме Nuxt требует inline-скрипты, поэтому CSP
-настраивается только на прод-сервере/прокси, а не в nuxt.config.
+Заголовки ставятся через `routeRules` в `nuxt.config.ts` — **только в
+production-сборке** (`nuxt build` → `nuxt preview`/node-server; в dev заголовки
+сознательно отсутствуют: HMR/инлайн-скрипты Nuxt ломают строгую CSP).
+
+- **CSP**: `default-src 'self'; script-src 'self' 'unsafe-inline';
+  style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: +
+  https://api.iconify.design + https://*.tile.openstreetmap.org; font-src 'self'
+  data:; connect-src 'self' + https://api.iconify.design + API-origin;
+  frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`.
+  API-origin запечена на этапе build из `NUXT_PUBLIC_API_BASE_URL` (если задан
+  абсолютный URL — в connect-src добавляются его http/ws-origin'ы; если пуст —
+  same-origin). Чужие внешние скрипты блокируются; `'unsafe-inline'` для script —
+  вынужденная компромиссная мера: Nuxt SSR всегда рендерит инлайн
+  `window.__NUXT__.config` (контент зависит от runtime-config → hash нестабилен)
+  и FOUC-скрипт темы. Строгая CSP с nonce (nitro-плагин/nuxt-security) —
+  отдельная задача-фоллоуап.
+- **Вспомогательные заголовки**: `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: DENY` (+ `frame-ancestors 'none'`),
+  `Referrer-Policy: strict-origin-when-cross-origin`,
+  `Permissions-Policy: geolocation=(self)` (курьер-PWA), camera/microphone/
+  payment/usb — запрещены.
+- HSTS ставится на реверс-прокси (вне объёма nuxt.config).
+- Доказано: `tests/e2e-headers/security-headers.spec.ts` (preview-сейт,
+  `npm run test:e2e:preview`): заголовки присутствуют + страница рендерится без
+  CSP-нарушений в консоли.

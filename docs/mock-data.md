@@ -3,6 +3,10 @@
 Переключение: `NUXT_PUBLIC_ENABLE_MOCKS=true` (по умолчанию) → все
 `xxxApi` отдают данные из `app/services/mock/`.
 
+**S10**: в production-сборке (`import.meta.env.PROD`) mock-режим принудительно
+ВЫКЛЮЧЕН независимо от флага (`shouldEnableMocks` в `app/services/mock/mockMode.ts`);
+попытка включить логируется предупреждением (один раз). Dev/e2e не затронуты.
+
 ## Тенанты
 
 | slug | Название | Статус | Тариф |

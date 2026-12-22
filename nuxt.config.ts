@@ -1,5 +1,56 @@
 import tailwindcss from '@tailwindcss/vite';
 
+/**
+ * S10: security-заголовки ТОЛЬКО в production-сборке (routeRules → nitro).
+ * В dev заголовки не ставятся осознанно: HMR/inline-скрипты Nuxt ломают строгую CSP.
+ * Origin'ы для CSP запечены на этапе build:
+ *  - API — из NUXT_PUBLIC_API_BASE_URL (если абсолютный URL; иначе same-origin);
+ *  - api.iconify.design — поиск иконок + превью SVG (IconPicker);
+ *  - *.tile.openstreetmap.org — тайлы Leaflet (DeliveryMap).
+ */
+function apiCspOrigins(): string[] {
+  const base = process.env.NUXT_PUBLIC_API_BASE_URL ?? '';
+  if (!base) return [];
+  try {
+    const url = new URL(base);
+    const scheme = url.protocol === 'https:' ? 'https:' : 'http:';
+    const ws = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    return [`${scheme}//${url.host}`, `${ws}//${url.host}`];
+  } catch {
+    return [];
+  }
+}
+
+function buildSecurityHeaders(): Record<string, string> {
+  const apiOrigins = apiCspOrigins();
+  const connectSrc = ["'self'", 'https://api.iconify.design', ...apiOrigins].join(' ');
+  return {
+    'Content-Security-Policy': [
+      "default-src 'self'",
+      // 'unsafe-inline' для script вынужден: Nuxt SSR всегда рендерит инлайн-скрипт
+      // window.__NUXT__.config (контент зависит от runtime-config → hash не стабилен)
+      // + FOUC-скрипт темы (app.vue). Строгая CSP с nonce — отдельная задача
+      // (nitro-плагин/nuxt-security); здесь блокируем загрузку ЧУЖИХ скриптов.
+      "script-src 'self' 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob: https://api.iconify.design https://*.tile.openstreetmap.org",
+      "font-src 'self' data:",
+      `connect-src ${connectSrc}`,
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "object-src 'none'",
+    ].join('; '),
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    // Курьер-PWA использует геолокацию (свой origin); остальное — запрещено.
+    'Permissions-Policy': 'geolocation=(self), camera=(), microphone=(), payment=(), usb=()',
+  };
+}
+
+const securityHeaders = process.env.NODE_ENV === 'production' ? buildSecurityHeaders() : null;
+
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
   devtools: { enabled: false },
@@ -41,6 +92,9 @@ export default defineNuxtConfig({
   vite: {
     plugins: [tailwindcss()],
   },
+
+  // S10: security-заголовки на всех роутах — только production-сборка (см. выше).
+  routeRules: securityHeaders ? { '/**': { headers: securityHeaders } } : {},
 
   app: {
     head: {
