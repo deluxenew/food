@@ -24,6 +24,25 @@ async function loginAsPlatformAdmin(page: Page): Promise<void> {
   await expect(page.getByTestId('platform-nav-billing')).toBeVisible();
 }
 
+/** Выбор в <select> с повтором — защита от гонки гидрации (обработчик change ещё не прикреплён). */
+async function selectUntil(
+  page: Page,
+  testId: string,
+  value: string,
+  check: (timeoutMs: number) => Promise<unknown>,
+): Promise<void> {
+  const deadline = Date.now() + 15_000;
+  for (;;) {
+    await page.getByTestId(testId).selectOption(value).catch(() => undefined);
+    try {
+      await check(2_500);
+      return;
+    } catch {
+      if (Date.now() >= deadline) throw new Error(`selectUntil: ${testId} не применил ${value} за 15s`);
+    }
+  }
+}
+
 /** Клик с повтором — защита от гонки гидрации при открытии действий. */
 async function clickUntil(page: Page, testId: string, appears: (timeoutMs: number) => Promise<unknown>): Promise<void> {
   const deadline = Date.now() + 15_000;
@@ -87,9 +106,10 @@ test('отмена подписки: ConfirmDelete, бейдж «Отменен�
 test('фильтр инвойсов по статусу оставляет только выбранный статус', async ({ page }) => {
   await openBillingPage(page);
 
-  await page.getByTestId('invoices-filter-status').selectOption('PENDING');
+  await selectUntil(page, 'invoices-filter-status', 'PENDING', (timeoutMs) =>
+    expect(invoiceRows(page)).toHaveCount(2, { timeout: timeoutMs }),
+  );
   // Сид: 2 PENDING (demo-shaurma текущий + costroma-grill).
-  await expect(invoiceRows(page)).toHaveCount(2, { timeout: 10_000 });
   // Заголовок колонки «Оплачен» присутствует всегда — проверяем отсутствие в строках.
   await expect(
     page.getByTestId('invoices-table').locator('tbody').getByText('Оплачен', { exact: true }),
@@ -100,7 +120,13 @@ test('фильтр инвойсов по статусу оставляет то�
 test('фильтр инвойсов по тенанту сужает список', async ({ page }) => {
   await openBillingPage(page);
 
-  await page.getByTestId('invoices-filter-tenant').selectOption({ label: 'Кострома Гриль' });
-  await expect(invoiceRows(page)).toHaveCount(1, { timeout: 10_000 });
+  const optionValue = await page
+    .getByTestId('invoices-filter-tenant')
+    .locator('option', { hasText: 'Кострома Гриль' })
+    .getAttribute('value');
+  if (!optionValue) throw new Error('option «Кострома Гриль» не найден');
+  await selectUntil(page, 'invoices-filter-tenant', optionValue, (timeoutMs) =>
+    expect(invoiceRows(page)).toHaveCount(1, { timeout: timeoutMs }),
+  );
   await expect(page.getByTestId('invoices-table')).not.toContainText('Демо Шаурма');
 });
