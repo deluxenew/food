@@ -88,7 +88,11 @@ async function doRefresh(refreshToken?: string): Promise<AuthSession | null> {
       {
         method: 'POST',
         credentials: 'include',
-        headers: { Accept: 'application/json' },
+        headers: {
+          Accept: 'application/json',
+          // S3: CSRF-защита cookie-эндпоинта /auth/refresh (обязательный заголовок).
+          'X-Requested-With': 'XMLHttpRequest',
+        },
       },
     );
     const tokens = body?.data;

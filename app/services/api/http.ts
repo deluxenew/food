@@ -65,6 +65,9 @@ async function rawRequest<T>(path: string, options: ApiRequestOptions, token: st
     Accept: 'application/json',
     // P2-5: трассировка запросов — каждый запрос несёт уникальный X-Request-ID.
     'X-Request-ID': safeUUID(),
+    // S3: CSRF-защита cookie-эндпоинтов backend (refresh/logout требуют этот
+    // заголовок; кастомный заголовок чужой origin без CORS-preflight не ставит).
+    'X-Requested-With': 'XMLHttpRequest',
     ...(options.headers ?? {}),
   };
 

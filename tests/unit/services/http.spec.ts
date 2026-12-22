@@ -89,6 +89,15 @@ describe('http (P2-5)', () => {
     expect(fetchMock.mock.calls[0]![1]).toMatchObject({ credentials: 'include' });
   });
 
+  it('S3: X-Requested-With — CSRF-защита cookie-эндпоинтов backend', async () => {
+    await apiFetch('/orders');
+    await apiFetch('/auth/logout', { method: 'POST' });
+    const first = fetchMock.mock.calls[0]![1]['headers'] as Record<string, string>;
+    const second = fetchMock.mock.calls[1]![1]['headers'] as Record<string, string>;
+    expect(first['X-Requested-With']).toBe('XMLHttpRequest');
+    expect(second['X-Requested-With']).toBe('XMLHttpRequest');
+  });
+
   it('N8+R3-1: GET — retry 1 + явный retryStatusCodes/retryDelay; мутации — retry 0', async () => {
     await apiFetch('/orders');
     expect(fetchMock.mock.calls[0]![1]).toMatchObject({

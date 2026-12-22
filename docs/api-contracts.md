@@ -21,7 +21,9 @@
 - 401 (только client): один refresh через `refreshAccessToken` с refresh-локом,
   повтор; refresh не удался — нормализованная ошибка. На SSR 401 не ретраится.
   S3: refresh — POST `/auth/refresh` **без тела** с `credentials: 'include'`
-  (токен прикладывает браузер из httpOnly-cookie backend `refresh_token`).
+  (токен прикладывает браузер из httpOnly-cookie backend `refresh_token`) и
+  заголовком `X-Requested-With` (CSRF-guard backend: заголовок обязателен на
+  refresh/logout; тот же заголовок стоит на всех запросах `rawRequest`).
 - Деньги — **целые копейки** (`MoneyCents`), на wire часто строки (`mapMoney`).
 - Даты — ISO 8601.
 - Идемпотентность: `Idempotency-Key` (POST /orders, POST /payments).

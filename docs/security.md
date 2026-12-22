@@ -49,8 +49,12 @@ production (`import.meta.env.PROD`) — в dev по http secure-флаг лом�
       всю семью;
     - `SameSite=Lax` на backend-cookie ограничивает CSRF-отправку с чужих сайтов;
     - токены нигде не логируются (проверено: `console.*` не печатает токены).
-2. **CSRF на `/auth/refresh`/`/auth/logout`.** Закрыто: `SameSite=Lax` — браузер
-   не прикладывает cookie к cross-site POST; оба эндпоинта идемпотентно-безопасны.
+2. **CSRF на `/auth/refresh`/`/auth/logout`.** Закрыто в глубину (S3-доводка):
+   backend-CSRF-guard требует на этих эндпоинтах кастомный заголовок
+   `X-Requested-With` и сверяет присланный `Origin` с CORS-whitelist (403 иначе);
+   `SameSite=Lax` на backend-cookie отсекает cross-site POST на уровне браузера.
+   Фронтенд ставит `X-Requested-With` на все API-запросы (`rawRequest`) и на
+   refresh (`doRefresh`) — mock-режим не затронут (не ходит в real HTTP).
 3. **Инъекция в заголовок `X-Tenant-Slug`.**Slug проходит `isValidTenantSlug`
    (2..63, `[a-z0-9-]`) и в резолвере, и перед установкой заголовка в `http.ts`.
 4. **Перечисление аккаунтов.** Закрыто (S4, backend): `POST /auth/password-request`
