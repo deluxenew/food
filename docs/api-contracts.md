@@ -35,7 +35,7 @@
 | `POST /auth/login` | `{ email \| phone, password }` (ровно одно поле) | `BackendTokenPayload`; refresh — httpOnly-cookie `refresh_token` (S3: тела без токена) |
 | `POST /auth/register` | `{ email, password, name, tenant: { slug, name } }` | `BackendTokenPayload` (refresh — cookie, S3) |
 | `POST /auth/customer-register?tenant=<slug>` | `{ name, email, phone, password }` | `BackendTokenPayload` (refresh — cookie, S3) |
-| `POST /auth/password-request` | `{ identifier }` (email или телефон) | `PasswordResetRequestResult` |
+| `POST /auth/password-request` | `{ identifier }` (email или телефон) | `PasswordResetRequestResult`; **S4**: real-режим — нейтральный `{message}` (201 при любом исходе, email не раскрывается); mock — `{message, token}` для демо-сценария |
 | `POST /auth/password-reset` | `{ token, password }` | `{ message }` |
 | `POST /auth/logout` | тело пустое (S3: токен — httpOnly-cookie) | 201 с пустым телом (дефолт Nest) |
 | `GET /auth/me` | — | `{ user: BackendAuthUser, plan }` |
