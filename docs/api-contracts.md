@@ -34,8 +34,8 @@
 
 | Метод и путь | Тело / query | Ответ |
 |---|---|---|
-| `POST /auth/login` | `{ email \| phone, password }` (ровно одно поле) | `BackendTokenPayload`; refresh — httpOnly-cookie `refresh_token` (S3: тела без токена) |
-| `POST /auth/register` | `{ email, password, name, tenant: { slug, name } }` | `BackendTokenPayload` (refresh — cookie, S3) |
+| `POST /auth/login` | `{ email \| phone, password }` (ровно одно поле) | `BackendTokenPayload`; refresh — httpOnly-cookie `refresh_token` (S3: тела без токена). **S5**: 5 неудач на identifier → lock 15 мин → `429 RATE_LIMITED` (даже с верным паролем); IP-лимит 10/мин |
+| `POST /auth/register` | `{ email, password, name, tenant: { slug, name } }` | `BackendTokenPayload` (refresh — cookie, S3). **S6**: IP-лимит 3/час → `429 RATE_LIMITED` на 4-й регистрации |
 | `POST /auth/customer-register?tenant=<slug>` | `{ name, email, phone, password }` | `BackendTokenPayload` (refresh — cookie, S3) |
 | `POST /auth/password-request` | `{ identifier }` (email или телефон) | `PasswordResetRequestResult`; **S4**: real-режим — нейтральный `{message}` (201 при любом исходе, email не раскрывается); mock — `{message, token}` для демо-сценария |
 | `POST /auth/password-reset` | `{ token, password }` | `{ message }` |
