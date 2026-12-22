@@ -11,7 +11,10 @@ interface FavoritesState {
   loading: boolean;
 }
 
-export const useFavoritesStore = defineStore('favorites', {
+// Двухшаговое объявление: mlly (автоимпорты Nuxt) при `export const ... =
+// defineStore({ ... })` ошибочно вычитывает `actions` как второй export —
+// отсюда предупреждение Duplicated imports "actions" (R1.4c).
+const favoritesStore = defineStore('favorites', {
   state: (): FavoritesState => ({ items: [], loadedFor: null, loading: false }),
 
   actions: {
@@ -86,3 +89,5 @@ export const useFavoritesStore = defineStore('favorites', {
     },
   },
 });
+
+export const useFavoritesStore = favoritesStore;

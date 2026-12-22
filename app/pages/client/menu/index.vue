@@ -22,9 +22,23 @@ const menu = useMenu(tenantSlug);
 const mockMode = isMockMode();
 await useAsyncData(computed(() => `menu:${tenantSlug.value}`), async () => {
   if (!tenantSlug.value) return false;
-  await menu.loadAll();
+  // Mock-режим: SSR отдаёт дефолты модуля, а клиентская догрузка из
+  // sessionStorage откладывается до onMounted — иначе loadAll() выставляет
+  // store.loading=true ещё в setup при гидрации → hydration node mismatch.
+  if (import.meta.server) await menu.loadAll();
   return true;
 }, { getCachedData: mockMode ? () => undefined : undefined });
+
+if (mockMode) {
+  const hydrated = ref(false);
+  onMounted(() => {
+    hydrated.value = true;
+    void menu.loadAll();
+  });
+  watch(tenantSlug, () => {
+    if (hydrated.value) void menu.loadAll();
+  });
+}
 
 const search = ref('');
 const activeCategoryId = ref<string | null>(null);

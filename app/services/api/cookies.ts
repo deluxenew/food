@@ -104,16 +104,20 @@ export function writeSessionCookie(session: AuthSession | null): void {
   }).value = refreshBody;
 }
 
-/** Читает tenant-slug из cookie. */
+/**
+ * Читает tenant-slug из cookie. Без `default`: на SSR useCookie с default
+ * выставлял бы `Set-Cookie: sp_tenant_slug=null`, а следом loadBySlug —
+ * `sp_tenant_slug=demo-shaurma` → NUXT_E7006 (перезапись cookie в одном SSR).
+ */
 export function readTenantCookie(): string | null {
   try {
-    return useCookie<string | null>(TENANT_COOKIE, { default: () => null }).value;
+    return useCookie<string | null>(TENANT_COOKIE).value ?? null;
   } catch {
     return null;
   }
 }
 
-/** Записывает/очищает cookie tenant-slug. */
+/** Записывает/очищает cookie tenant-slug (null → удаление cookie). */
 export function writeTenantCookie(slug: string | null): void {
-  useCookie<string | null>(TENANT_COOKIE, { default: () => null }).value = slug;
+  useCookie<string | null>(TENANT_COOKIE).value = slug;
 }

@@ -10,7 +10,10 @@ interface AddressesState {
   loading: boolean;
 }
 
-export const useAddressesStore = defineStore('addresses', {
+// Двухшаговое объявление: mlly (автоимпорты Nuxt) при `export const ... =
+// defineStore({ ... })` ошибочно вычитывает `actions` как второй export —
+// отсюда предупреждение Duplicated imports "actions" (R1.4c).
+const addressesStore = defineStore('addresses', {
   state: (): AddressesState => ({ items: [], loadedFor: null, loading: false }),
 
   actions: {
@@ -61,3 +64,5 @@ export const useAddressesStore = defineStore('addresses', {
     },
   },
 });
+
+export const useAddressesStore = addressesStore;
