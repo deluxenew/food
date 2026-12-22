@@ -62,6 +62,12 @@ production (`import.meta.env.PROD`) — в dev по http secure-флаг лом�
    найден/не найден/без почты), email не раскрывается. Mock-режим сознательно
    сохраняет демо-поведение (токен в ответе, ошибка «аккаунт не найден») — мок не
    граница безопасности; e2e живут в mock.
+5. **Stored XSS через рекламные креативы.** Закрыто в глубину (S7): backend-DTO
+   (`creativeCreateSchema`) пропускает только `http:`/`https:` для `imageUrl`/`ctaUrl`
+   (`javascript:`/`data:` → 422); frontend рендерит `targetUrl` креативов через
+   `safeExternalUrl()` (`app/utils/safe-url.ts`) — внутренние relative-маршруты
+   и http/https, остальное (javascript:/data:/protocol-relative) ссылку не рендерит;
+   `rel="noopener noreferrer"` на ссылках `target="_blank"`.
 
 ## CSP в production
 

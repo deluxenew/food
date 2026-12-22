@@ -13,7 +13,7 @@
         Получить ссылку привязки
       </AppButton>
       <div v-if="linkUrl" class="mt-3 flex flex-col items-start gap-2">
-        <a :href="linkUrl" target="_blank" rel="noreferrer" class="break-all text-sm text-brand" data-testid="telegram-link-url">
+        <a :href="linkUrl" target="_blank" rel="noopener noreferrer" class="break-all text-sm text-brand" data-testid="telegram-link-url">
           {{ linkUrl }}
         </a>
         <img v-if="qrSrc" :src="qrSrc" alt="QR-код ссылки привязки Telegram" width="180" height="180" data-testid="telegram-qr" />

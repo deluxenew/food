@@ -6,8 +6,8 @@
         <p v-if="creative.description" class="mt-0.5 text-xs text-ink-2">{{ creative.description }}</p>
       </div>
       <a
-        v-if="creative.targetUrl"
-        :href="creative.targetUrl"
+        v-if="safeTargetUrl"
+        :href="safeTargetUrl"
         class="btn btn-primary btn-sm shrink-0"
         @click="emit('click', creative.id)"
       >
@@ -18,13 +18,18 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue';
 import type { AdCreative } from '../../../types/domains/ads';
+import { safeExternalUrl } from '../../../utils/safe-url';
 
-defineProps<{
+const props = defineProps<{
   creative: AdCreative;
 }>();
 
 const emit = defineEmits<{
   click: [campaignId: string];
 }>();
+
+// S7: targetUrl фильтруется — javascript:/data: не рендерятся (stored XSS).
+const safeTargetUrl = computed(() => safeExternalUrl(props.creative.targetUrl));
 </script>
