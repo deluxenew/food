@@ -245,19 +245,6 @@ export const menuApi = {
     return result;
   },
 
-  /** Фото товара: multipart → абсолютный URL (mock — data URL). */
-  async adminUploadPhoto(tenantSlug: string, file: File): Promise<string> {
-    if (isMockMode()) return menuRepository.uploadPhoto(file);
-    const form = new FormData();
-    form.append('file', file);
-    const result = await apiFetch<{ url: string }>('/admin/menu/uploads', {
-      tenantSlug,
-      method: 'POST',
-      body: form,
-    });
-    return result.url;
-  },
-
   async adminCreateModifier(tenantSlug: string, productId: string, payload: ModifierPayload): Promise<ModifierGroup> {
     if (isMockMode()) return menuRepository.createModifier(productId, payload);
     const row = await apiFetch<BackendAdminModifierRow>(`/admin/menu/products/${encodeURIComponent(productId)}/modifiers`, {

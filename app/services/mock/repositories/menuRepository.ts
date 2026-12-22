@@ -12,6 +12,7 @@ import type {
 } from '../../../types/domains/menu';
 import { categories } from '../data/categories';
 import { findModifierGroups, modifierGroups, products } from '../data/products';
+import { filesRepository } from './filesRepository';
 import { MockNotFoundError, simulateLatency } from '../mockMode';
 import { safeUUID } from '../../../utils/uuid';
 
@@ -75,6 +76,17 @@ function assertOldPrice(priceCents: number, oldPriceCents: number | null): void 
   if (oldPriceCents !== null && oldPriceCents <= priceCents) {
     throw new Error('Старая цена должна быть больше текущей');
   }
+}
+
+/**
+ * Семантика payload.imageId (parity resolveImageUrl backend): undefined →
+ * imageUrl из payload; null → очистить; uuid → URL живого файла
+ * (filesRepository.resolveUrl, нет/чужой → 422 VALIDATION_ERROR {imageId}).
+ */
+async function resolvePayloadImageUrl(tenantSlug: string, payload: ProductPayload): Promise<string | null> {
+  if (payload.imageId === undefined) return payload.imageUrl ?? null;
+  if (payload.imageId === null) return null;
+  return filesRepository.resolveUrl(tenantSlug, payload.imageId);
 }
 
 /* Чтения возвращают КОПИИ объектов (parity с HTTP): backend всегда отдаёт
@@ -243,7 +255,7 @@ export const menuRepository = {
       slug: payload.slug,
       name: payload.name,
       description: payload.description ?? null,
-      imageUrl: payload.imageUrl ?? null,
+      imageUrl: await resolvePayloadImageUrl(tenantSlug, payload),
       icon: payload.icon,
       basePrice: payload.priceCents,
       oldPrice: payload.oldPriceCents,
@@ -276,7 +288,7 @@ export const menuRepository = {
     product.name = payload.name;
     product.slug = payload.slug;
     product.description = payload.description ?? null;
-    product.imageUrl = payload.imageUrl ?? null;
+    product.imageUrl = await resolvePayloadImageUrl(tenantSlug, payload);
     product.icon = payload.icon;
     product.basePrice = payload.priceCents;
     product.oldPrice = payload.oldPriceCents;
@@ -415,16 +427,5 @@ export const menuRepository = {
     group.options.splice(index, 1);
     persist();
     return { id: optionId, deleted: true };
-  },
-
-  /** Фото: data URL (real-режим отдаёт абсолютный URL backend). */
-  async uploadPhoto(file: File): Promise<string> {
-    await simulateLatency(300);
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(new Error('Не удалось прочитать файл'));
-      reader.readAsDataURL(file);
-    });
   },
 };

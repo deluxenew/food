@@ -55,7 +55,6 @@ export function useMenuAdmin(tenantSlug: MaybeRefOrGetter<string>) {
     createProduct: (payload: ProductPayload): Promise<boolean> => store.adminCreateProduct(slugNow(), payload),
     updateProduct: (id: string, payload: ProductPayload): Promise<boolean> => store.adminUpdateProduct(slugNow(), id, payload),
     deleteProduct: (id: string): Promise<boolean> => store.adminDeleteProduct(slugNow(), id),
-    uploadPhoto: (file: File): Promise<string | null> => store.adminUploadPhoto(slugNow(), file),
 
     createModifier: (productId: string, payload: ModifierPayload): Promise<boolean> => store.adminCreateModifier(slugNow(), productId, payload),
     updateModifier: (id: string, payload: ModifierPayload): Promise<boolean> => store.adminUpdateModifier(slugNow(), id, payload),

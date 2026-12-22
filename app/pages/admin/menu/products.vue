@@ -135,7 +135,7 @@ async function onDelete(): Promise<void> {
         :product="editing"
         :categories="admin.categories.value"
         :saving="admin.saving.value"
-        :upload-photo="admin.uploadPhoto"
+        :tenant-slug="tenantStore.slug ?? ''"
         @submit="onSubmit"
         @cancel="closeForm"
       />

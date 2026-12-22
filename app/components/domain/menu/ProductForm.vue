@@ -115,12 +115,13 @@
       </div>
 
       <template v-if="mediaTab === 'photo'">
-        <input
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          data-testid="product-photo"
-          class="text-sm text-ink-2"
-          @change="onPhotoChange"
+        <!-- Фаза 4: загрузка через реестр файлов (filesApi.upload, категория
+             «menu»); форма владеет imageUrl/imageId, пикер — только загрузкой. -->
+        <ImagePicker
+          :tenant-slug="tenantSlug"
+          input-test-id="product-photo"
+          @selected="onPhotoSelected"
+          @error="onPhotoError"
         />
         <img
           v-if="imageUrl"
@@ -164,6 +165,7 @@ import { computed, ref, watch } from 'vue';
 import { isValidMenuSlug, slugify } from '../../../utils/slugify';
 import { formatAmount, toCents } from '../../../utils/money';
 import type { Category, Product, ProductPayload } from '../../../types/domains/menu';
+import type { FileRecord } from '../../../types/domains/files';
 
 /* Лимиты mirror'ятся с backend DTO (menu.dto.ts): name ≤200, description ≤2000,
  * prepTime 1–180, weight/calories — положительные целые, tags ≤20 × ≤50. */
@@ -181,10 +183,10 @@ const props = withDefaults(
     product?: Product | null;
     categories: Category[];
     saving?: boolean;
-    /** Загрузка фото (multipart → URL); прокидывается из useMenuAdmin().uploadPhoto. */
-    uploadPhoto?: (file: File) => Promise<string | null>;
+    /** Тенант-владелец загружаемых фото (ImagePicker → filesApi.upload). */
+    tenantSlug?: string;
   }>(),
-  { product: null, saving: false },
+  { product: null, saving: false, tenantSlug: '' },
 );
 
 const emit = defineEmits<{
@@ -213,6 +215,11 @@ const sortOrderInput = ref(String(props.product?.sortOrder ?? 0));
 const tagsInput = ref((props.product?.tags ?? []).join(', '));
 const isAvailable = ref(props.product ? !props.product.isStopList : true);
 const imageUrl = ref<string | null>(props.product?.imageUrl ?? null);
+/**
+ * uuid свежей загрузки в этой сессии формы (фаза 4): backend резолвит его
+ * в URL живого файла; null (не загружали) → в payload не уходит (не менять).
+ */
+const imageId = ref<string | null>(null);
 /** Иконка (A6): независима от фото; пикер выдаёт только валидные имена subset. */
 const icon = ref<string | null>(props.product?.icon ?? null);
 /** Вкладка медиа-блока: «Фото» (загрузка, не меняется) или «Иконка» (пикер). */
@@ -246,25 +253,16 @@ function parseOptionalPositiveInt(raw: string, fieldName: string): { value: numb
   return { value: parsed };
 }
 
-/** Фото: multipart → URL; превью рендерится сразу, ошибка — под полем. */
-async function onPhotoChange(event: Event): Promise<void> {
+/** Фото (фаза 4): ImagePicker загрузил файл в реестр → превью + imageId в payload. */
+function onPhotoSelected(record: FileRecord): void {
   photoError.value = null;
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  if (!file) return;
-  if (!props.uploadPhoto) {
-    photoError.value = 'Загрузка фото недоступна';
-    return;
-  }
-  try {
-    const url = await props.uploadPhoto(file);
-    if (url) imageUrl.value = url;
-    else photoError.value = 'Не удалось загрузить фото';
-  } catch {
-    photoError.value = 'Не удалось загрузить фото';
-  } finally {
-    input.value = '';
-  }
+  imageUrl.value = record.url;
+  imageId.value = record.id;
+}
+
+/** Ошибка загрузки фото (413/415 и пр.) — текст под полем; null — сброс. */
+function onPhotoError(message: string | null): void {
+  photoError.value = message;
 }
 
 function onSubmit(): void {
@@ -347,6 +345,8 @@ function onSubmit(): void {
     priceCents,
     oldPriceCents,
     imageUrl: imageUrl.value,
+    // undefined (не загружали) — backend не трогает фото; uuid — резолвит его.
+    imageId: imageId.value ?? undefined,
     // Строка — установить, null — очистить (backend patch-семантика, mappers).
     icon: icon.value,
     preparationTimeMin: prepTime,

@@ -8,9 +8,10 @@ import type { Category, CategoryPayload, Product, ProductPayload } from '../../.
 
 /**
  * A6: icon в payload форм категории/товара. UI-компоненты форм — стабы
- * (AppInput/AppButton/AppModal/AppIcon/IconPicker): проверяется payload,
- * не рендер. Компоненты из шаблона резолвятся через global.components
- * (в vitest нет авто-import Nuxt).
+ * (AppInput/AppButton/AppModal/AppIcon/IconPicker/ImagePicker): проверяется
+ * payload, не рендер. Компоненты из шаблона резолвятся через global.components
+ * (в vitest нет авто-import Nuxt). ImagePicker закрыт фазой 4: загрузка фото
+ * — через filesApi (мок в image-picker.spec.ts), здесь — только payload.
  */
 
 /** Значение, которое «пикер» эмитит при клике (меняется per-тест). */
@@ -71,6 +72,19 @@ const IconPickerStub = defineComponent({
   },
 });
 
+/** ImagePicker (фаза 4): загрузка фото — вне объёма этого спека. */
+const ImagePickerStub = defineComponent({
+  name: 'ImagePicker',
+  props: {
+    tenantSlug: { type: String, default: '' },
+    inputTestId: { type: String, default: undefined },
+  },
+  emits: ['selected', 'error'],
+  setup() {
+    return () => h('span', { 'data-testid': 'image-picker-stub' });
+  },
+});
+
 const globals = {
   components: {
     AppInput: FieldStub,
@@ -79,6 +93,7 @@ const globals = {
     AppModal: ModalStub,
     AppIcon: IconStub,
     IconPicker: IconPickerStub,
+    ImagePicker: ImagePickerStub,
   },
 };
 
@@ -183,6 +198,8 @@ describe('ProductForm: icon и imageUrl независимы в payload', () => 
     const payload = submitted<ProductPayload>(wrapper);
     expect(payload.icon).toBe('fluent-emoji:burrito');
     expect(payload.imageUrl).toBe('https://cdn/img.png');
+    // Свежей загрузки нет → imageId не отправляется (backend фото не трогает).
+    expect(payload.imageId).toBeUndefined();
   });
 
   it('создание: вкладка «Иконка» → выбор → payload содержит icon и null imageUrl', async () => {

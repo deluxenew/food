@@ -199,20 +199,6 @@ export const useMenuStore = defineStore('menu', {
       return runAdminMutation(this, tenantSlug, () => menuApi.adminDeleteProduct(tenantSlug, id), 'Не удалось удалить товар');
     },
 
-    /** Фото: возвращает URL (null — ошибка, текст в adminError). */
-    async adminUploadPhoto(tenantSlug: string, file: File): Promise<string | null> {
-      this.adminSaving = true;
-      this.adminError = null;
-      try {
-        return await menuApi.adminUploadPhoto(tenantSlug, file);
-      } catch (error) {
-        this.adminError = error instanceof Error ? error.message : 'Не удалось загрузить фото';
-        return null;
-      } finally {
-        this.adminSaving = false;
-      }
-    },
-
     async adminCreateModifier(tenantSlug: string, productId: string, payload: ModifierPayload): Promise<boolean> {
       return runAdminMutation(this, tenantSlug, () => menuApi.adminCreateModifier(tenantSlug, productId, payload), 'Не удалось создать модификатор');
     },

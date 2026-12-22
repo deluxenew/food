@@ -61,6 +61,7 @@ const navGroups: NavItem[] = [
   { key: 'menu-categories', title: 'Категории', to: '/admin/menu/categories', icon: '🗂' },
   { key: 'menu-products', title: 'Товары', to: '/admin/menu/products', icon: '🌯' },
   { key: 'menu-modifiers', title: 'Модификаторы', to: '/admin/menu/modifiers', icon: '🧩' },
+  { key: 'files', title: 'Файлы', to: '/admin/files', icon: '🖼' },
   { key: 'orders', title: 'Заказы', to: '/admin/orders', icon: '🧾' },
   { key: 'queue', title: 'Очередь кухни', to: '/admin/queue', icon: '🔥' },
   { key: 'delivery-couriers', title: 'Курьеры', to: '/admin/delivery/couriers', icon: '🚴' },
