@@ -46,4 +46,8 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
+      # Прогон заголовков (playwright.preview.config.ts) поднимает `nuxt preview`
+      # и требует .output — без build-шага webServer падает с exit code 1.
+      - run: npm run build
+
       - run: npm run test:e2e
