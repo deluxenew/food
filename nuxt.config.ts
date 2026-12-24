@@ -6,7 +6,10 @@ import tailwindcss from '@tailwindcss/vite';
  * Origin'ы для CSP запечены на этапе build:
  *  - API — из NUXT_PUBLIC_API_BASE_URL (если абсолютный URL; иначе same-origin);
  *  - api.iconify.design — поиск иконок + превью SVG (IconPicker);
- *  - *.tile.openstreetmap.org — тайлы Leaflet (DeliveryMap).
+ *  - *.tile.openstreetmap.org — тайлы Leaflet (DeliveryMap);
+ *  - storage.yandexcloud.net — публичные URL файлов backend при
+ *    STORAGE_PROVIDER=yandex_cloud (логотипы/фото меню; endpoint — дефолт
+ *    env-схемы backend YANDEX_CLOUD_ENDPOINT).
  */
 function apiCspOrigins(): string[] {
   const base = process.env.NUXT_PUBLIC_API_BASE_URL ?? '';
@@ -33,7 +36,7 @@ function buildSecurityHeaders(): Record<string, string> {
       // (nitro-плагин/nuxt-security); здесь блокируем загрузку ЧУЖИХ скриптов.
       "script-src 'self' 'unsafe-inline'",
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob: https://api.iconify.design https://*.tile.openstreetmap.org",
+      "img-src 'self' data: blob: https://api.iconify.design https://*.tile.openstreetmap.org https://storage.yandexcloud.net",
       "font-src 'self' data:",
       `connect-src ${connectSrc}`,
       "frame-ancestors 'none'",

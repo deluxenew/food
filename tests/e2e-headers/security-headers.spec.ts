@@ -24,6 +24,8 @@ test.describe('S10: security-заголовки production-сборки', () => 
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain('https://api.iconify.design');
     expect(csp).toContain('*.tile.openstreetmap.org');
+    // Файлы backend (логотипы/фото меню) при STORAGE_PROVIDER=yandex_cloud.
+    expect(csp).toContain('https://storage.yandexcloud.net');
   });
 
   test('T2: вспомогательные заголовки', async ({ request }) => {
