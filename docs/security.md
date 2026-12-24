@@ -109,12 +109,16 @@ production-сборке** (`nuxt build` → `nuxt preview`/node-server; в dev �
 
 - **CSP**: `default-src 'self'; script-src 'self' 'unsafe-inline';
   style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: +
-  https://api.iconify.design + https://*.tile.openstreetmap.org; font-src 'self'
+  https://api.iconify.design + https://*.tile.openstreetmap.org +
+  https://storage.yandexcloud.net; font-src 'self'
   data:; connect-src 'self' + https://api.iconify.design + API-origin;
   frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`.
   API-origin запечена на этапе build из `NUXT_PUBLIC_API_BASE_URL` (если задан
   абсолютный URL — в connect-src добавляются его http/ws-origin'ы; если пуст —
-  same-origin). Чужие внешние скрипты блокируются; `'unsafe-inline'` для script —
+  same-origin). `storage.yandexcloud.net` в img-src — публичные URL файлов
+  backend при `STORAGE_PROVIDER=yandex_cloud` (логотипы/фото меню; endpoint —
+  дефолт env-схемы backend `YANDEX_CLOUD_ENDPOINT`). Чужие внешние скрипты
+  блокируются; `'unsafe-inline'` для script —
   вынужденная компромиссная мера: Nuxt SSR всегда рендерит инлайн
   `window.__NUXT__.config` (контент зависит от runtime-config → hash нестабилен)
   и FOUC-скрипт темы. Строгая CSP с nonce (nitro-плагин/nuxt-security) —
