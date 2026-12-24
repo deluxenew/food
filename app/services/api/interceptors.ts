@@ -111,7 +111,12 @@ async function doRefresh(refreshToken?: string): Promise<AuthSession | null> {
   }
 }
 
-/** Нормализует ошибку $fetch в единый ApiError (backend-конверт {error:{...}}). */
+/**
+ * Нормализует ошибку $fetch в единый ApiError (backend-конверт {error:{...}}).
+ * Возвращает экземпляр Error с полями code/status/details: сторы получают
+ * читаемое сообщение backend через `instanceof Error ? error.message`, а
+ * duck-typing-потребители (readStatus, profile-validation) сохраняют поля.
+ */
 export function toApiError(error: unknown): ApiError {
   if (typeof error === 'object' && error !== null) {
     const candidate = error as {
@@ -135,12 +140,11 @@ export function toApiError(error: unknown): ApiError {
     if (status === 403 && /^[A-Za-z]/.test(message)) {
       message = 'Недостаточно прав для выполнения действия';
     }
-    return {
+    return Object.assign(new Error(message), {
       code: envelope?.code ?? candidate.data?.code ?? (status ? `HTTP_${status}` : 'UNKNOWN_ERROR'),
-      message,
       status,
       details: envelope?.details ?? candidate.data?.details,
-    };
+    });
   }
-  return { code: 'UNKNOWN_ERROR', message: String(error) };
+  return Object.assign(new Error(String(error)), { code: 'UNKNOWN_ERROR' });
 }

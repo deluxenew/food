@@ -61,6 +61,17 @@ describe('toApiError', () => {
     expect(error.code).toBe('UNKNOWN_ERROR');
     expect(error.message).toBe('timeout');
   });
+
+  it('возвращает Error-экземпляр — сторы получают читаемое сообщение', () => {
+    const error = toApiError({
+      status: 403,
+      data: { error: { code: 'FORBIDDEN', message: 'Роль STAFF не имеет доступа' } },
+    });
+    expect(error).toBeInstanceOf(Error);
+    expect(error.message).toBe('Роль STAFF не имеет доступа');
+    expect(error.code).toBe('FORBIDDEN');
+    expect(error.status).toBe(403);
+  });
 });
 
 describe('refreshAccessToken', () => {
