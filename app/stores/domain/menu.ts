@@ -20,7 +20,7 @@ interface MenuState {
   loading: boolean;
   error: string | null;
   filters: ProductFilters;
-  /** Админ-CRUD: индикатор сохранения + ошибка последней мутации. */
+  /** Админ-CRUD: индикатор сохранения + ошибка мутации/загрузки (рендерят admin-страницы). */
   adminSaving: boolean;
   adminError: string | null;
 }
@@ -133,7 +133,9 @@ export const useMenuStore = defineStore('menu', {
       try {
         this.categories = await menuApi.adminListCategories(tenantSlug);
       } catch (error) {
-        this.error = error instanceof Error ? error.message : 'MENU_CATEGORIES_FAILED';
+        // adminError — поле, которое рендерят admin-страницы (в т.ч. RBAC-403
+        // роли STAFF на /admin/menu/*); store.error остаётся для витрины.
+        this.adminError = error instanceof Error ? error.message : 'MENU_CATEGORIES_FAILED';
       }
     },
 
@@ -142,7 +144,7 @@ export const useMenuStore = defineStore('menu', {
       try {
         this.products = await menuApi.adminListProducts(tenantSlug);
       } catch (error) {
-        this.error = error instanceof Error ? error.message : 'MENU_PRODUCTS_FAILED';
+        this.adminError = error instanceof Error ? error.message : 'MENU_PRODUCTS_FAILED';
       } finally {
         this.loading = false;
       }
@@ -163,7 +165,7 @@ export const useMenuStore = defineStore('menu', {
         }
         this.modifierGroups = [...groups.values()];
       } catch (error) {
-        this.error = error instanceof Error ? error.message : 'MENU_MODIFIERS_FAILED';
+        this.adminError = error instanceof Error ? error.message : 'MENU_MODIFIERS_FAILED';
       } finally {
         this.loading = false;
       }
