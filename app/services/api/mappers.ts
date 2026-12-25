@@ -12,6 +12,7 @@ import { slugify } from '../../utils/slugify';
 import type {
   AuthSession,
   AuthUser,
+  ExpectedLoginRole,
   UserRole,
 } from '../../types/domains/auth';
 import type {
@@ -92,7 +93,8 @@ export function mapDate(value: string | Date | null | undefined, fallback = new 
 
 /* ---------------------------------- auth ---------------------------------- */
 
-const ROLE_MAP: Record<string, UserRole> = {
+/** backend-роль `public.users.role` → доменная роль фронтенда. */
+export const EXPECTED_ROLE_TO_USER_ROLE: Record<ExpectedLoginRole, UserRole> = {
   SUPER_ADMIN: 'platform_admin',
   TENANT_OWNER: 'tenant_owner',
   MANAGER: 'tenant_manager',
@@ -102,6 +104,8 @@ const ROLE_MAP: Record<string, UserRole> = {
   COURIER: 'courier',
   CUSTOMER: 'client',
 };
+
+const ROLE_MAP: Record<string, UserRole> = EXPECTED_ROLE_TO_USER_ROLE;
 
 export function mapUserRole(role: string): UserRole {
   return ROLE_MAP[role] ?? 'client';

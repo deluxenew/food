@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import LoginForm from '../../components/domain/auth/LoginForm.vue';
+import RoleLoginLinks from '../../components/domain/auth/RoleLoginLinks.vue';
 import { isMockMode } from '../../services/mock/mockMode';
 
 definePageMeta({ layout: 'blank' });
@@ -11,9 +12,10 @@ const mockMode = isMockMode();
   <div class="w-full">
     <h1 class="mb-1 text-lg font-semibold text-ink-1">Вход для платформы</h1>
     <p class="mb-4 text-sm text-ink-3">SaaS-панель: тенанты, биллинг, аудит.</p>
-    <LoginForm redirect-on-success="/platform/tenants" />
+    <LoginForm expected-role="SUPER_ADMIN" redirect-on-success="/platform/tenants" />
     <p v-if="mockMode" class="mt-3 text-xs text-ink-3">
       Mock-режим: email с префиксом <code>admin@</code> даёт роль платформенного админа.
     </p>
+    <RoleLoginLinks />
   </div>
 </template>

@@ -31,6 +31,7 @@ import { useUiStore } from '../../../stores/ui';
 import { isEmail, isRequired, minLength } from '../../../utils/validators';
 import { resolveStaffLoginTarget, safeRedirectTarget } from '../../../utils/auth-redirect';
 import { isMockMode } from '../../../services/mock/mockMode';
+import type { ExpectedLoginRole } from '../../../types/domains/auth';
 
 const mockMode = isMockMode();
 
@@ -38,6 +39,8 @@ const props = withDefaults(
   defineProps<{
     /** Куда редиректить после входа, если нет query.redirect. */
     redirectOnSuccess?: string;
+    /** Роль экрана входа (backend expectedRole); без неё — легаси-вход. */
+    expectedRole?: ExpectedLoginRole;
   }>(),
   {},
 );
@@ -67,7 +70,11 @@ async function onSubmit(): Promise<void> {
   loading.value = true;
   formError.value = null;
   try {
-    await auth.login({ email: email.value, password: password.value });
+    await auth.login({
+      email: email.value,
+      password: password.value,
+      ...(props.expectedRole ? { expectedRole: props.expectedRole } : {}),
+    });
     uiStore.addToast('Вы вошли в систему', 'success');
     // S16: ?redirect= только внутренние пути (иначе — redirectOnSuccess).
     const rawTarget = safeRedirectTarget(route.query['redirect'], props.redirectOnSuccess ?? '/');

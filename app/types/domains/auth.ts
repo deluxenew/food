@@ -2,6 +2,19 @@ import type { ID, ISODateTime, TenantSlug } from '../common';
 
 export type UserRole = 'client' | 'tenant_owner' | 'tenant_manager' | 'platform_admin' | 'courier';
 
+/**
+ * Ожидаемая роль экрана входа (backend POST /api/v1/auth/login: `expectedRole`).
+ * Enum совпадает с `public.users.role`; при несовпадении backend отдаёт 403
+ * и не выпускает токены.
+ */
+export type ExpectedLoginRole =
+  | 'SUPER_ADMIN'
+  | 'TENANT_OWNER'
+  | 'MANAGER'
+  | 'STAFF'
+  | 'COURIER'
+  | 'CUSTOMER';
+
 export interface AuthUser {
   id: ID;
   name: string;
@@ -39,6 +52,8 @@ export interface LoginRequest {
   email?: string;
   phone?: string;
   password: string;
+  /** Роль экрана входа; без неё — легаси-вход без ролевого гейта. */
+  expectedRole?: ExpectedLoginRole;
 }
 
 export interface RegisterRequest {

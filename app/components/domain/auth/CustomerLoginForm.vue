@@ -55,6 +55,7 @@ import { useUiStore } from '../../../stores/ui';
 import { isEmail, isPhone } from '../../../utils/validators';
 import { safeRedirectTarget } from '../../../utils/auth-redirect';
 import { isMockMode } from '../../../services/mock/mockMode';
+import type { LoginRequest } from '../../../types/domains/auth';
 import OtpLoginForm from './OtpLoginForm.vue';
 
 const mockMode = isMockMode();
@@ -93,9 +94,9 @@ async function onSubmit(): Promise<void> {
   if (errors.identifier || errors.password) return;
 
   // Backend-контракт: ^\+?[0-9]{10,15}$ — убираем пробелы/дефисы/скобки, сохраняем «+».
-  const loginPayload = isEmailLike
-    ? { email: raw, password: password.value }
-    : { phone: raw.replace(/[\s()-]/g, ''), password: password.value };
+  const loginPayload: LoginRequest = isEmailLike
+    ? { email: raw, password: password.value, expectedRole: 'CUSTOMER' }
+    : { phone: raw.replace(/[\s()-]/g, ''), password: password.value, expectedRole: 'CUSTOMER' };
 
   loading.value = true;
   formError.value = null;

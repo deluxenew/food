@@ -21,10 +21,11 @@ import type {
 export const authApi = {
   async login(input: LoginRequest): Promise<AuthSession> {
     if (isMockMode()) return authRepository.login(input);
-    // Backend принимает email ИЛИ телефон (ровно одно из полей).
-    const body = input.email
+    // Backend принимает email ИЛИ телефон (ровно одно из полей) + опциональный expectedRole.
+    const body: Record<string, unknown> = input.email
       ? { email: input.email, password: input.password }
       : { phone: input.phone, password: input.password };
+    if (input.expectedRole) body.expectedRole = input.expectedRole;
     const payload = await apiFetch<BackendTokenPayload>('/auth/login', { method: 'POST', body });
     return buildSession(payload);
   },

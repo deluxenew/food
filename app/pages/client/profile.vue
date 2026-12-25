@@ -13,6 +13,7 @@
 import { useAuthStore } from '../../stores/auth';
 import { useUiStore } from '../../stores/ui';
 import { useTheme } from '../../composables/useTheme';
+import RoleLoginLinks from '../../components/domain/auth/RoleLoginLinks.vue';
 import { initials } from '../../utils/formatters';
 import {
   mapAvatarUploadError,
@@ -333,6 +334,7 @@ async function onSubmitPassword(): Promise<void> {
           <NuxtLink to="/client/register" class="btn btn-secondary btn-sm">Регистрация</NuxtLink>
           <NuxtLink to="/admin/login" class="btn btn-ghost btn-sm">Войти как персонал</NuxtLink>
         </div>
+        <RoleLoginLinks />
       </template>
 
       <div class="border-t border-line pt-3">

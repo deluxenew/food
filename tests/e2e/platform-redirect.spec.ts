@@ -2,9 +2,10 @@ import { expect, test } from '@playwright/test';
 import { gotoReady, submitWithRetry } from './helpers';
 
 /**
- * P3-1: ролевой редирект.
+ * P3-1: ролевой редирект + ролевые экраны входа (expectedRole).
  * - platform_admin через /admin/login попадает в platform-зону (не 403);
- * - персонал тенанта через /platform/login — в tenant-зону;
+ * - персонал тенанта через /admin/login — в tenant-зону (/platform/login
+ *   теперь экран только для SUPER_ADMIN);
  * - хаб «/» для platform_admin редиректит в /platform/tenants.
  */
 test('platform_admin через /admin/login редиректит в платформу', async ({ page }) => {
@@ -23,8 +24,8 @@ test('platform_admin через /admin/login редиректит в платф�
   await expect(page.locator('body')).toContainText('Tenants');
 });
 
-test('персонал тенанта через /platform/login редиректит в админку', async ({ page }) => {
-  await gotoReady(page, '/platform/login');
+test('персонал тенанта через /admin/login редиректит в админку', async ({ page }) => {
+  await gotoReady(page, '/admin/login');
   await submitWithRetry(
     page,
     'login-submit',

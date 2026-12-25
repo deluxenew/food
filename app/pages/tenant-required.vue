@@ -2,6 +2,7 @@
 import { tenantsApi } from '../services/api/endpoints/tenants';
 import { useAuthStore } from '../stores/auth';
 import TenantStatusBadge from '../components/domain/tenant/TenantStatusBadge.vue';
+import RoleLoginLinks from '../components/domain/auth/RoleLoginLinks.vue';
 import type { Tenant } from '../types/domains/tenant';
 
 definePageMeta({ layout: 'blank' });
@@ -57,6 +58,7 @@ onMounted(async () => {
         <NuxtLink to="/admin/login" class="btn btn-secondary btn-sm">Войти как персонал</NuxtLink>
         <NuxtLink to="/client/login" class="btn btn-secondary btn-sm">Войти как клиент</NuxtLink>
       </div>
+      <RoleLoginLinks />
     </div>
 
     <p v-else-if="listError" class="mt-4 text-sm text-danger" data-testid="tenant-list-error">{{ listError }}</p>

@@ -4,6 +4,7 @@ import type {
   AuthSession,
   AuthUser,
   CustomerRegisterRequest,
+  ExpectedLoginRole,
   LoginRequest,
   OtpRequestResult,
   PasswordResetRequestResult,
@@ -13,6 +14,7 @@ import type {
   TelegramStatus,
 } from '../../../types/domains/auth';
 import { readSessionCookie, writeSessionCookie } from '../../api/cookies';
+import { EXPECTED_ROLE_TO_USER_ROLE } from '../../api/mappers';
 import { simulateLatency } from '../mockMode';
 
 /**
@@ -149,6 +151,20 @@ function mockApiError(code: string, message: string, status?: number, details?: 
   return error;
 }
 
+/**
+ * Паритет ролевого гейта backend POST /auth/login: после проверки пароля
+ * `user.role === expectedRole`; при несовпадении — 403 FORBIDDEN с читаемым
+ * сообщением (сессия не выдаётся). enum backend мапится в доменную роль
+ * общим маппером (mappers.ts).
+ */
+function assertExpectedRole(user: AuthUser, expectedRole?: ExpectedLoginRole): void {
+  if (!expectedRole) return;
+  const required = EXPECTED_ROLE_TO_USER_ROLE[expectedRole];
+  if (required && user.role !== required) {
+    throw mockApiError('FORBIDDEN', 'Учётная запись не подходит для этого экрана входа', 403);
+  }
+}
+
 /** Регистрирует refresh-токен в реестре (sessionStorage) и возвращает его. */
 function registerRefreshToken(user: AuthUser): string {
   const token = `mock-refresh-${user.id}-${Date.now().toString(36)}`;
@@ -238,7 +254,9 @@ export const authRepository = {
         if (client.password !== input.password) {
           throw new Error('Неверный пароль');
         }
-        return sessionFor(clientToUser(client));
+        const user = clientToUser(client);
+        assertExpectedRole(user, input.expectedRole);
+        return sessionFor(user);
       }
       // Телефон не зарегистрирован — вход невозможен (в отличие от customer-entry).
       if (input.phone) {
@@ -259,7 +277,9 @@ export const authRepository = {
         : email.startsWith('manager@')
           ? 'tenant_manager'
           : 'tenant_owner';
-    return sessionFor(buildUser(email, role));
+    const user = buildUser(email, role);
+    assertExpectedRole(user, input.expectedRole);
+    return sessionFor(user);
   },
 
   async register(input: RegisterRequest): Promise<AuthSession> {

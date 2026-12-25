@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import CustomerLoginForm from '../../components/domain/auth/CustomerLoginForm.vue';
+import RoleLoginLinks from '../../components/domain/auth/RoleLoginLinks.vue';
 
 definePageMeta({ layout: 'client' });
 </script>
 
 <template>
   <div class="mx-auto max-w-md">
-    <h1 class="mb-1 text-xl font-semibold text-ink-1">Вход</h1>
+    <h1 class="mb-1 text-xl font-semibold text-ink-1">Вход для покупателя</h1>
     <p class="mb-4 text-sm text-ink-3">
-      Войдите по email или телефону и паролю аккаунта.
+      Войдите по email или телефону и паролю аккаунта покупателя.
     </p>
     <CustomerLoginForm />
     <p class="mt-3 text-center text-xs text-ink-3">
@@ -18,5 +19,6 @@ definePageMeta({ layout: 'client' });
       Впервые здесь? <NuxtLink to="/client/register" class="text-brand">Зарегистрироваться</NuxtLink>
       · <NuxtLink to="/admin/login" class="text-brand">Вход для персонала</NuxtLink>
     </p>
+    <RoleLoginLinks />
   </div>
 </template>
