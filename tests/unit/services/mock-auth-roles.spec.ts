@@ -24,4 +24,19 @@ describe('mock authRepository.login — роли персонала (N7)', () =>
     expect(session.user.role).toBe('tenant_owner');
     expect(session.user.tenantSlug).toBe('demo-shaurma');
   });
+
+  it('staff@ → tenant_manager (STAFF прижат к tenant_manager в фронтенде)', async () => {
+    const session = await authRepository.login({ email: 'staff@example.local', password: 'password' });
+    expect(session.user.role).toBe('tenant_manager');
+    expect(session.user.tenantSlug).toBe('demo-shaurma');
+  });
+
+  it('staff@example.local проходит expectedRole STAFF (экран входа сотрудника)', async () => {
+    const session = await authRepository.login({
+      email: 'staff@example.local',
+      password: 'password',
+      expectedRole: 'STAFF',
+    });
+    expect(session.user.role).toBe('tenant_manager');
+  });
 });

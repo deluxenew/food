@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import LoginForm from '../../components/domain/auth/LoginForm.vue';
+import LoginForm from '../../../components/domain/auth/LoginForm.vue';
 
 definePageMeta({ layout: 'blank' });
 </script>
