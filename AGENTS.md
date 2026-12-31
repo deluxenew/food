@@ -49,3 +49,18 @@ food (Nuxt 4 frontend) / food-backend (NestJS 11). Работай ТОЛЬКО �
 
 1) Файлы. 2) Решения/отклонения с причинами. 3) Вывод каждой команды гейтов.
 4) Ссылка на зелёный CI. 5) Что НЕ проверено и почему. 6) Какие docs обновлены.
+
+## Контракт ролевых домов после входа
+
+Единый межклиентский контракт «роль backend → каноническая зона → web/Flutter-маршруты»
+живёт в корневом umbrella-репозитории **food-root** (deluxenew/food-root):
+<https://github.com/deluxenew/food-root/blob/main/AGENTS.md> — раздел
+«Контракт ролевых домов». Локально это `../AGENTS.md` относительно корня `frontend/`.
+
+- Web-зеркало контракта: `app/utils/role-home-contract.ts`
+  (`ROLE_HOME_CONTRACT`, `WEB_ROLE_HOME`, `webHomeForBackendRole`).
+- Все ролевые страницы входа (`app/pages/admin/login/*`, `app/pages/courier/login.vue`,
+  `app/pages/platform/login.vue`, `app/pages/client/login.vue`) берут путь после входа
+  из контракта через `webHomeForBackendRole(...)`, без захардкоженных `redirect-on-success`.
+- Контрактные тесты: `tests/unit/utils/role-home-contract.spec.ts` (пути по ролям)
+  и `tests/unit/utils/role-home-pages.spec.ts` (фактическая привязка страниц к контракту).

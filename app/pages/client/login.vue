@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import CustomerLoginForm from '../../components/domain/auth/CustomerLoginForm.vue';
 import RoleLoginLinks from '../../components/domain/auth/RoleLoginLinks.vue';
+import { webHomeForBackendRole } from '../../utils/role-home-contract';
 
 definePageMeta({ layout: 'client' });
+
+// Единый контракт домов: покупатель → витрина /client/menu.
+const homePath = webHomeForBackendRole('CUSTOMER')!;
 </script>
 
 <template>
@@ -11,7 +15,7 @@ definePageMeta({ layout: 'client' });
     <p class="mb-4 text-sm text-ink-3">
       Войдите по email или телефону и паролю аккаунта покупателя.
     </p>
-    <CustomerLoginForm />
+    <CustomerLoginForm :redirect-on-success="homePath" />
     <p class="mt-3 text-center text-xs text-ink-3">
       Забыли пароль? <NuxtLink to="/client/forgot-password" class="text-brand">Восстановить</NuxtLink>
     </p>

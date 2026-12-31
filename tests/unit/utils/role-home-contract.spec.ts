@@ -8,7 +8,7 @@ import {
 } from '../../../app/utils/role-home-contract';
 
 /**
- * Межклиентский контракт домов после входа (food/AGENTS.md,
+ * Межклиентский контракт домов после входа (food-root/AGENTS.md,
  * раздел «Контракт ролевых домов»). Ключ — backend-роль.
  */
 describe('ROLE_HOME_CONTRACT — дома после входа по ролям', () => {

@@ -7,7 +7,8 @@
  * но дом контракта для STAFF — экран заказов точки `/admin/orders`.
  *
  * Канонические зоны и Flutter-маршруты зафиксированы в
- * food/AGENTS.md («Контракт ролевых домов»); Flutter-зеркало —
+ * food-root/AGENTS.md (репозиторий deluxenew/food-root, раздел
+ * «Контракт ролевых домов»); Flutter-зеркало —
  * app/lib/src/router/smart_home.dart (`roleHomeRoute`).
  */
 

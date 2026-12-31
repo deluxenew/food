@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import LoginForm from '../../../components/domain/auth/LoginForm.vue';
+import { webHomeForBackendRole } from '../../../utils/role-home-contract';
 
 definePageMeta({ layout: 'blank' });
+
+// Общий вход персонала: дефолт — зона управления точкой /admin
+// (ролевые экраны owner/manager/staff ведут точнее через свой expected-role).
+const homePath = webHomeForBackendRole('MANAGER')!;
 </script>
 
 <template>
   <div class="w-full">
     <h1 class="mb-1 text-lg font-semibold text-ink-1">Вход для персонала</h1>
     <p class="mb-4 text-sm text-ink-3">Панель тенанта: меню, заказы, кухня, доставка.</p>
-    <LoginForm redirect-on-success="/admin" />
+    <LoginForm :redirect-on-success="homePath" />
     <nav class="mt-3 border-t border-line pt-3" aria-label="Вход для конкретной роли">
       <p class="mb-1 text-xs text-ink-3">Войдите через экран своей роли:</p>
       <ul class="flex flex-wrap gap-x-3 gap-y-1 text-xs">
