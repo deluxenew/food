@@ -12,7 +12,7 @@ const homePath = webHomeForBackendRole('SUPER_ADMIN')!;
 </script>
 
 <template>
-  <div class="w-full">
+  <div class="w-full" data-testid="platform-login">
     <h1 class="mb-1 text-lg font-semibold text-ink-1">Вход для платформы</h1>
     <p class="mb-4 text-sm text-ink-3">SaaS-панель: тенанты, биллинг, аудит.</p>
     <LoginForm expected-role="SUPER_ADMIN" :redirect-on-success="homePath" />

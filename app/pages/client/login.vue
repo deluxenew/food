@@ -10,7 +10,7 @@ const homePath = webHomeForBackendRole('CUSTOMER')!;
 </script>
 
 <template>
-  <div class="mx-auto max-w-md">
+  <div class="mx-auto max-w-md" data-testid="client-login">
     <h1 class="mb-1 text-xl font-semibold text-ink-1">Вход для покупателя</h1>
     <p class="mb-4 text-sm text-ink-3">
       Войдите по email или телефону и паролю аккаунта покупателя.
