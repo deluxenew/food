@@ -190,4 +190,14 @@ export const orderRepository = {
     }
     mockOrderRatings.set(orderId, stars);
   },
+
+  /**
+   * Отзыв о заказе (mock, POST /tenant/reviews): звёзды + необязательный текст.
+   * Повторная отправка разрешена (у backend order_reviews без unique по orderId);
+   * оценка заказа фиксируется, чтобы карточка «уже оценён» работала в UI.
+   */
+  async addReview(orderId: string, rating: number, _text?: string): Promise<void> {
+    await simulateLatency();
+    mockOrderRatings.set(orderId, rating);
+  },
 };

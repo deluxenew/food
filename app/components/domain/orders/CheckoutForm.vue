@@ -23,13 +23,25 @@
 
     <AppInput v-model="values.customerName" label="Имя" data-testid="checkout-name" :error="errors.customerName" />
     <AppInput v-model="values.customerPhone" label="Телефон" placeholder="+7..." data-testid="checkout-phone" :error="errors.customerPhone" />
-    <AppInput
+    <!-- Адрес с геоподсказками: выбор подсказки добавляет координаты (тариф доставки). -->
+    <AddressAutocomplete
       v-if="channel === 'delivery'"
       v-model="values.deliveryAddress"
       label="Адрес доставки"
-      data-testid="checkout-address"
+      test-id="checkout-address"
       :error="errors.deliveryAddress"
+      :invalid="Boolean(errors.deliveryAddress)"
+      @pick="onAddressPick"
+      @clear-coords="onAddressCleared"
     />
+
+    <!-- Предзаказ ко времени: asap (по умолчанию) или пресеты +30м/+1ч/+2ч/+4ч. -->
+    <ScheduleSelector v-model="values.scheduledAt" />
+
+    <!-- QR-контекст: гость сканировал код стола — заказ уйдёт с tableId/tableLabel. -->
+    <p v-if="tableStore.isResolved" class="text-sm text-ink-2" data-testid="checkout-table-note">
+      Заказ за столом «{{ tableStore.label }}»
+    </p>
     <!-- R1.4c: выбор сохранённого адреса и сохранение нового -->
     <div v-if="channel === 'delivery' && auth.isAuthenticated" class="flex flex-col gap-2 rounded-lg border border-line p-3">
       <label class="flex flex-col gap-1 text-sm">
@@ -93,7 +105,10 @@ import { useCart } from '../../../composables/useCart';
 import { useCheckout, type CheckoutFormValues } from '../../../composables/domain/orders/useCheckout';
 import { usePayments } from '../../../composables/domain/payments/usePayments';
 import OtpLoginForm from '../auth/OtpLoginForm.vue';
+import AddressAutocomplete from './AddressAutocomplete.vue';
+import ScheduleSelector from './ScheduleSelector.vue';
 import { useAuthStore } from '../../../stores/auth';
+import { useTableStore } from '../../../stores/table';
 import { useTenantStore } from '../../../stores/tenant';
 import { useAddressesStore } from '../../../stores/addresses';
 import type { AuthSession } from '../../../types/domains/auth';
@@ -111,6 +126,7 @@ const cart = useCart();
 const checkout = useCheckout(() => props.tenantSlug);
 const payments = usePayments(() => props.tenantSlug);
 const auth = useAuthStore();
+const tableStore = useTableStore();
 const tenant = useTenantStore();
 const addresses = useAddressesStore();
 /** R1.4c: выбранный сохранённый адрес и флаг сохранения нового. */
@@ -139,7 +155,22 @@ const values = reactive<CheckoutFormValues>({
   promoCode: '',
   paymentMethodId: '',
   note: '',
+  scheduledAt: null,
+  deliveryLat: null,
+  deliveryLon: null,
 });
+
+/** Геоподсказка: выбор ставит координаты адреса в заказ. */
+function onAddressPick(coords: { lat: number; lon: number }): void {
+  values.deliveryLat = coords.lat;
+  values.deliveryLon = coords.lon;
+}
+
+/** Ручной ввод адреса: координаты сбрасываются (адрес только текстом). */
+function onAddressCleared(): void {
+  values.deliveryLat = null;
+  values.deliveryLon = null;
+}
 const errors = ref<Partial<Record<keyof CheckoutFormValues, string>>>({});
 /** R1.2c: раскрыт ли блок входа по OTP (по умолчанию закрыт — гость оформляет как раньше). */
 const showOtp = ref(false);

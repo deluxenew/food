@@ -217,9 +217,41 @@ uuid — backend резолвит в URL живого файла). Mock — `fil
 | `GET /orders?status=&page=&pageSize=100` | staff; полный список (`ordersApi.list`) ходит по страницам (`meta.hasMore`), потолок 50 страниц |
 | `GET /orders?status=&page=&pageSize=20` | staff; **одна страница** (`ordersApi.listPage`, R3-2 — server-driven пагинация админки): один запрос, `meta {page,pageSize,total,totalPages?,hasMore}`; backend может не отдавать `totalPages` — frontend считает из `total/pageSize`. Mock: `orderRepository.listPage` (slice + та же meta) |
 | `GET /orders/:id` | гость: `?token=<customerAccessToken>`; при 403 frontend ретраит с токеном из localStorage `sp_order_token_<id>` |
-| `POST /orders` | обязателен `Idempotency-Key`; ответ может нести `customerAccessToken` |
+| `POST /orders` | обязателен `Idempotency-Key`; ответ может нести `customerAccessToken`; тело дополнительно несёт `promoCode`, `scheduledAt` (ISO-8601 UTC, окно +15 мин … 7 дней), `tableId`/`tableLabel` (QR-стол), `deliveryAddress {text, lat?, lon?}` — пустые/blank значения в тело не кладутся (`toCreateOrderBody`) |
 | `POST /orders/:id/cancel` | `{ version }` — оптимистичная блокировка |
 | `PATCH /orders/:id/status` | `{ status, version }` — только активные статусы; frontend сам подтягивает `version` через GET, если не передан |
+
+### Топ-5: промо/отзывы/QR-стол/гео/предзаказ
+
+- Промокоды (`endpoints/promotions.ts`): `POST /tenant/promotions/validate`
+  `{code, subtotalKopecks, deliveryFeeKopecks}` → `{valid, code, promotionId,
+  promoCodeId, type, discountKopecks}`; невалидный код → 422 с русским
+  `message` (mock: `promotionRepository`, ставки из единого `PROMO_RATES`).
+  `useCheckout` валидирует до POST; скидка фиксируется в cart, код уходит
+  в `POST /orders.promoCode`.
+- Отзывы (`endpoints/orders.ts` → `ordersApi.submitReview`):
+  `POST /tenant/reviews` `{orderId, rating 1–5, text?, customerName?,
+  orderAccessToken?}` — лента отзывов точки (не рейтинг курьера: legacy
+  `POST /tenant/orders/:id/rating`). Гостевой заказ требует токен заказа
+  (`?token=`/localStorage). Карточка на `/client/orders/:id` — звёзды +
+  необязательный текст (`canReviewOrder`: любой `completed`). Mock:
+  `orderRepository.addReview`.
+- QR-стол (`endpoints/tables.ts`, `stores/table.ts`):
+  `GET /tenant/tables/qr/:token` (публичный, tenant из `X-Tenant-Slug`) →
+  `{tableId, label}`; невалидный/неактивный токен → 404. QR-ссылка backend'а:
+  `/client/menu?tenant=<slug>&table=<token>` — страница меню резолвит токен,
+  показывает баннер (`table-banner`) и пробрасывает `tableId`/`tableLabel`
+  в заказ (store переживает клиентскую навигацию). Mock: `tableRepository`
+  (любой непустой токен → «Стол 7»).
+- Гео-подсказки (`endpoints/geo.ts`): `GET /geo/autocomplete?q=&limit=`
+  (публичный) → `{data: [{label, lat, lon}]}`; q<2 → `[]`, сбой Photon → `[]`.
+  `AddressAutocomplete` (debounce 350 мс) в checkout: выбор ставит подпись +
+  координаты (`deliveryLat`/`deliveryLon` в тело заказа), ручной ввод
+  сбрасывает координаты. Mock: `geoRepository` (детерминированный
+  демо-справочник, офлайн).
+- Предзаказ ко времени (`utils/schedule.ts`, `ScheduleSelector.vue`):
+  пресеты «как можно скорее»/+30 мин/+1 ч/+2 ч/+4 ч (зеркало Flutter
+  `schedule_slot.dart`); «как можно скорее» → `scheduledAt` отсутствует.
 
 ### Кухонная очередь (`endpoints/queue.ts`)
 

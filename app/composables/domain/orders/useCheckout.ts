@@ -3,6 +3,7 @@
 import { toValue, type MaybeRefOrGetter } from 'vue';
 import { useCartStore } from '../../../stores/cart';
 import { useOrdersStore } from '../../../stores/domain/orders';
+import { useTableStore } from '../../../stores/table';
 import { useTenantStore } from '../../../stores/tenant';
 import { promotionsApi } from '../../../services/api/endpoints/promotions';
 import { isPhone, isRequired } from '../../../utils/validators';
@@ -18,6 +19,11 @@ export interface CheckoutFormValues {
   promoCode: string;
   paymentMethodId: string;
   note: string;
+  /** Предзаказ ко времени (ISO-8601 UTC); null/undefined — «как можно скорее». */
+  scheduledAt?: string | null;
+  /** Координаты адреса из геоподсказки; null — адрес только текстом. */
+  deliveryLat?: number | null;
+  deliveryLon?: number | null;
 }
 
 export interface CheckoutValidationResult {
@@ -124,6 +130,7 @@ function readMessage(error: unknown): string | null {
 export function useCheckout(tenantSlug: MaybeRefOrGetter<string>) {
   const cart = useCartStore();
   const orders = useOrdersStore();
+  const table = useTableStore();
   const tenant = useTenantStore();
 
   // Idempotency-Key одной попытки оформления: генерируется на первом submit,
@@ -185,6 +192,14 @@ export function useCheckout(tenantSlug: MaybeRefOrGetter<string>) {
       promoCode: cart.promoCode ?? undefined,
       paymentMethodId: values.paymentMethodId || undefined,
       note: values.note || undefined,
+      // Предзаказ ко времени: ISO-8601 UTC или отсутствие поля (= сейчас).
+      scheduledAt: values.scheduledAt || undefined,
+      // Координаты доставки из геоподсказки (только для канала delivery).
+      deliveryLat: cart.channel === 'delivery' && values.deliveryLat != null ? values.deliveryLat : undefined,
+      deliveryLon: cart.channel === 'delivery' && values.deliveryLon != null ? values.deliveryLon : undefined,
+      // QR-контекст стола: если гость пришёл по QR — заказ привязан к столу.
+      tableId: table.tableId ?? undefined,
+      tableLabel: table.label ?? undefined,
     };
     let order: Order | null;
     try {

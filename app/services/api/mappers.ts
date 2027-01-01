@@ -255,12 +255,21 @@ export function toCreateOrderBody(items: CartItem[], checkout: CheckoutRequest):
     // Промокод уже нормализован cart-store (uppercase); backend сам считает
     // скидку. Blank-строку в тело не кладём (zod min(1) её отверг бы).
     promoCode: checkout.promoCode?.trim() ? checkout.promoCode.trim() : undefined,
+    // Координаты добавляются только при геоподсказке (базовый тариф — text-only).
     deliveryAddress:
       checkout.channel === 'delivery' && checkout.deliveryAddress
-        ? { text: checkout.deliveryAddress }
+        ? {
+            text: checkout.deliveryAddress,
+            ...(checkout.deliveryLat !== undefined ? { lat: checkout.deliveryLat } : {}),
+            ...(checkout.deliveryLon !== undefined ? { lon: checkout.deliveryLon } : {}),
+          }
         : undefined,
     customerName: checkout.customerName,
     customerPhone: checkout.customerPhone,
+    // Предзаказ/QR-стол: пустые/blank значения в тело не кладём (backend zod отверг бы).
+    scheduledAt: checkout.scheduledAt?.trim() || undefined,
+    tableId: checkout.tableId?.trim() || undefined,
+    tableLabel: checkout.tableLabel?.trim() || undefined,
   };
 }
 

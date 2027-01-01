@@ -80,6 +80,24 @@ export interface BackendCreateOrderBody {
   deliveryAddress?: { lat?: number; lon?: number; text?: string };
   customerName?: string;
   customerPhone?: string;
+  /** Предзаказ ко времени: ISO-8601 UTC (backend-окно +15 мин … 7 дней). */
+  scheduledAt?: string;
+  /** QR-заказ за столом (backend DTO orders: tableId uuid + tableLabel ≤40). */
+  tableId?: string;
+  tableLabel?: string;
+}
+
+/** Строка GET /geo/autocomplete (публичные подсказки Photon). */
+export interface BackendGeoSuggestion {
+  label: string;
+  lat: number;
+  lon: number;
+}
+
+/** Строка GET /tenant/tables/qr/:token (публичное разрешение QR-стола). */
+export interface BackendTableQrRow {
+  tableId: string;
+  label: string;
 }
 
 /** Ответ POST /tenant/promotions/validate (см. promotions.service quote). */

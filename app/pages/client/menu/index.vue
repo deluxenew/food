@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useTenantStore } from '../../../stores/tenant';
+import { useTableStore } from '../../../stores/table';
 import { useMenu } from '../../../composables/domain/menu/useMenu';
 import { isMockMode } from '../../../services/mock/mockMode';
 import { applyProductFilters } from '../../../composables/domain/menu/useProductFilters';
@@ -8,7 +9,23 @@ import ProductList from '../../../components/domain/menu/ProductList.vue';
 
 definePageMeta({ layout: 'client' });
 
+const route = useRoute();
 const tenantStore = useTenantStore();
+const tableStore = useTableStore();
+
+// QR-заказ за столом: /client/menu?tenant=<slug>&table=<token> — гость
+// сканирует код; токен разрешается в стол (GET /tenant/tables/qr/:token),
+// контекст переживает навигацию в корзину и уходит в заказ (tableId/tableLabel).
+onMounted(() => {
+  const rawToken = route.query['table'];
+  const token = typeof rawToken === 'string' ? rawToken.trim() : '';
+  const slug = tenantStore.slug;
+  if (!token || !slug) return;
+  // повторно не резолвим тот же стол того же тенанта;
+  // при смене тенанта старый контекст сбрасывается в store.resolve.
+  if (tableStore.isResolved && tableStore.tenantSlug === slug) return;
+  void tableStore.resolve(slug, token);
+});
 const tenantSlug = computed(() => tenantStore.slug ?? '');
 // Getter, а не снимок: slug резолвится в момент вызова (P2-2).
 const menu = useMenu(tenantSlug);
@@ -54,6 +71,23 @@ const filtered = computed(() =>
 
 <template>
   <div class="flex flex-col gap-4">
+    <!-- QR-баннер: гость за столом видит контекст заказа. -->
+    <div
+      v-if="tableStore.isResolved"
+      class="rounded-lg border border-brand bg-surface px-3 py-2 text-sm text-ink-1"
+      data-testid="table-banner"
+    >
+      Заказ за столом <span class="font-semibold">«{{ tableStore.label }}»</span> —
+      корзина привязана к этому столу
+    </div>
+    <p
+      v-else-if="tableStore.error"
+      class="text-sm text-danger"
+      data-testid="table-banner-error"
+    >
+      {{ tableStore.error }}
+    </p>
+
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <h1 class="text-xl font-semibold text-ink-1">Меню</h1>
       <AppInput v-model="search" placeholder="Поиск по меню" class="sm:w-64" data-testid="menu-search" />

@@ -65,6 +65,15 @@ export function canRateOrder(order: { channel: string; status: OrderStatus } | n
 }
 
 /**
+ * Отзыв о заказе (POST /tenant/reviews — лента отзывов точки) доступен
+ * ЛЮБОМУ завершённому заказу, в отличие от canRateOrder: рейтинг курьера
+ * backend принимает только для доставленных заказов.
+ */
+export function canReviewOrder(order: { status: OrderStatus } | null | undefined): boolean {
+  return order != null && order.status === 'completed';
+}
+
+/**
  * @param tenantSlug — ref/getter (N4): slug резолвится в момент вызова,
  * поэтому после смены тенанта не «залипает» старое значение.
  */

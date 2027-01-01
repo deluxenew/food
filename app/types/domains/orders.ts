@@ -87,4 +87,12 @@ export interface CheckoutRequest {
   promoCode?: string;
   paymentMethodId?: ID;
   note?: string;
+  /** Предзаказ ко времени (ISO-8601 UTC); undefined — «как можно скорее». */
+  scheduledAt?: string;
+  /** QR-контекст стола (заказ за столом): tableId + метка. */
+  tableId?: string;
+  tableLabel?: string;
+  /** Координаты адреса из геоподсказки (Photon); undefined — только текст. */
+  deliveryLat?: number;
+  deliveryLon?: number;
 }

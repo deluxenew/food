@@ -7,6 +7,7 @@ import type { ApiListResult } from '../types/request';
 import { isMockMode } from '../../mock/mockMode';
 import { orderRepository } from '../../mock/repositories/orderRepository';
 import type { CartItem, CheckoutRequest, Order, OrderStatus } from '../../../types/domains/orders';
+import type { OrderReviewInput } from '../../../types/domains/reviews';
 
 /** Ключ localStorage гостевого токена заказа (client-only). */
 function tokenStorageKey(orderId: string): string {
@@ -220,6 +221,30 @@ export const ordersApi = {
       tenantSlug,
       method: 'POST',
       body: customerPhone ? { stars, customerPhone } : { stars },
+    });
+  },
+
+  /**
+   * Отзыв о выполненном заказе: звёзды + необязательный текст через
+   * POST /tenant/reviews (лента отзывов точки; гость — с orderAccessToken).
+   * Не путать с rateOrder: это рейтинг курьера (только доставленные заказы).
+   */
+  async submitReview(tenantSlug: string, input: OrderReviewInput): Promise<void> {
+    const text = input.text?.trim();
+    const customerName = input.customerName?.trim();
+    if (isMockMode()) {
+      return orderRepository.addReview(input.orderId, input.rating, text);
+    }
+    await apiFetch('/tenant/reviews', {
+      tenantSlug,
+      method: 'POST',
+      body: {
+        orderId: input.orderId,
+        rating: input.rating,
+        ...(text ? { text } : {}),
+        ...(customerName ? { customerName } : {}),
+        ...(input.orderAccessToken ? { orderAccessToken: input.orderAccessToken } : {}),
+      },
     });
   },
 };

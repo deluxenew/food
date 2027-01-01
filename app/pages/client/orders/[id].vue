@@ -3,7 +3,7 @@ import { useTenantStore } from '../../../stores/tenant';
 import { useOrders } from '../../../composables/domain/orders/useOrders';
 import { useRealtimeStore } from '../../../stores/realtime';
 import { useUiStore } from '../../../stores/ui';
-import { ORDER_STATUS_META, canRateOrder, isQueueDoneStatus, isReadyStatus } from '../../../composables/domain/orders/useOrderStatus';
+import { ORDER_STATUS_META, canRateOrder, canReviewOrder, isQueueDoneStatus, isReadyStatus } from '../../../composables/domain/orders/useOrderStatus';
 import { formatDateTime } from '../../../utils/dates';
 import { ordersApi, readOrderToken } from '../../../services/api/endpoints/orders';
 import { useReorder } from '../../../composables/domain/orders/useReorder';
@@ -29,6 +29,10 @@ const queuePosition = ref<{ position: number; eta: number } | null>(null);
 /** Оценка доставки клиентом: null — не оценён. */
 const orderRating = ref<number | null>(null);
 const ratingBusy = ref(false);
+/** Текст отзыва (необязателен): уходит через POST /tenant/reviews. */
+const reviewText = ref('');
+/** Выбранные звёзды до отправки (0 — не выбраны). */
+const pendingStars = ref(0);
 /** R1.4a: состояние повтора заказа. */
 const reorderBusy = ref(false);
 const reorderToast = ref<string | null>(null);
@@ -39,17 +43,30 @@ const courierLocation = ref<CourierLocation | null>(null);
 let offRealtime: (() => void) | null = null;
 
 /** F6: оценка доступна только завершённому заказу (доставка; backend сверяет DELIVERED). */
-const canRate = computed(() => canRateOrder(order.value));
+const canReview = computed(() => canReviewOrder(order.value));
 
+/**
+ * Отзыв о выполненном заказе: звёзды + необязательный текст через
+ * POST /tenant/reviews (лента отзывов точки). Гостевой токен заказа
+ * подставляется автоматически (?token= или localStorage).
+ */
 async function submitRating(stars: number): Promise<void> {
   if (!order.value || ratingBusy.value) return;
   ratingBusy.value = true;
   try {
-    await ordersApi.rateOrder(tenantStore.slug ?? '', order.value.id, stars, order.value.customerPhone);
+    const text = reviewText.value.trim();
+    const token = guestToken.value ?? readOrderToken(order.value.id);
+    await ordersApi.submitReview(tenantStore.slug ?? '', {
+      orderId: order.value.id,
+      rating: stars,
+      ...(text ? { text } : {}),
+      ...(order.value.customerName ? { customerName: order.value.customerName } : {}),
+      ...(token ? { orderAccessToken: token } : {}),
+    });
     orderRating.value = stars;
-    uiStore.addToast('Спасибо за оценку!', 'success');
+    uiStore.addToast('Спасибо за отзыв!', 'success');
   } catch (error) {
-    uiStore.addToast(error instanceof Error ? error.message : 'Не удалось отправить оценку', 'danger');
+    uiStore.addToast(error instanceof Error ? error.message : 'Не удалось отправить отзыв', 'danger');
   } finally {
     ratingBusy.value = false;
   }
@@ -258,29 +275,51 @@ watch(
         </div>
       </dl>
 
-      <section v-if="canRate" class="border-t border-line pt-3" data-testid="order-rating">
+      <section v-if="canReview" class="border-t border-line pt-3" data-testid="order-rating">
         <template v-if="orderRating !== null">
           <p class="text-sm text-ink-1">
             Ваша оценка: <span class="font-semibold" data-testid="order-rating-value">{{ orderRating }} ★</span>
           </p>
-          <p class="text-xs text-ink-3">Спасибо! Оценка учитывается в рейтинге курьера.</p>
+          <p class="text-xs text-ink-3">Спасибо! Отзыв учитывается в оценках точки.</p>
         </template>
         <template v-else>
-          <p class="text-sm text-ink-1">Оцените доставку</p>
+          <p class="text-sm text-ink-1">Оцените заказ</p>
           <div class="mt-1 flex gap-1">
             <button
               v-for="star in 5"
               :key="star"
               type="button"
-              class="px-1 text-2xl leading-none text-ink-3 hover:text-amber-400 disabled:opacity-50"
+              class="px-1 text-2xl leading-none"
+              :class="star <= pendingStars ? 'text-amber-400' : 'text-ink-3 hover:text-amber-400'"
               :disabled="ratingBusy"
               :data-testid="`rate-star-${star}`"
               :aria-label="`Оценка ${star} из 5`"
-              @click="submitRating(star)"
+              :aria-pressed="star === pendingStars"
+              @click="pendingStars = star"
             >
               ★
             </button>
           </div>
+          <label class="mt-2 flex flex-col gap-1 text-sm">
+            <span class="font-medium text-ink-2">Комментарий (необязательно)</span>
+            <textarea
+              v-model="reviewText"
+              rows="2"
+              maxlength="1000"
+              placeholder="Как всё прошло?"
+              data-testid="review-text"
+              class="rounded-lg border border-line bg-surface px-3 py-2 text-ink-1 outline-none focus:border-brand"
+            ></textarea>
+          </label>
+          <button
+            type="button"
+            class="btn btn-primary btn-sm mt-2 self-start"
+            :disabled="ratingBusy || pendingStars === 0"
+            data-testid="review-submit"
+            @click="submitRating(pendingStars)"
+          >
+            {{ ratingBusy ? 'Отправка…' : 'Отправить отзыв' }}
+          </button>
         </template>
       </section>
     </article>

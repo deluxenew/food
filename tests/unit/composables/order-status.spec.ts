@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { useOrdersStore } from '../../../app/stores/domain/orders';
-import { useOrderStatus, canRateOrder, isQueueDoneStatus, isReadyStatus, normalizeOrderStatus } from '../../../app/composables/domain/orders/useOrderStatus';
+import { useOrderStatus, canRateOrder, canReviewOrder, isQueueDoneStatus, isReadyStatus, normalizeOrderStatus } from '../../../app/composables/domain/orders/useOrderStatus';
 import type { Order } from '../../../app/types/domains/orders';
 
 const apiUpdateStatus = vi.fn();
@@ -159,5 +159,19 @@ describe('canRateOrder (F6): оценка только после заверше
   it('null/undefined → не доступна', () => {
     expect(canRateOrder(null)).toBe(false);
     expect(canRateOrder(undefined)).toBe(false);
+  });
+});
+
+describe('canReviewOrder: отзыв любого завершённого заказа (POST /tenant/reviews)', () => {
+  it('completed любого канала → отзыв доступен', () => {
+    expect(canReviewOrder(makeOrder({ channel: 'delivery', status: 'completed' }))).toBe(true);
+    expect(canReviewOrder(makeOrder({ channel: 'pickup', status: 'completed' }))).toBe(true);
+  });
+
+  it('не завершён / null → не доступен', () => {
+    expect(canReviewOrder(makeOrder({ channel: 'delivery', status: 'delivering' }))).toBe(false);
+    expect(canReviewOrder(makeOrder({ channel: 'pickup', status: 'created' }))).toBe(false);
+    expect(canReviewOrder(null)).toBe(false);
+    expect(canReviewOrder(undefined)).toBe(false);
   });
 });
