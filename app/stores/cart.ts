@@ -45,7 +45,14 @@ interface CartState {
   items: CartItem[];
   channel: OrderChannel;
   promoCode: string | null;
+  /** Mock-ставка процента (локальный расчёт скидки). */
   promoRate: number;
+  /**
+   * Скидка по результату серверной валидации промокода (копейки).
+   * null — скидка считается локально по promoRate (mock); число, включая 0,
+   * — приоритет у серверного расчёта (PERCENT/FIXED/FREE_DELIVERY).
+   */
+  promoDiscount: MoneyCents | null;
   deliveryFee: MoneyCents;
 }
 
@@ -56,6 +63,7 @@ export function emptyCartState(): CartState {
     channel: 'pickup',
     promoCode: null,
     promoRate: 0,
+    promoDiscount: null,
     deliveryFee: 0,
   };
 }
@@ -70,8 +78,12 @@ export const useCartStore = defineStore('cart', {
     subtotal: (state): MoneyCents =>
       state.items.reduce((acc, item) => acc + item.unitPrice * item.quantity, 0),
 
-    discount: (state): MoneyCents =>
-      Math.round((state.items.reduce((acc, item) => acc + item.unitPrice * item.quantity, 0) * state.promoRate) / 100),
+    discount: (state): MoneyCents => {
+      // Серверная скидка (validate промокода) имеет приоритет над локальной ставкой.
+      if (state.promoDiscount !== null) return state.promoDiscount;
+      const subtotal = state.items.reduce((acc, item) => acc + item.unitPrice * item.quantity, 0);
+      return Math.round((subtotal * state.promoRate) / 100);
+    },
 
     total(state): MoneyCents {
       const base = Math.max(0, this.subtotal - this.discount);
@@ -144,16 +156,31 @@ export const useCartStore = defineStore('cart', {
       if (rate === undefined) {
         this.promoCode = null;
         this.promoRate = 0;
+        this.promoDiscount = null;
         return false;
       }
       this.promoCode = normalized;
       this.promoRate = rate;
+      // Локальный расчёт по ставке — явная серверная скидка сбрасывается.
+      this.promoDiscount = null;
       return true;
+    },
+
+    /**
+     * Применяет результат валидации промокода (promotionsApi.validate):
+     * backend уже посчитал итоговую скидку в копейках для любого типа акции.
+     * promoRate обнуляется — getter discount использует promoDiscount.
+     */
+    applyPromoQuote(quote: { code: string; discountKopecks: number }): void {
+      this.promoCode = quote.code.trim().toUpperCase();
+      this.promoRate = 0;
+      this.promoDiscount = Math.max(0, Math.trunc(Number(quote.discountKopecks) || 0));
     },
 
     clearPromo(): void {
       this.promoCode = null;
       this.promoRate = 0;
+      this.promoDiscount = null;
     },
 
     /** Очистка после оформления заказа. */

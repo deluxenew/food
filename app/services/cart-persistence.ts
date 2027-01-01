@@ -20,6 +20,8 @@ export interface PersistedCartState {
   channel: OrderChannel;
   promoCode: string | null;
   promoRate: number;
+  /** Серверная скидка промокода; в записях старых версий может отсутствовать. */
+  promoDiscount?: MoneyCents | null;
   deliveryFee: MoneyCents;
 }
 

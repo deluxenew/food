@@ -77,6 +77,43 @@ describe('cart store', () => {
     expect(cart.promoCode).toBeNull();
   });
 
+  it('applyPromoQuote: серверная скидка (FIXED в копейках) перекрывает локальный процент', () => {
+    const cart = useCartStore();
+    cart.addItem({ productId: 'p1', name: 'Шаурма', basePrice: 10_000 });
+
+    // 100 ₽ скидки при subtotal 100 ₽ — локальной ставки здесь нет,
+    // значение приходит с сервера (discountKopecks).
+    cart.applyPromoQuote({ code: 'sale10', discountKopecks: 1_500 });
+
+    expect(cart.promoCode).toBe('SALE10');
+    expect(cart.promoRate).toBe(0);
+    expect(cart.discount).toBe(1_500);
+    expect(cart.total).toBe(8_500);
+  });
+
+  it('applyPromoQuote → clearPromo сбрасывает и код, и серверную скидку', () => {
+    const cart = useCartStore();
+    cart.addItem({ productId: 'p1', name: 'Шаурма', basePrice: 10_000 });
+    cart.applyPromoQuote({ code: 'SALE10', discountKopecks: 1_000 });
+
+    cart.clearPromo();
+
+    expect(cart.promoCode).toBeNull();
+    expect(cart.promoDiscount).toBeNull();
+    expect(cart.discount).toBe(0);
+  });
+
+  it('повторный applyPromoCode после quote возвращает локальный расчёт (override снят)', () => {
+    const cart = useCartStore();
+    cart.addItem({ productId: 'p1', name: 'Шаурма', basePrice: 25_000 }, 2);
+    cart.applyPromoQuote({ code: 'SALE10', discountKopecks: 999 });
+    expect(cart.discount).toBe(999);
+
+    expect(cart.applyPromoCode('shawarma10')).toBe(true);
+    expect(cart.promoDiscount).toBeNull();
+    expect(cart.discount).toBe(5_000);
+  });
+
   it('добавляет доставку к total только для канала delivery', () => {
     const cart = useCartStore();
     cart.addItem({ productId: 'p1', name: 'Шаурма', basePrice: 25000 });

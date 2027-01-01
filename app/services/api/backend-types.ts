@@ -75,9 +75,21 @@ export interface BackendCreateOrderBody {
     comment?: string;
   }[];
   comment?: string;
+  /** Применённый промокод (скидку backend считает и возвращает в заказе). */
+  promoCode?: string;
   deliveryAddress?: { lat?: number; lon?: number; text?: string };
   customerName?: string;
   customerPhone?: string;
+}
+
+/** Ответ POST /tenant/promotions/validate (см. promotions.service quote). */
+export interface BackendPromoValidationResponse {
+  valid: boolean;
+  code: string;
+  promotionId: string;
+  promoCodeId: string;
+  type: 'PERCENT' | 'FIXED' | 'FREE_DELIVERY';
+  discountKopecks: number;
 }
 
 /* ---------------------------------- menu ---------------------------------- */

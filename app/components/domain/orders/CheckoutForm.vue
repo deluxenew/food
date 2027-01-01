@@ -51,7 +51,12 @@
         Сохранить этот адрес в книге адресов
       </label>
     </div>
-    <AppInput v-model="values.promoCode" label="Промокод" placeholder="SHAWARMA10" />
+    <AppInput
+      v-model="values.promoCode"
+      label="Промокод"
+      placeholder="SHAWARMA10"
+      test-id="checkout-promo"
+    />
     <AppInput v-model="values.note" label="Комментарий к заказу" />
 
     <PaymentMethodSelector v-model="values.paymentMethodId" :methods="paymentMethods" />

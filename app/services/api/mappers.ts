@@ -47,6 +47,7 @@ import type { Tenant, TenantHours, TenantStatus, TenantSummary } from '../../typ
 import type { AuditAction, AuditLogEntry, NotificationChannel, NotificationTemplateRow, PlatformSettingRow, PlatformUser, PlatformUserRole } from '../../types/domains/platform';
 import type { AdCampaign, AdSlotType, CampaignStatsRow } from '../../types/domains/ads';
 import type { AppNotification } from '../../types/domains/notifications';
+import type { PromoValidation } from '../../types/domains/promotions';
 import type {
   BackendAdRow,
   BackendAdminCategoryRow,
@@ -67,6 +68,7 @@ import type {
   BackendNotificationRow,
   BackendOrderResponse,
   BackendPaymentResponse,
+  BackendPromoValidationResponse,
   BackendNotificationTemplateRow,
   BackendPlatformSettingRow,
   BackendPlatformUserRow,
@@ -250,12 +252,35 @@ export function toCreateOrderBody(items: CartItem[], checkout: CheckoutRequest):
       comment: item.note ?? undefined,
     })),
     comment: checkout.note,
+    // Промокод уже нормализован cart-store (uppercase); backend сам считает
+    // скидку. Blank-строку в тело не кладём (zod min(1) её отверг бы).
+    promoCode: checkout.promoCode?.trim() ? checkout.promoCode.trim() : undefined,
     deliveryAddress:
       checkout.channel === 'delivery' && checkout.deliveryAddress
         ? { text: checkout.deliveryAddress }
         : undefined,
     customerName: checkout.customerName,
     customerPhone: checkout.customerPhone,
+  };
+}
+
+/* -------------------------------- promotions ------------------------------- */
+
+/**
+ * Quote промокода backend → доменный результат. В отличие от денежных полей
+ * заказов (строки рублей), здесь суммы уже в копейках (`*Kopecks`) — нужна
+ * только нормализация целого неотрицательного числа; отображение — через
+ * AppMoney/formatMoney, без нового форматтера.
+ */
+export function mapPromoValidation(row: BackendPromoValidationResponse): PromoValidation {
+  return {
+    // Успешный ответ validate всегда valid:true; невалидный код → 422-исключение.
+    valid: true,
+    code: row.code,
+    promotionId: row.promotionId,
+    promoCodeId: row.promoCodeId,
+    type: row.type,
+    discountKopecks: Math.max(0, Math.trunc(Number(row.discountKopecks) || 0)),
   };
 }
 

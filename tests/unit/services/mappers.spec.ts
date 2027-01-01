@@ -285,6 +285,18 @@ describe('orders', () => {
     ];
     expect(() => toCreateOrderBody(corrupted, pickup)).toThrow(/INVALID_MODIFIER/);
   });
+
+  it('toCreateOrderBody: применённый промокод попадает в тело POST /orders', () => {
+    const body = toCreateOrderBody([], { channel: 'pickup', promoCode: 'SALE10' });
+    expect(body.promoCode).toBe('SALE10');
+
+    const withoutPromo = toCreateOrderBody([], { channel: 'pickup' });
+    expect(withoutPromo.promoCode).toBeUndefined();
+
+    // Пустая/пробельная строка не должна уходить в backend как промокод.
+    const emptyPromo = toCreateOrderBody([], { channel: 'pickup', promoCode: '   ' });
+    expect(emptyPromo.promoCode).toBeUndefined();
+  });
 });
 
 describe('menu', () => {

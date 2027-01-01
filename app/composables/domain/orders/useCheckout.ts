@@ -4,6 +4,7 @@ import { toValue, type MaybeRefOrGetter } from 'vue';
 import { useCartStore } from '../../../stores/cart';
 import { useOrdersStore } from '../../../stores/domain/orders';
 import { useTenantStore } from '../../../stores/tenant';
+import { promotionsApi } from '../../../services/api/endpoints/promotions';
 import { isPhone, isRequired } from '../../../utils/validators';
 import { safeUUID } from '../../../utils/uuid';
 import { formatMoney, toCents } from '../../../utils/money';
@@ -144,9 +145,28 @@ export function useCheckout(tenantSlug: MaybeRefOrGetter<string>) {
     if (!integrity.ok) {
       return { order: null, errors: {}, error: integrity.error };
     }
-    if (values.promoCode) {
-      cart.applyPromoCode(values.promoCode);
+    // Промокод: проверяем через единый API-слой (real backend или mock).
+    // Успех → фиксируем серверную скидку в корзине; 422/сеть → заказ не
+    // отправляем, показываем русское сообщение (как и backend при POST /orders).
+    const promoInput = values.promoCode.trim();
+    if (promoInput) {
+      try {
+        const quote = await promotionsApi.validate(toValue(tenantSlug), {
+          code: promoInput,
+          subtotalKopecks: cart.subtotal,
+          // Клиент знает доставку только если она была рассчитана в корзине;
+          // обычно 0 — backend пересчитает сам, это значение для quote.
+          deliveryFeeKopecks: cart.channel === 'delivery' ? cart.deliveryFee : 0,
+        });
+        cart.applyPromoQuote(quote);
+      } catch (error) {
+        cart.clearPromo();
+        return { order: null, errors: {}, error: checkoutErrorText(error, cart.channel) };
+      }
     }
+    // Пустое поле НЕ сбрасывает cart.promoCode: промокод мог быть восстановлен
+    // из persistence, а поле формы при этом стартует пустым (старое поведение
+    // applyPromoCode: отсутствие ввода не меняет состояние корзины).
     // F1: предпроверка минимальной суммы доставки — не тратим POST на заведомый 422.
     const minOrder = minOrderError(cart.subtotal, cart.discount, tenant.current?.deliveryZones ?? [], cart.channel);
     if (minOrder) {
