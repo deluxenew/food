@@ -59,6 +59,14 @@ export interface BackendOrderResponse {
   customerAccessToken?: string;
   customerName: string | null;
   customerPhone: string | null;
+  /** T07: время предзаказа (ISO-8601|null); null — «сейчас». */
+  scheduledAt: string | null;
+  /** T07: QR-стол (DINE_IN); null — не заказ за столом. */
+  tableId: string | null;
+  /** T07: label стола из БД (tables.label — авторитетный, T06). */
+  tableLabel: string | null;
+  /** T07: промокод заказа (promo_redemptions ⋈ promo_codes); null — без промокода. */
+  promoCode: string | null;
   createdAt: string;
   items: BackendOrderItem[];
   /** R1.1c: последняя точка курьера (Redis, TTL 120 с) при активной доставке. */

@@ -261,6 +261,19 @@ watch(
           <dt class="text-ink-3">Способ</dt>
           <dd>{{ order.channel === 'delivery' ? 'Доставка' : 'Самовывоз' }}</dd>
         </div>
+        <!-- T07: предзаказ / QR-стол / промокод — отображаем, если есть -->
+        <div v-if="order.scheduledAt" class="flex justify-between" data-testid="order-scheduled-at">
+          <dt class="text-ink-3">Предзаказ</dt>
+          <dd>{{ formatDateTime(order.scheduledAt) }}</dd>
+        </div>
+        <div v-if="order.tableLabel" class="flex justify-between" data-testid="order-table-label">
+          <dt class="text-ink-3">Стол</dt>
+          <dd>{{ order.tableLabel }}</dd>
+        </div>
+        <div v-if="order.promoCode" class="flex justify-between" data-testid="order-promo-code">
+          <dt class="text-ink-3">Промокод</dt>
+          <dd>{{ order.promoCode }}</dd>
+        </div>
         <div v-if="queuePosition" class="flex justify-between" data-testid="order-queue-position">
           <dt class="text-ink-3">Очередь</dt>
           <dd>{{ queuePosition.position }}-я позиция · ~{{ queuePosition.eta }} мин</dd>

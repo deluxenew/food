@@ -122,6 +122,10 @@ export const orderRepository = {
       customerPhone: checkout.customerPhone ?? null,
       deliveryAddress: checkout.deliveryAddress ?? null,
       promoCode: checkout.promoCode ?? null,
+      // T07: зеркало ответа backend — предзаказ/QR-стол из checkout.
+      scheduledAt: checkout.scheduledAt ?? null,
+      tableId: checkout.tableId ?? null,
+      tableLabel: checkout.tableLabel ?? null,
       note: checkout.note ?? null,
       courierId: null,
       estimatedReadyAt: new Date(Date.now() + 20 * 60_000).toISOString(),

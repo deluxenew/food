@@ -222,7 +222,12 @@ export function mapOrder(row: BackendOrderResponse, tenantSlug: string): Order {
     customerName: row.customerName,
     customerPhone: row.customerPhone,
     deliveryAddress: mapAddressText(row.deliveryAddress),
-    promoCode: null,
+    // T07: промокод и доп. поля приезжают в OrderResponse (backend всегда их
+    // возвращает); ?? null — защитный фолбэк для старого backend.
+    promoCode: row.promoCode ?? null,
+    scheduledAt: row.scheduledAt ?? null,
+    tableId: row.tableId ?? null,
+    tableLabel: row.tableLabel ?? null,
     note: row.comment,
     courierId: null,
     estimatedReadyAt: null,

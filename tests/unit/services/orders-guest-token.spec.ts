@@ -52,6 +52,11 @@ function backendOrder(overrides: Partial<BackendOrderResponse> = {}): BackendOrd
     version: 1,
     customerName: null,
     customerPhone: null,
+    // T07: аддитивные поля ответа заказа.
+    scheduledAt: null,
+    tableId: null,
+    tableLabel: null,
+    promoCode: null,
     createdAt: '2026-12-13T10:00:00.000Z',
     items: [
       { id: 'i1', productId: 'p1', name: 'Шаурма', quantity: 2, unitPrice: '250.00', totalPrice: '500.00', comment: null },

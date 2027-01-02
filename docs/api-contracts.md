@@ -221,6 +221,14 @@ uuid — backend резолвит в URL живого файла). Mock — `fil
 | `POST /orders/:id/cancel` | `{ version }` — оптимистичная блокировка |
 | `PATCH /orders/:id/status` | `{ status, version }` — только активные статусы; frontend сам подтягивает `version` через GET, если не передан |
 
+Ответ заказа (T07, аддитивно — backend всегда возвращает): `scheduledAt`
+(ISO-8601|null), `tableId`/`tableLabel` (QR-стол; label — из БД, авторитетный),
+`promoCode` (факт погашения промокода). `mapOrder` переносит их в доменный
+`Order` (`scheduledAt`/`tableId`/`tableLabel` опциональны — старый backend без
+полей даёт `null`); страница `/client/orders/:id` показывает непустые значения:
+`order-scheduled-at`, `order-table-label`, `order-promo-code`. Mock-зеркало:
+`orderRepository.create` кладёт `scheduledAt`/`tableId`/`tableLabel` из checkout.
+
 ### Топ-5: промо/отзывы/QR-стол/гео/предзаказ
 
 - Промокоды (`endpoints/promotions.ts`): `POST /tenant/promotions/validate`

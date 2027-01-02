@@ -67,6 +67,12 @@ export interface Order {
   customerPhone: string | null;
   deliveryAddress: string | null;
   promoCode: string | null;
+  /** T07: время предзаказа (ISO-8601|null); null/undefined — «сейчас». */
+  scheduledAt?: ISODateTime | null;
+  /** T07: QR-стол (DINE_IN); null/undefined — не заказ за столом. */
+  tableId?: ID | null;
+  /** T07: label стола из БД. */
+  tableLabel?: string | null;
   note: string | null;
   courierId: ID | null;
   estimatedReadyAt: ISODateTime | null;

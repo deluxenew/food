@@ -138,6 +138,11 @@ const orderFixture: BackendOrderResponse = {
   version: 3,
   customerName: 'Иван',
   customerPhone: '+79000000000',
+  // T07: аддитивные поля ответа — в базовой фикстуре null.
+  scheduledAt: null,
+  tableId: null,
+  tableLabel: null,
+  promoCode: null,
   createdAt: '2026-01-01T10:00:00.000Z',
   items: [
     { id: 'item-1', productId: 'prod-1', name: 'Классическая', quantity: 2, unitPrice: '250.00', totalPrice: '500.00', comment: null },
@@ -248,6 +253,31 @@ describe('orders', () => {
     expect(order.tenantSlug).toBe('demo-shaurma');
     expect(order.paymentStatus).toBe('pending');
     expect(order.items[0]?.unitPrice).toBe(25_000);
+  });
+
+  it('mapOrder (T07): scheduledAt/tableId/tableLabel/promoCode переходят в домен', () => {
+    const order = mapOrder(
+      {
+        ...orderFixture,
+        scheduledAt: '2026-01-01T12:00:00.000Z',
+        tableId: 'tbl-1',
+        tableLabel: 'Стол 7',
+        promoCode: 'SHAWARMA10',
+      },
+      'demo-shaurma',
+    );
+    expect(order.scheduledAt).toBe('2026-01-01T12:00:00.000Z');
+    expect(order.tableId).toBe('tbl-1');
+    expect(order.tableLabel).toBe('Стол 7');
+    expect(order.promoCode).toBe('SHAWARMA10');
+  });
+
+  it('mapOrder (T07): null-поля остаются null (заказ без стола/предзаказа/промокода)', () => {
+    const order = mapOrder(orderFixture, 'demo-shaurma');
+    expect(order.scheduledAt).toBeNull();
+    expect(order.tableId).toBeNull();
+    expect(order.tableLabel).toBeNull();
+    expect(order.promoCode).toBeNull();
   });
 
   it('toCreateOrderBody: адрес только для доставки; модификатор без id — ошибка (N9-5)', () => {
