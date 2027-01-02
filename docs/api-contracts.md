@@ -345,6 +345,26 @@ uuid — backend резолвит в URL живого файла). Mock — `fil
 (плагин подключает роль `courier`), события `delivery:*` перезагружают ленту.
 Mock: `courierRepository` (sessionStorage) — паритет accept/цепочки/earnings/404.
 
+### Курьерская подсистема — реестр волн K1–K7 (план, backend-канон)
+
+Канонические реестры — backend `docs/courier-system.md` (машина состояний, диспетчеризация,
+журнал, нормы), `docs/api-contract.md` §«Курьерская подсистема» (эндпоинты),
+`docs/realtime.md` §«Курьерская подсистема» (события), `docs/courier-env.md` (env).
+Аддитивно; web-зеркала (endpoints + типы + mock) добавляются в каждой волне K1–K7:
+
+- courier: `POST /courier/register`, `GET /courier/profile`, `PUT /courier/zone`,
+  `POST /courier/ready`, `GET /courier/offers`, `POST /courier/offers/:id/accept|decline`,
+  `POST /courier/deliveries/:id/pickup|depart|arrive|confirm|cancel|incident`,
+  `GET /courier/deliveries/active|history`, `GET /courier/stats`;
+- tenant: `GET /tenant/couriers?approval=…`, `POST /tenant/couriers/:id/approve|reject|block|unblock`,
+  `GET /tenant/couriers/:id/journal|stats`, `GET /tenant/delivery/:id/journal|pickup-code`,
+  `POST /tenant/delivery/:id/arbitrate|requeue`, `GET /tenant/analytics/couriers`;
+- client: `GET /client/orders/:id/delivery`, `POST /client/orders/:id/confirm-delivery`,
+  `POST /client/orders/:id/dispute`.
+
+Web-курьер остаётся PWA на браузерной геолокации (решение №3); presence-событие
+`courier:presence` и офферы придут на существующий `/staff`-стор (`app/stores/realtime.ts`).
+
 ### Платежи и подписки (`endpoints/payments.ts`)
 
 - `GET /payments` — платежи точки (`BackendPaymentResponse[]`).
