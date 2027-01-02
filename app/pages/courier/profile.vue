@@ -19,6 +19,7 @@ const saving = ref(false);
 const name = ref('');
 const error = ref<string | null>(null);
 const avatarError = ref<string | null>(null);
+const avatarUploading = ref(false);
 
 function startEdit(): void {
   name.value = user.value?.name ?? '';
@@ -50,13 +51,16 @@ async function onAvatarChange(event: Event): Promise<void> {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
   input.value = '';
-  if (!file) return;
+  if (!file || avatarUploading.value) return;
   avatarError.value = null;
+  avatarUploading.value = true;
   try {
     await auth.uploadAvatar(file);
     uiStore.addToast('Аватар обновлён', 'success');
   } catch (cause) {
     avatarError.value = cause instanceof Error ? cause.message : 'Не удалось загрузить аватар';
+  } finally {
+    avatarUploading.value = false;
   }
 }
 </script>
@@ -81,7 +85,13 @@ async function onAvatarChange(event: Event): Promise<void> {
       </div>
 
       <dl class="mt-4 flex flex-col gap-1 text-sm text-ink-2">
-        <div class="flex gap-2"><dt class="text-ink-3">Телефон:</dt><dd>{{ user.phone ?? '—' }}</dd></div>
+        <!-- В users.phone у курьера может быть null: контактный телефон живёт
+             в карточке couriers (tenant-справочник); до /courier/profile (K1)
+             показываем честный плейсхолдер, а не прочерки, похожие на сбой. -->
+        <div class="flex gap-2">
+          <dt class="text-ink-3">Телефон аккаунта:</dt>
+          <dd>{{ user.phone ?? 'не указан' }}</dd>
+        </div>
         <div class="flex gap-2"><dt class="text-ink-3">Точка:</dt><dd>{{ user.tenantSlug ?? '—' }}</dd></div>
       </dl>
 
@@ -100,11 +110,21 @@ async function onAvatarChange(event: Event): Promise<void> {
           <AppButton :loading="saving" data-testid="courier-profile-save" @click="save">Сохранить</AppButton>
           <button type="button" class="btn btn-ghost btn-sm" @click="editing = false">Отмена</button>
         </template>
-        <label class="text-sm text-ink-2">
-          <span class="mr-2">Аватар:</span>
-          <input type="file" accept="image/*" class="text-xs" data-testid="courier-profile-avatar" @change="onAvatarChange" />
+        <!-- Стилизованный загрузчик в том же паттерне, что и клиентский профиль:
+             нативный input скрыт, видна кнопка. -->
+        <label class="btn btn-secondary btn-sm w-fit cursor-pointer">
+          {{ avatarUploading ? 'Загрузка…' : 'Аватар: выбрать файл' }}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            class="hidden"
+            data-testid="courier-profile-avatar"
+            :disabled="avatarUploading"
+            @change="onAvatarChange"
+          />
         </label>
       </div>
+      <p v-if="avatarUploading" class="mt-2 text-xs text-ink-3">Загружаем изображение…</p>
       <p v-if="avatarError" class="mt-2 text-sm text-danger">{{ avatarError }}</p>
     </AppCard>
   </div>
