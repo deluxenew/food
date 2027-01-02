@@ -310,7 +310,16 @@ uuid — backend резолвит в URL живого файла). Mock — `fil
 
 ### Доставка (`endpoints/delivery.ts`)
 
-- `GET /tenant/couriers` — курьеры (`BackendCourierRow[]`).
+- `GET /tenant/couriers` — курьеры (`BackendCourierRow[]`); K1-фильтр `?approval=PENDING|APPROVED|REJECTED|BLOCKED`.
+  K1-поля строки: `approval`, `transportType`, `workReady`, `workZone` (GeoJSON Polygon, `unknown` → `parseGeoPolygon`),
+  `zoneUpdatedAt`, `blockedReason`, `approvedAt`; legacy-ряд без `approval` → `approved` (бэкфилл 019).
+- `POST /tenant/couriers/:id/approve|reject|block|unblock` — решения допуска
+  (`{ reason? }`; reject/block требуют причину — backend 422). approve/reject — OWNER+MANAGER,
+  block/unblock — только OWNER (web-страница скрывает кнопки по роли). Ответ — обновлённый
+  элемент справочника. Страница `admin/delivery/couriers`: вкладки Заявки/Активные/Заблокированные
+  (rejected показывается во «Заблокированных» с причиной) + карта зон `CourierZonesMap`
+  (Leaflet+OSM, mock — SVG-схема; переключение «зоны курьеров» ↔ «зона доставки точки»
+  из `tenant_settings.delivery_zone`).
 - `GET /tenant/delivery` — назначения (`BackendDeliveryRow[]`).
 - `POST /tenant/delivery/:id/assign` — `{ courierId }`; `:id` — id задания
   доставки (frontend находит его по `orderId` через GET /tenant/delivery).

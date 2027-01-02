@@ -1,6 +1,22 @@
-import type { ID, ISODateTime, MoneyCents } from '../common';
+import type { GeoPolygon, ID, ISODateTime, MoneyCents } from '../common';
 
 export type CourierStatus = 'free' | 'busy' | 'offline';
+
+/** K1: статус допуска (backend enum `courier_approval`). */
+export type CourierApproval = 'pending' | 'approved' | 'rejected' | 'blocked';
+
+/** K1: способ передвижения (backend enum `transport_type`). */
+export type CourierTransport = 'foot' | 'bicycle' | 'car';
+
+/** K1: решения владельца по допуску (backend CourierDecisionAction). */
+export type CourierDecisionAction = 'approve' | 'reject' | 'block' | 'unblock';
+
+/** K1: элемент карты рабочих зон (компонент CourierZonesMap). */
+export interface ZonePolygonEntry {
+  id: ID;
+  name: string;
+  polygon: GeoPolygon;
+}
 
 export interface Courier {
   id: ID;
@@ -15,6 +31,20 @@ export interface Courier {
   ratingCount: number;
   /** Ручная коррекция владельца (0.0–5.0); null — рейтинг авто по оценкам. */
   ratingOverride: number | null;
+  /** K1: статус допуска (заявка → решение владельца). */
+  approval: CourierApproval;
+  /** K1: способ передвижения (оценка ETA — K2+). */
+  transportType: CourierTransport;
+  /** K1: флаг готовности (read-only до K2 presence/watchdog). */
+  workReady: boolean;
+  /** K1: рабочая зона (GeoJSON Polygon); null — не задана. */
+  workZone: GeoPolygon | null;
+  /** K1: когда зона последний раз сохранялась. */
+  zoneUpdatedAt: ISODateTime | null;
+  /** K1: последняя причина решения (отказ или блокировка); null — нечего показывать. */
+  blockedReason: string | null;
+  /** K1: когда курьер одобрен; null — ещё не одобрен. */
+  approvedAt: ISODateTime | null;
 }
 
 /**

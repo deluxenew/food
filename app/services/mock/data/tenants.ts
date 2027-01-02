@@ -29,7 +29,18 @@ export const tenants: Tenant[] = [
     },
     hours: defaultHours,
     deliveryZones: [
-      { id: 'dz-1', name: 'Центр', deliveryFee: 0, minOrderAmount: 30000, estimatedMinutes: 30 },
+      {
+        id: 'dz-1',
+        name: 'Центр',
+        deliveryFee: 0,
+        minOrderAmount: 30000,
+        estimatedMinutes: 30,
+        // K1: геометрия зоны доставки — паритет backend-сида DEMO_DELIVERY_ZONE.
+        polygon: {
+          type: 'Polygon',
+          coordinates: [[[37.5, 55.7], [37.62, 55.7], [37.62, 55.78], [37.5, 55.78], [37.5, 55.7]]],
+        },
+      },
       { id: 'dz-2', name: 'Северный район', deliveryFee: 15000, minOrderAmount: 80000, estimatedMinutes: 45 },
     ],
     pickupAddress: 'ул. Ленина, 10',

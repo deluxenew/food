@@ -13,6 +13,15 @@ export type MoneyCents = number;
 
 export type CurrencyCode = string;
 
+/**
+ * GeoJSON Polygon (K1): кольцо вершин `[lon, lat]`, замкнутое (первая вершина
+ * повторяет последнюю). Рабочая зона курьера и зона доставки тенанта.
+ */
+export interface GeoPolygon {
+  type: 'Polygon';
+  coordinates: number[][][];
+}
+
 export interface Pagination {
   page: number;
   pageSize: number;

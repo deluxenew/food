@@ -294,6 +294,7 @@ export interface BackendCourierEarnings {
 
 export interface BackendCourierRow {
   id: string;
+  userId?: string | null;
   name: string;
   phone: string;
   status: string;
@@ -303,6 +304,16 @@ export interface BackendCourierRow {
   ratingCount: number;
   /** Ручная коррекция владельца в сотых; null — авто по оценкам. */
   ratingOverrideHundredths: number | null;
+  /** K1 (аддитивно): поля допуска; у legacy-ответа могут отсутствовать. */
+  approval?: string;
+  transportType?: string;
+  workReady?: boolean;
+  workZone?: unknown;
+  zoneUpdatedAt?: string | null;
+  agreementVersion?: string | null;
+  agreedAt?: string | null;
+  approvedAt?: string | null;
+  blockedReason?: string | null;
 }
 
 /* -------------------------------- payments -------------------------------- */

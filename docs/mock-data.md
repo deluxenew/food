@@ -33,7 +33,12 @@ BASIC (past_due).
   `cancelled`), pickup и delivery, с промокодом `SHAWARMA10` (−10%).
 - **queue**: кухонная очередь (`waiting`/`preparing`/`ready`/`served`)
   со станциями.
-- **couriers**: курьеры со статусами `free`/`busy`/`offline`.
+- **couriers**: курьеры со статусами `free`/`busy`/`offline` и K1-допуском
+  (`approved`/`pending`/`blocked`: cr-5 и cr-7 — заявки, cr-6 — заблокирован
+  с причиной); у cr-1/cr-2 задана демо-рабочая зона. Решения владельца
+  (`deliveryRepository.decideCourier`) мутируют in-memory-массив (клиентский
+  контекст; `resetCourierFixtures` — для unit-тестов). У зоны `dz-1` тенанта
+  demo-shaurma есть полигон (паритет backend-сида `DEMO_DELIVERY_ZONE`).
 - **ads**: banner/popup кампании + `my_home_3d` (My Home 3D teaser).
 - **analytics**: метрики дашборда, revenue-серии, топ-товары, рекламная воронка,
   платформенный дашборд (MRR, churn, активные тенанты).

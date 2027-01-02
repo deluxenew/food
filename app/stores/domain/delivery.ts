@@ -2,7 +2,12 @@
 
 import { defineStore } from 'pinia';
 import { deliveryApi } from '../../services/api/endpoints/delivery';
-import type { Courier, DeliveryAssignment, DeliveryAssignmentStatus } from '../../types/domains/delivery';
+import type {
+  Courier,
+  CourierDecisionAction,
+  DeliveryAssignment,
+  DeliveryAssignmentStatus,
+} from '../../types/domains/delivery';
 
 interface DeliveryState {
   couriers: Courier[];
@@ -68,6 +73,28 @@ export const useDeliveryStore = defineStore('delivery', {
         return updated;
       } catch (error) {
         this.error = error instanceof Error ? error.message : 'COURIER_RATING_FAILED';
+        return null;
+      }
+    },
+
+    /**
+     * K1: решение владельца по допуску (approve/reject/block/unblock).
+     * При успехе элемент справочника заменяется в сторе; при ошибке стор
+     * выставляет error и возвращает null (страница показывает тост).
+     */
+    async decideCourier(
+      tenantSlug: string,
+      courierId: string,
+      action: CourierDecisionAction,
+      reason?: string,
+    ): Promise<Courier | null> {
+      try {
+        const updated = await deliveryApi.decideCourier(tenantSlug, courierId, action, reason);
+        const index = this.couriers.findIndex((item) => item.id === courierId);
+        if (index >= 0) this.couriers[index] = updated;
+        return updated;
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : 'COURIER_DECISION_FAILED';
         return null;
       }
     },

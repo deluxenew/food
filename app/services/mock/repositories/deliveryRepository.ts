@@ -1,14 +1,77 @@
 /** Mock-репозиторий доставки: курьеры и активные назначения. */
 
-import type { Courier, CourierLocation, DeliveryAssignment, DeliveryAssignmentStatus } from '../../../types/domains/delivery';
+import type {
+  Courier,
+  CourierApproval,
+  CourierDecisionAction,
+  CourierLocation,
+  DeliveryAssignment,
+  DeliveryAssignmentStatus,
+} from '../../../types/domains/delivery';
 import { couriers, deliveries } from '../data/couriers';
 import { courierLocationStore } from '../data/courier-locations';
-import { MockNotFoundError, simulateLatency } from '../mockMode';
+import { MockApiError, MockNotFoundError, simulateLatency } from '../mockMode';
 
 export const deliveryRepository = {
-  async listCouriers(tenantSlug: string): Promise<Courier[]> {
+  /** K1: фильтр допуска (?approval=) — паритет backend `listCouriers(tenant, approval)`. */
+  async listCouriers(tenantSlug: string, approval?: CourierApproval): Promise<Courier[]> {
     await simulateLatency(60);
-    return couriers.filter((courier) => courier.tenantSlug === tenantSlug);
+    return couriers
+      .filter((courier) => courier.tenantSlug === tenantSlug && (!approval || courier.approval === approval))
+      .map((courier) => ({ ...courier }));
+  },
+
+  /**
+   * K1: решение владельца по допуску — зеркало backend `decideCourier`:
+   * reject/block требуют причину (422); 409 при недопустимом переходе; 404 —
+   * курьер не найден. `blockedReason` — последняя причина решения.
+   */
+  async decideCourier(
+    tenantSlug: string,
+    courierId: string,
+    action: CourierDecisionAction,
+    reason?: string,
+  ): Promise<Courier> {
+    await simulateLatency();
+    const courier = couriers.find((item) => item.id === courierId && item.tenantSlug === tenantSlug);
+    if (!courier) {
+      throw new MockNotFoundError(`courier:${courierId}`);
+    }
+    const trimmed = reason?.trim() ?? '';
+    if ((action === 'reject' || action === 'block') && !trimmed) {
+      throw new MockApiError(422, 'Причина обязательна для отказа или блокировки');
+    }
+
+    if (action === 'approve') {
+      if (courier.approval === 'blocked') {
+        throw new MockApiError(409, 'Курьер заблокирован: сначала выполните разблокировку');
+      }
+      if (courier.approval === 'approved') {
+        throw new MockApiError(409, 'Курьер уже допущен');
+      }
+      courier.approval = 'approved';
+      courier.approvedAt = new Date().toISOString();
+      courier.blockedReason = null;
+    } else if (action === 'reject') {
+      if (courier.approval !== 'pending') {
+        throw new MockApiError(409, 'Отклонить можно только заявку в статусе PENDING');
+      }
+      courier.approval = 'rejected';
+      courier.blockedReason = trimmed || null;
+    } else if (action === 'block') {
+      if (courier.approval === 'blocked') {
+        throw new MockApiError(409, 'Курьер уже заблокирован');
+      }
+      courier.approval = 'blocked';
+      courier.blockedReason = trimmed || null;
+    } else {
+      if (courier.approval !== 'blocked') {
+        throw new MockApiError(409, 'Разблокировать можно только заблокированного курьера');
+      }
+      courier.approval = 'approved';
+      courier.blockedReason = null;
+    }
+    return { ...courier };
   },
 
   async listActive(tenantSlug: string): Promise<DeliveryAssignment[]> {

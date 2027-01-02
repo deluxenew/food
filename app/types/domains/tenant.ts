@@ -1,4 +1,4 @@
-import type { ID, ISODateTime, MoneyCents, TenantSlug } from '../common';
+import type { GeoPolygon, ID, ISODateTime, MoneyCents, TenantSlug } from '../common';
 
 export type TenantStatus = 'active' | 'pending' | 'suspended' | 'archived';
 
@@ -27,6 +27,9 @@ export interface DeliveryZone {
   deliveryFee: MoneyCents;
   minOrderAmount: MoneyCents;
   estimatedMinutes: number;
+  /** K1: геометрия зоны (GeoJSON Polygon backend `tenant_settings.delivery_zone`);
+   *  нет у тарифных/legacy-зон. */
+  polygon?: GeoPolygon | null;
 }
 
 export interface Tenant {

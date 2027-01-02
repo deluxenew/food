@@ -34,7 +34,8 @@ import type {
 } from '../../types/domains/menu';
 import { FILE_CATEGORIES, type FileRecord } from '../../types/domains/files';
 import type { KitchenStation, QueueItem, QueueItemStatus } from '../../types/domains/queue';
-import type { Courier, CourierEarnings, CourierTask, CourierTaskStatus, DeliveryAssignment, DeliveryAssignmentStatus } from '../../types/domains/delivery';
+import type { Courier, CourierApproval, CourierEarnings, CourierTask, CourierTaskStatus, CourierTransport, DeliveryAssignment, DeliveryAssignmentStatus } from '../../types/domains/delivery';
+import { parseGeoPolygon } from '../../utils/geo';
 import type {
   Payment,
   PaymentMethod,
@@ -586,6 +587,38 @@ export function mapQueueEntry(entry: BackendQueueEntry, tenantSlug: string): Que
 
 /* -------------------------------- delivery -------------------------------- */
 
+/** Backend enum `courier_approval` → домен; legacy-ряд без поля → approved
+ *  (бэкфилл 019: все существующие курьеры APPROVED). */
+const COURIER_APPROVAL_MAP: Record<string, CourierApproval> = {
+  PENDING: 'pending',
+  APPROVED: 'approved',
+  REJECTED: 'rejected',
+  BLOCKED: 'blocked',
+};
+
+export function mapCourierApproval(status: string | undefined): CourierApproval {
+  if (!status) return 'approved';
+  return COURIER_APPROVAL_MAP[status] ?? 'approved';
+}
+
+/** Доменный статус допуска → backend-enum для `?approval=` (K1-фильтр списка). */
+export function toCourierApproval(approval: CourierApproval): string {
+  const entry = Object.entries(COURIER_APPROVAL_MAP).find(([, value]) => value === approval);
+  return entry ? entry[0] : 'APPROVED';
+}
+
+/** Backend enum `transport_type` → домен; неизвестное/legacy → foot. */
+const COURIER_TRANSPORT_MAP: Record<string, CourierTransport> = {
+  FOOT: 'foot',
+  BICYCLE: 'bicycle',
+  CAR: 'car',
+};
+
+export function mapCourierTransport(type: string | undefined): CourierTransport {
+  if (!type) return 'foot';
+  return COURIER_TRANSPORT_MAP[type] ?? 'foot';
+}
+
 export function mapCourier(row: BackendCourierRow, tenantSlug: string): Courier {
   const statusMap: Record<string, Courier['status']> = {
     AVAILABLE: 'free',
@@ -605,6 +638,13 @@ export function mapCourier(row: BackendCourierRow, tenantSlug: string): Courier 
       row.ratingOverrideHundredths === null || row.ratingOverrideHundredths === undefined
         ? null
         : row.ratingOverrideHundredths / 100,
+    approval: mapCourierApproval(row.approval),
+    transportType: mapCourierTransport(row.transportType),
+    workReady: row.workReady ?? false,
+    workZone: parseGeoPolygon(row.workZone),
+    zoneUpdatedAt: row.zoneUpdatedAt ?? null,
+    blockedReason: row.blockedReason ?? null,
+    approvedAt: row.approvedAt ?? null,
   };
 }
 
@@ -804,6 +844,8 @@ export function mapTenantInfo(info: BackendTenantInfo): Tenant {
         deliveryFee: settings.deliveryBaseFeeKopecks ?? 0,
         minOrderAmount: settings.minOrderKopecks ?? 0,
         estimatedMinutes: 30,
+        // K1: геометрия зоны доставки (jsonb polygon); у старых настроек — null.
+        polygon: parseGeoPolygon(settings.deliveryZone),
       },
     ],
     pickupAddress: '',

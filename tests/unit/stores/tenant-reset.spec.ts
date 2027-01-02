@@ -85,6 +85,13 @@ function fakeCourier(): Courier {
     status: 'free',
     activeOrders: 0,
     rating: 5,
+    approval: 'approved',
+    transportType: 'foot',
+    workReady: false,
+    workZone: null,
+    zoneUpdatedAt: null,
+    blockedReason: null,
+    approvedAt: TS,
   };
 }
 

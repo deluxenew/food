@@ -6,17 +6,42 @@
  */
 
 import { apiFetch } from '../http';
-import { mapCourier, mapDelivery, toDeliveryStatus } from '../mappers';
+import { mapCourier, mapDelivery, toCourierApproval, toDeliveryStatus } from '../mappers';
 import type { BackendCourierRow, BackendDeliveryRow } from '../backend-types';
 import { isMockMode } from '../../mock/mockMode';
 import { deliveryRepository } from '../../mock/repositories/deliveryRepository';
-import type { Courier, CourierLocation, DeliveryAssignment, DeliveryAssignmentStatus } from '../../../types/domains/delivery';
+import type { Courier, CourierApproval, CourierDecisionAction, CourierLocation, DeliveryAssignment, DeliveryAssignmentStatus } from '../../../types/domains/delivery';
 
 export const deliveryApi = {
-  async listCouriers(tenantSlug: string): Promise<Courier[]> {
-    if (isMockMode()) return deliveryRepository.listCouriers(tenantSlug);
-    const rows = await apiFetch<BackendCourierRow[]>('/tenant/couriers', { tenantSlug });
+  /** Справочник курьеров; K1-фильтр допуска (?approval=PENDING|APPROVED|…). */
+  async listCouriers(tenantSlug: string, approval?: CourierApproval): Promise<Courier[]> {
+    if (isMockMode()) return deliveryRepository.listCouriers(tenantSlug, approval);
+    const rows = await apiFetch<BackendCourierRow[]>('/tenant/couriers', {
+      tenantSlug,
+      query: approval ? { approval: toCourierApproval(approval) } : undefined,
+    });
     return rows.map((row) => mapCourier(row, tenantSlug));
+  },
+
+  /**
+   * K1: решение владельца по допуску. reject/block требуют причину (backend 422
+   * без неё); approve/unblock — причина опциональна. Возвращает обновлённый
+   * элемент справочника (тот же формат, что в list).
+   */
+  async decideCourier(
+    tenantSlug: string,
+    courierId: string,
+    action: CourierDecisionAction,
+    reason?: string,
+  ): Promise<Courier> {
+    if (isMockMode()) return deliveryRepository.decideCourier(tenantSlug, courierId, action, reason);
+    const body = reason && reason.trim() ? { reason: reason.trim() } : {};
+    const row = await apiFetch<BackendCourierRow>(`/tenant/couriers/${encodeURIComponent(courierId)}/${action}`, {
+      tenantSlug,
+      method: 'POST',
+      body,
+    });
+    return mapCourier(row, tenantSlug);
   },
 
   async listActive(tenantSlug: string): Promise<DeliveryAssignment[]> {
