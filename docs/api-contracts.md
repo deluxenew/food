@@ -46,6 +46,13 @@
 | `POST /auth/password-change` (O2) | `{ currentPassword, newPassword }` (newPassword 8–200, только парольные аккаунты) | `{ user: BackendAuthUser, accessToken? }` → `AuthUser` + свежий accessToken в сессию (F3) |
 | `POST /auth/password-set` (O2) | `{ newPassword }` (8–200, только passwordless-гость) | `{ user: BackendAuthUser, accessToken? }` → `AuthUser` (`hasPassword=true`) + свежий accessToken (F3: `emailVerified=true` без ожидания refresh) |
 
+**T14.8 (TTL-контракт)**: `BackendTokenPayload.expiresIn?: number` — срок жизни
+access-токена в СЕКУНДАХ (backend env `JWT_ACCESS_TTL`, дефолт `'15m'` = 900);
+присутствует в ответах login/register/customer-register/otp-verify/refresh.
+`expiresAt` строится из него (`buildSession`, refresh в `interceptors.ts`);
+отсутствует у старых бэков → фолбэк `DEFAULT_ACCESS_TTL_SECONDS = 900`
+(`mappers.ts`, равен дефолту backend).
+
 Профиль (B1–B3): `BackendAuthUser` несёт `phone: string | null` и
 `hasPassword: boolean` (аккаунт С паролем; false — passwordless-гость); в
 домене `AuthUser` те же поля (`mapAuthUser` нормализует отсутствующий

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildSession,
+  DEFAULT_ACCESS_TTL_SECONDS,
   categoryPayloadToBody,
   flattenPublicMenu,
   fromPlacement,
@@ -218,6 +219,30 @@ describe('auth', () => {
     // phone/hasPassword доезжают и через сессию (B3).
     expect(session.user.phone).toBe('+79001234567');
     expect(session.user.hasPassword).toBe(true);
+  });
+
+  it('buildSession (T14.8): expiresAt из backend expiresIn (секунды)', () => {
+    const session = buildSession({
+      accessToken: 'a',
+      expiresIn: 1800,
+      user: { id: 'u1', name: 'И', email: 'i@x.ru', role: 'CUSTOMER', tenantId: null, tenantSlug: null, hasPassword: true },
+    });
+    const deltaMs = new Date(session.expiresAt).getTime() - Date.now();
+    expect(deltaMs).toBeGreaterThan(1800 * 1000 - 5000);
+    expect(deltaMs).toBeLessThanOrEqual(1800 * 1000);
+  });
+
+  it('buildSession (T14.8): фолбэк DEFAULT_ACCESS_TTL_SECONDS без/с мусорным expiresIn', () => {
+    for (const expiresIn of [undefined, 0, -5]) {
+      const session = buildSession({
+        accessToken: 'a',
+        expiresIn,
+        user: { id: 'u1', name: 'И', email: 'i@x.ru', role: 'CUSTOMER', tenantId: null, tenantSlug: null, hasPassword: true },
+      });
+      const deltaMs = new Date(session.expiresAt).getTime() - Date.now();
+      expect(deltaMs).toBeGreaterThan(DEFAULT_ACCESS_TTL_SECONDS * 1000 - 5000);
+      expect(deltaMs).toBeLessThanOrEqual(DEFAULT_ACCESS_TTL_SECONDS * 1000);
+    }
   });
 });
 

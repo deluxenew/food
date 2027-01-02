@@ -27,6 +27,12 @@ export interface BackendTokenPayload {
    * httpOnly-cookie `refresh_token`. Поле опционально (старые бэки/мок).
    */
   refreshToken?: string;
+  /**
+   * T14.8: срок жизни access-токена в СЕКУНДАХ (backend env JWT_ACCESS_TTL,
+   * дефолт 900). Аддитивное поле; отсутствует у старых бэков — фолбэк
+   * DEFAULT_ACCESS_TTL_SECONDS (та же величина, что дефолт backend).
+   */
+  expiresIn?: number;
   user: BackendAuthUser;
   /** Только register: id созданного тенанта. */
   tenantId?: string;

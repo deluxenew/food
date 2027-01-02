@@ -3,11 +3,15 @@
 import type { ApiError } from '../../types/common';
 import type { AuthSession } from '../../types/domains/auth';
 import { readSessionCookie, writeSessionCookie } from './cookies';
+import { DEFAULT_ACCESS_TTL_SECONDS } from './mappers';
 import { isMockMode } from '../mock/mockMode';
 import { authRepository } from '../mock/repositories/authRepository';
 
-/** TTL access-токена (совпадает с backend: 15 минут) — для expiresAt, т.к. backend не отдаёт expiresIn. */
-const ACCESS_TTL_MS = 15 * 60 * 1000;
+/**
+ * T14.8: expiresAt строится из `data.expiresIn` backend (секунды).
+ * Фолбэк DEFAULT_ACCESS_TTL_SECONDS (900) — дефолт backend JWT_ACCESS_TTL='15m',
+ * на случай отсутствия поля у старого backend.
+ */
 
 /** Только 401. 403 (например, гостевой трекинг с @OptionalAuth) пробрасывается без refresh. */
 export function isUnauthorized(error: unknown): boolean {
@@ -83,7 +87,7 @@ async function doRefresh(refreshToken?: string): Promise<AuthSession | null> {
 
   const config = useRuntimeConfig();
   try {
-    const body = await $fetch<{ data?: { accessToken?: string; refreshToken?: string } }>(
+    const body = await $fetch<{ data?: { accessToken?: string; refreshToken?: string; expiresIn?: number } }>(
       `${config.public.apiBaseUrl}/auth/refresh`,
       {
         method: 'POST',
@@ -97,12 +101,13 @@ async function doRefresh(refreshToken?: string): Promise<AuthSession | null> {
     );
     const tokens = body?.data;
     if (!tokens?.accessToken) return null;
+    const ttlSeconds = tokens.expiresIn && tokens.expiresIn > 0 ? tokens.expiresIn : DEFAULT_ACCESS_TTL_SECONDS;
     const next: AuthSession = {
       accessToken: tokens.accessToken,
       // Real-backend токен не отдаёт (httpOnly-cookie) — поле отсутствует.
       refreshToken: tokens.refreshToken ?? session?.refreshToken,
       user,
-      expiresAt: new Date(Date.now() + ACCESS_TTL_MS).toISOString(),
+      expiresAt: new Date(Date.now() + ttlSeconds * 1000).toISOString(),
     };
     writeSessionCookie(next);
     return next;

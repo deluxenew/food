@@ -30,7 +30,10 @@ production (`import.meta.env.PROD`) — в dev по http secure-флаг лом�
 - Все запросы к API уходят с `credentials: 'include'` (`rawRequest` в
   `http.ts`, refresh в `interceptors.ts`) — браузер прикладывает cookie сам.
 - Refresh на клиенте: `POST /auth/refresh` **без тела** — backend берёт токен
-  из cookie; ответ `{accessToken}` + новая cookie (ротация семьи).
+  из cookie; ответ `{accessToken, expiresIn}` + новая cookie (ротация семьи;
+  **T14.8**: `expiresIn` — срок жизни access-токена в секундах, дефолт backend
+  900; `expiresAt` строится из него, фолбэк `DEFAULT_ACCESS_TTL_SECONDS=900`
+  для старых бэков).
 - Logout: `POST /auth/logout` без тела — backend гасит refresh-семью и cookie.
 - `AuthSession.refreshToken` — опционально: присутствует **только в mock-режиме**
   (мок-реестр ротации в sessionStorage — demo-данные, не граница безопасности).

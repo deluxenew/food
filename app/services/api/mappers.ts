@@ -79,7 +79,12 @@ import type {
   BackendTenantRow,
 } from './backend-types';
 
-const ACCESS_TTL_MS = 15 * 60 * 1000;
+/**
+ * T14.8: фолбэк срока жизни access-токена, когда backend НЕ присылает
+ * `expiresIn` (старые бэки). Равна дефолту backend JWT_ACCESS_TTL='15m'
+ * (900 секунд) — см. backend docs/api-contract.md.
+ */
+export const DEFAULT_ACCESS_TTL_SECONDS = 900;
 
 /** Строка backend-денег ("250.00") → копейки. */
 export function mapMoney(value: string | number | null | undefined): MoneyCents {
@@ -132,17 +137,19 @@ export function mapAuthUser(user: BackendAuthUser): AuthUser {
 }
 
 export function buildSession(
-  payload: { accessToken: string; refreshToken?: string; user: BackendAuthUser },
+  payload: { accessToken: string; refreshToken?: string; expiresIn?: number; user: BackendAuthUser },
   tenantSlugOverride: string | null = null,
 ): AuthSession {
   const user = mapAuthUser(payload.user);
   if (tenantSlugOverride) user.tenantSlug = tenantSlugOverride;
+  // T14.8: expiresAt из backend `expiresIn` (секунды); фолбэк — дефолт backend.
+  const ttlSeconds = payload.expiresIn && payload.expiresIn > 0 ? payload.expiresIn : DEFAULT_ACCESS_TTL_SECONDS;
   return {
     accessToken: payload.accessToken,
     // S3: real-backend токен не отдаёт (httpOnly-cookie); мок — отдаёт.
     refreshToken: payload.refreshToken,
     user,
-    expiresAt: new Date(Date.now() + ACCESS_TTL_MS).toISOString(),
+    expiresAt: new Date(Date.now() + ttlSeconds * 1000).toISOString(),
   };
 }
 

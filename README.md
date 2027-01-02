@@ -80,7 +80,10 @@ API-ответы (меню, заказы, очередь) не кэшируют�
 - `app/pages` — маршруты трёх зон + ролевой хаб `/`.
 - `app/components/{ui,layout,domain}` — презентационные, каркасные и доменные компоненты.
 - `app/stores` (+ `stores/domain/*`) — Pinia по доменам, без смешивания поверхностей.
-- `app/services/api` — `http.ts` ($fetch, заголовки, 401-refresh placeholder) и endpoints.
+- `app/services/api` — `http.ts` ($fetch, заголовки) + `interceptors.ts` (реализованный
+  401-refresh: in-flight lock, тихий retry запроса) + `cookies.ts` (разделение
+  `sp_session`/`sp_refresh`; refresh-токен в real-режиме — httpOnly-cookie backend,
+  зеркала контракта S3) и endpoints.
 - `app/services/mock` — данные и репозитории; переключение через `isMockMode()`.
 - `app/utils` — доменно-привязанные утилиты (деньги в копейках, tenant, permissions, даты).
 - `docs/` — architecture, api-contracts, mock-data, rbac, tenant-resolution.
