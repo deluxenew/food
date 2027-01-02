@@ -126,6 +126,22 @@ production-сборке** (`nuxt build` → `nuxt preview`/node-server; в dev �
   `window.__NUXT__.config` (контент зависит от runtime-config → hash нестабилен)
   и FOUC-скрипт темы. Строгая CSP с nonce (nitro-плагин/nuxt-security) —
   отдельная задача-фоллоуап.
+
+> **Деплой-предупреждение (проверено визуальным аудитом, янв 2027).** Origin API
+> для `connect-src` **запекается в CSP на этапе `nuxt build`** из
+> `NUXT_PUBLIC_API_BASE_URL` (см. `apiCspOrigins()` в `nuxt.config.ts`).
+> Runtime-переменная окружения при `node .output/server/index.mjs` меняет целевой
+> API-клиента (`runtimeConfig.public`), но **не пересобирает заголовок CSP**:
+> если сборка сделана с `http://localhost:4000`, а рантайм указывает на
+> `http://localhost:4100`, браузер заблокирует и REST (`Failed to fetch`),
+> и socket.io (`Websocket connection ... violates CSP`). Поэтому:
+> - на проде рекомендуется **same-origin** `/api` + reverse-proxy (тогда origin
+>   в CSP не добавляется, проблема отсутствует);
+> - для раздельных web/API-доменов задавайте `NUXT_PUBLIC_API_BASE_URL` **при
+>   сборке** (build-arg/CI env), а не только при запуске;
+> - после смены API-origin нужна пересборка образа/артефакта.
+> Проверка заголовков — `tests/e2e-headers/security-headers.spec.ts`
+> (`npm run test:e2e:preview`).
 - **Вспомогательные заголовки**: `X-Content-Type-Options: nosniff`,
   `X-Frame-Options: DENY` (+ `frame-ancestors 'none'`),
   `Referrer-Policy: strict-origin-when-cross-origin`,
